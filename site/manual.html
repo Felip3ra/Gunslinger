@@ -35,7 +35,10 @@
       <a href="#tela">A tela</a>
       <a href="#atalhos">Atalhos</a>
       <a href="#abas">Abas e painéis</a>
+      <a href="#transmitir">Digitar em vários painéis</a>
       <a href="#busca">Buscar na saída</a>
+      <a href="#sugestoes">Sugestões ao digitar</a>
+      <a href="#git">Painel Git</a>
       <a href="#comandos">Comandos salvos</a>
       <a href="#paleta">Paleta</a>
       <a href="#projetos">Projetos .NET e Node</a>
@@ -45,6 +48,8 @@
       <a href="#workspaces">Workspaces</a>
       <a href="#ssh">Hosts SSH</a>
       <a href="#keychain">Keychain</a>
+      <a href="#tuneis">Túneis</a>
+      <a href="#sftp">Arquivos (SFTP)</a>
       <a href="#hosts-conhecidos">Hosts conhecidos</a>
       <a href="#admin">Administrador</a>
       <a href="#status">Barra de status</a>
@@ -108,6 +113,9 @@
           <tr><td>Configurações</td><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td></tr>
           <tr><td>Dividir à direita / abaixo</td><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd> / <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>-</kbd></td></tr>
           <tr><td>Próximo / anterior painel</td><td><kbd>Alt</kbd>+<kbd>→</kbd> / <kbd>Alt</kbd>+<kbd>←</kbd></td></tr>
+          <tr><td>Painel Git do repositório atual</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td></tr>
+          <tr><td>Sugestões para o que está digitado</td><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td></tr>
+          <tr><td>Digitar em todos os painéis da aba</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd></td></tr>
         </tbody>
       </table>
       <h3>Trocar um atalho</h3>
@@ -154,6 +162,10 @@
         <figcaption>Configurações → Perfis de shell. O perfil padrão das abas novas é escolhido em <strong>Terminal e editor</strong>.</figcaption>
       </figure>
 
+      <h2 id="transmitir">Digitar em vários painéis</h2>
+      <p>Numa aba dividida, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> (ou o botão direito na aba) faz tudo o que você digita ou cola num painel chegar a todos. Os painéis que recebem mostram o selo <strong>Transmitindo</strong>; um clique nele tira ou devolve o painel. Colar várias linhas pede confirmação.</p>
+      <p><strong>Executar em…</strong> (botão direito num comando salvo, ou na paleta) manda um comando a vários painéis e hosts SSH. A janela mostra o texto que cada alvo vai receber antes de enviar.</p>
+
       <h2 id="busca">Buscar na saída</h2>
       <p><kbd>Ctrl</kbd>+<kbd>F</kbd> abre a busca no painel ativo. Ela destaca todas as ocorrências e mostra a posição (“1 de 9”).</p>
       <ul>
@@ -169,6 +181,38 @@
         <a href="img/busca.webp" target="_blank" rel="noopener" title="Abrir em tamanho real"><img src="img/busca.webp" width="1440" height="900" loading="lazy" alt="Busca por Pedido com nove ocorrências destacadas no terminal" /></a>
         <figcaption>Busca por “Pedido”: 9 ocorrências destacadas no painel da esquerda.</figcaption>
       </figure>
+
+      <h2 id="sugestoes">Sugestões ao digitar</h2>
+      <p>O app sugere o resto da linha a partir do histórico, dos comandos salvos, dos scripts do projeto, das branches do Git e das pastas. A sugestão aparece esmaecida: <kbd>→</kbd> aceita tudo e <kbd>Ctrl</kbd>+<kbd>→</kbd> aceita uma palavra. <kbd>Ctrl</kbd>+<kbd>Space</kbd> abre a lista; <kbd>Enter</kbd> nela só escreve o texto, sem executar. Em <strong>Configurações → Terminal e editor</strong> dá para desligar por shell e escolher as fontes.</p>
+
+      <h2 id="git">Painel Git</h2>
+      <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>, ou um clique na branch da barra de status, abre o repositório ao lado do terminal (Ctrl+clique: numa aba nova). Precisa do Git 2.25 ou mais novo.</p>
+      <figure class="shot">
+        <a href="img/painel-git.webp" target="_blank" rel="noopener" title="Abrir em tamanho real"><img src="img/painel-git.webp" width="1440" height="900" loading="lazy" alt="Painel Git com branches, grafo de commits e o diff do commit escolhido" /></a>
+        <figcaption>Branches à esquerda, grafo no meio e, à direita, o commit escolhido com o diff.</figcaption>
+      </figure>
+      <h3>Dia a dia</h3>
+      <ul>
+        <li><strong>Grafo:</strong> um clique num commit mostra a mensagem, os arquivos e o diff. Duplo clique na etiqueta de uma branch troca para ela. O botão direito tem as demais ações.</li>
+        <li><strong>Commit:</strong> prepare arquivos inteiros ou só um trecho do diff, escreva a mensagem e use <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. <strong>Corrigir o último</strong> refaz o último commit.</li>
+        <li><strong>Remoto:</strong> <strong>Buscar</strong>, <strong>Pull</strong> e <strong>Push</strong> só acontecem quando você pede.</li>
+        <li><strong>Guardar…</strong> põe as alterações num stash, que aparece no grafo e na lista ☰.</li>
+      </ul>
+      <h3>Juntar e reorganizar</h3>
+      <ul>
+        <li><strong>Merge e rebase:</strong> arraste a etiqueta de uma branch sobre outra. Soltar só abre a confirmação, com o desenho do antes e depois.</li>
+        <li><strong>Conflitos:</strong> o painel mostra de quem é cada lado. Fique com um, edite no seu editor ou marque como resolvido, e use <strong>Continuar</strong> ou <strong>Abortar</strong>.</li>
+        <li><strong>Reorganizar daqui até…</strong> (botão direito num commit) mostra os commits como cartões para mudar a ordem, juntar, renomear ou remover. Nada muda até confirmar.</li>
+        <li><strong>Desfazer</strong> volta a última operação que mudou o histórico, enquanto a branch não mudar de novo e o painel estiver aberto.</li>
+      </ul>
+      <h3>Investigar e cuidar do repositório</h3>
+      <ul>
+        <li><strong>Investigar</strong> pesquisa por mensagem, autor, arquivo ou conteúdo, e mostra o reflog, de onde dá para recuperar commits perdidos. No diff, <strong>Histórico</strong> e <strong>Autoria</strong> contam a história do arquivo.</li>
+        <li><strong>Mais → Procurar o commit que quebrou:</strong> escolha um commit que funcionava e um que não funciona; o painel diz qual testar até achar o culpado (bisect).</li>
+        <li><strong>Mais → Limpar arquivos</strong> lista os arquivos novos e, se pedido, os ignorados, com o tamanho. Nada vem marcado, e o que você escolher vai para a Lixeira (no WSL, a exclusão é definitiva).</li>
+        <li><strong>Worktrees e submódulos</strong> ficam na lista ☰. <strong>Clonar repositório Git</strong> está na paleta, e numa pasta sem repositório o painel oferece iniciar um.</li>
+      </ul>
+      <div class="note"><p>Tudo o que apaga ou reescreve pede confirmação e mostra o comando. O botão direito num botão do painel permite só escrever o comando no prompt, e <strong>Linha de comando</strong> abre um terminal no repositório para qualquer outro comando do Git. Senhas ficam com o gerenciador de credenciais do Git: o painel não pede nem guarda.</p></div>
 
       <h2 id="comandos">Comandos salvos</h2>
       <p>Comandos salvos ficam no painel lateral, agrupados por categoria, e valem para qualquer pasta. (Os comandos de um projeto são gerados sozinhos; veja <a href="#projetos">Projetos</a>.)</p>
@@ -325,7 +369,7 @@ Pagamentos__UrlBase=https://hml.pagamentos.example</code></pre>
         <figcaption>Aplicar um ambiente sensível numa aba do CMD: a prévia do comando e a confirmação.</figcaption>
       </figure>
       <p>A aba e a barra de status mostram o ambiente com a cor dele.</p>
-      <div class="note"><p>Os valores ficam em texto puro no <code>settings.json</code>: evite guardar segredos de produção ali.</p></div>
+      <div class="note"><p>Os valores comuns ficam em texto puro no <code>settings.json</code>: para senhas e tokens, marque a variável como <strong>secreta</strong>. Ela fica cifrada pelo cofre do sistema, e só o nome vai para esse arquivo.</p></div>
 
       <h2 id="workspaces">Workspaces</h2>
       <p>Um workspace guarda um arranjo de abas e painéis: perfil, pasta, projeto e, se você quiser, um comando inicial por painel.</p>
@@ -413,6 +457,23 @@ Host banco
       </div>
       <div class="note"><p>Senhas, frases-senha e chaves guardadas ficam cifradas pelo cofre do Windows (DPAPI), ligadas à sua conta, e nunca aparecem na tela: o formulário mostra só “Senha salva”, com <strong>Substituir</strong> e <strong>Apagar</strong>. Copiados para outra conta ou outro PC, esses segredos aparecem como “indisponível” e a conexão pede a credencial de novo.</p></div>
       <p>O <strong>agente SSH</strong> é configurado em <strong>Configurações → SSH e hosts conhecidos</strong>: OpenSSH do Windows (serviço <code>ssh-agent</code>, o padrão), Pageant ou nenhum. O encaminhamento do agente fica desligado por padrão e é ligado por host ou por grupo.</p>
+
+      <h2 id="tuneis">Túneis</h2>
+      <p>O <strong>⇄</strong> da seção Hosts encaminha portas pela conexão SSH, sem precisar de uma aba aberta.</p>
+      <ul>
+        <li><strong>Local:</strong> abre uma porta desta máquina para um serviço que o servidor enxerga, como um banco interno.</li>
+        <li><strong>Remoto:</strong> faz o caminho contrário.</li>
+        <li><strong>SOCKS:</strong> abre um proxy.</li>
+      </ul>
+      <p>Cada regra pode ligar junto com a aba do host. Por padrão, só esta máquina alcança a porta; expor na rede pede confirmação.</p>
+
+      <h2 id="sftp">Arquivos (SFTP)</h2>
+      <p>Botão direito no host → <strong>Abrir SFTP</strong>, ou <strong>Abrir SFTP</strong> na barra de status de uma aba SSH, que usa a mesma conexão. O painel tem uma coluna para cada lado: arraste entre elas, ou do Explorer, para enviar.</p>
+      <ul>
+        <li>As transferências vão para uma fila, com cancelar e <strong>Tentar de novo</strong>, que retoma de onde parou. Nada é substituído sem perguntar.</li>
+        <li><strong>Editar</strong> abre o arquivo no seu editor e, a cada vez que você salva, pergunta antes de enviar.</li>
+        <li>Exclusões locais vão para a Lixeira; as do servidor são definitivas.</li>
+      </ul>
 
       <h2 id="hosts-conhecidos">Hosts conhecidos</h2>
       <p>Toda conexão, inclusive a dos hosts de salto, confere a chave do servidor antes de enviar qualquer credencial.</p>
