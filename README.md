@@ -232,7 +232,7 @@ Com o `fnm` por sessão (`fnm env --use-on-cd`), o PowerShell e o Bash informam 
 
 O app instalado procura versões novas nas releases do GitHub ao abrir e a cada 4 horas, baixa em segundo plano e mostra **Versão X pronta · Reiniciar** na barra de status. A instalação acontece ao reiniciar pelo botão ou na próxima vez que o app fechar. Em **Configurações > Sobre e atualizações** ficam a versão, **Procurar atualizações** e a opção de desligar a verificação automática.
 
-Para publicar uma versão: `npm version 0.2.0` e `git push --follow-tags`. O workflow `release.yml` confere se a tag é igual à versão do `package.json`, gera o instalador e publica a release com o `latest.yml` que a atualização automática lê.
+Para publicar uma versão, com o código já no `main`: no GitHub, **Actions > Release > Run workflow** e escolha o tipo: `correcao` (1.2.0 → 1.2.1), `recursos` (→ 1.3.0) ou `grande` (→ 2.0.0). Pelo terminal: `gh workflow run release.yml -f tipo=recursos`. Windows, Linux e macOS são testados e empacotados ao mesmo tempo; só se todos passarem o número é gravado no `main` e a release sai, com os instaladores e o `latest.yml` que a atualização automática lê. Se algo falhar, nada é publicado: **Re-run failed jobs** repete só o que falhou.
 
 ## Se algo der errado
 

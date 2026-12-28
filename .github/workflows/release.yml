@@ -1,18 +1,54 @@
 name: Release
 
-# Publica uma versão: crie e envie uma tag igual à versão do package.json.
-#   npm version 0.2.0 && git push --follow-tags
-# Os instaladores de Windows, Linux e macOS e os latest*.yml (lidos pela atualização automática) vão
-# para a release da tag. Cada sistema é empacotado no próprio sistema (módulos nativos).
+# Lança uma versão: em Actions > Release > Run workflow, escolha o tipo. Pela linha de comando:
+#   gh workflow run release.yml -f tipo=recursos
+# Os três sistemas testam e empacotam ao mesmo tempo. O número da versão só é gravado no main, com a
+# tag e a release, depois que todos passam: uma falha não publica nada nem gasta um número.
+# Falhou por acaso? "Re-run failed jobs" repete só o que falhou.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tipo:
+        description: 'Tipo de versão (se a do package.json ainda não foi lançada, é ela que sai)'
+        type: choice
+        options: [correcao, recursos, grande]
+        default: correcao
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency: release
 
 jobs:
+  versao:
+    runs-on: ubuntu-22.04
+    outputs:
+      versao: ${{ steps.numero.outputs.versao }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: numero
+        name: Escolhe o número
+        env:
+          TIPO: ${{ inputs.tipo }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Lance a partir do main (agora: $GITHUB_REF_NAME)."
+            exit 1
+          fi
+          versao=$(node -p "require('./package.json').version")
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$versao")" ]; then
+            case "$TIPO" in
+              grande) nivel=major ;;
+              recursos) nivel=minor ;;
+              *) nivel=patch ;;
+            esac
+            versao=$(npm version "$nivel" --no-git-tag-version | tr -d v)
+          fi
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+          echo "Versão $versao" >> "$GITHUB_STEP_SUMMARY"
+
   windows:
+    needs: versao
     # Versões fixas do Visual Studio e do Python, para a compilação dos módulos nativos não mudar sozinha.
     runs-on: windows-2022
     steps:
@@ -24,29 +60,26 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Tag igual à versão do package.json
-        shell: bash
-        run: |
-          version="v$(node -p "require('./package.json').version")"
-          if [ "$version" != "$GITHUB_REF_NAME" ]; then
-            echo "A tag $GITHUB_REF_NAME não corresponde à versão $version do package.json." >&2
-            exit 1
-          fi
+      - run: npm version "${{ needs.versao.outputs.versao }}" --no-git-tag-version --allow-same-version
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # Os e2e de Windows precisam passar antes de a release existir (Linux e macOS dependem deste job).
       - run: npx playwright test
-      - name: Instalador e publicação
-        run: npx electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Instalador
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instaladores-windows
+          path: |
+            dist/Gunslinger-*.*
+            dist/latest*.yml
+          if-no-files-found: error
+          retention-days: 7
 
   linux:
-    # Depois do Windows: a release é criada uma vez só e os outros sistemas acrescentam os arquivos.
-    needs: windows
+    needs: versao
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +89,7 @@ jobs:
           cache: npm
       - name: Shells e ferramentas usados pelos testes
         run: sudo apt-get update && sudo apt-get install -y zsh fish lsof xvfb
+      - run: npm version "${{ needs.versao.outputs.versao }}" --no-git-tag-version --allow-same-version
       # O npm ci compila o node-pty (não há binário pré-compilado para Linux).
       - run: npm ci
       - run: npm test
@@ -71,14 +105,18 @@ jobs:
           done
       # O app empacotado abre um terminal de verdade antes de ir para a release.
       - run: xvfb-run -a npx playwright test smoke posix packaged
-      - name: Publicação
-        run: npx electron-builder --linux --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instaladores-linux
+          path: |
+            dist/Gunslinger-*.*
+            dist/latest*.yml
+          if-no-files-found: error
+          retention-days: 7
 
   macos:
     # Apple Silicon (macos-latest); o .dmg para Intel (x64) sai do mesmo runner, com os binários pré-compilados do node-pty.
-    needs: windows
+    needs: versao
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -89,6 +127,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - run: npm version "${{ needs.versao.outputs.versao }}" --no-git-tag-version --allow-same-version
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -98,8 +137,58 @@ jobs:
           # Sem certificado: o electron-builder não deve procurar um no chaveiro do runner.
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - run: npx playwright test smoke posix packaged
-      - name: Publicação
-        run: npx electron-builder --mac --publish always
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instaladores-macos
+          path: |
+            dist/Gunslinger-*.*
+            dist/latest*.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  publicar:
+    needs: [versao, windows, linux, macos]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      VERSAO: ${{ needs.versao.outputs.versao }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: instaladores
+          merge-multiple: true
+      # O site e a atualização automática procuram os arquivos por estes nomes.
+      - name: Confere os arquivos
+        working-directory: instaladores
+        run: |
+          ls -l
+          for f in Gunslinger-Setup.exe Gunslinger-Setup.exe.blockmap latest.yml \
+                   Gunslinger-linux-x86_64.AppImage Gunslinger-linux-amd64.deb latest-linux.yml \
+                   Gunslinger-mac-arm64.dmg Gunslinger-mac-x64.dmg latest-mac.yml; do
+            test -s "$f" || { echo "::error::Falta $f"; exit 1; }
+          done
+          for f in latest.yml latest-linux.yml latest-mac.yml; do
+            grep -qx "version: $VERSAO" "$f" || { echo "::error::$f não é da versão $VERSAO"; exit 1; }
+          done
+      - name: Grava a versão no main e cria a tag
+        run: |
+          # Ao repetir só este job, a tag já pode existir.
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSAO")" ]; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          npm version "$VERSAO" --no-git-tag-version --allow-same-version
+          sed -i "s/^  version: '[^']*'/  version: '$VERSAO'/" site/config.js
+          git add package.json package-lock.json site/config.js
+          git diff --cached --quiet || git commit -m "Gunslinger $VERSAO"
+          git tag "v$VERSAO"
+          # Os dois juntos ou nenhum: se o main mudou durante os testes, nada é publicado.
+          if ! git push --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSAO"; then
+            echo "::error::O main mudou durante os testes. Rode o Release de novo."
+            exit 1
+          fi
+      # A release só aparece depois que todos os arquivos subiram.
+      - name: Publica
+        run: gh release create "v$VERSAO" instaladores/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$VERSAO" --generate-notes --latest

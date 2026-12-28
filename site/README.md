@@ -26,12 +26,7 @@ A seção de download consulta a última release do GitHub. O botão do Windows 
 
 A Vercel não aceita arquivos acima de 100 MB por deploy, então o instalador fica no GitHub. O `electron-builder.yml` gera o nome fixo `Gunslinger-Setup.exe`, e o link `releases/latest/download/Gunslinger-Setup.exe` sempre aponta para a última versão.
 
-```bash
-npm run dist
-gh release create v0.1.0 dist/Gunslinger-Setup.exe --repo Felip3ra/Gunslinger --title "Gunslinger 0.1.0" --notes "Primeira versão"
-```
-
-O workflow `.github/workflows/release.yml` faz isso sozinho ao enviar uma tag `v*`: um job por sistema (Windows, Ubuntu e macOS) gera, testa e publica os instaladores na mesma release.
+O workflow `.github/workflows/release.yml` gera, testa e publica os instaladores dos três sistemas: **Actions > Release > Run workflow** (veja "Atualizações" no README principal).
 
 O repositório precisa ser **público** para o download funcionar sem login.
 
