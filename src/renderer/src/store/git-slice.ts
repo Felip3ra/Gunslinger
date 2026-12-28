@@ -28,6 +28,8 @@ export type GitForm =
 export interface GitChoiceOption {
   id: string;
   label: string;
+  /** Nome do comando, quando o texto não o diz. */
+  command?: string;
   /** A última é a operação em si; as outras a preparam. */
   steps: GitAction[];
   confirm: string;

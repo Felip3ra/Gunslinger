@@ -9,6 +9,7 @@ import { markBisect } from '../../git-repos';
 import { useStore } from '../../store';
 import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { refDrag } from './ref-drag';
+import { CommandLabel } from './CommandLabel';
 import { StashMenu } from './StashMenu';
 import { useVirtualRows } from './use-virtual';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
@@ -156,7 +157,7 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
   const targets = !menu ? [] : picked.includes(menu.commit.hash) ? commits.filter((c) => picked.includes(c.hash)) : [menu.commit];
   const many = targets.length > 1 ? ` ${targets.length} commits` : '';
   const switchable = menu ? (refsOf.get(menu.commit.hash) ?? []).filter((r) => r.kind !== 'tag' && !(r.kind === 'branch' && r.name === status.branch)) : [];
-  const item = (label: string, run: () => void, disabled = false): JSX.Element => (
+  const item = (label: string, run: () => void, disabled = false, command?: string): JSX.Element => (
     <DropdownMenuItem
       key={label}
       disabled={disabled}
@@ -166,7 +167,7 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
         run();
       }}
     >
-      {label}
+      <CommandLabel label={label} command={command} />
     </DropdownMenuItem>
   );
 
@@ -237,22 +238,22 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
       {menu && menuStash && <StashMenu tabKey={tabKey} stash={menuStash} at={menu.at} onClose={() => setMenu(null)} />}
       {menu && !menuStash && (
         <ContextMenu at={menu.at} onClose={() => setMenu(null)} testId="git-commit-menu">
-          {item('Criar branch aqui…', () => useStore.getState().updateGit(tabKey, { form: { kind: 'branch', start: menu.commit.hash } }), busy)}
-          {item('Criar tag aqui…', () => useStore.getState().updateGit(tabKey, { form: { kind: 'tag', start: menu.commit.hash } }), busy)}
-          {currentRef && menu.commit.hash !== status.head && item(`Levar ${currentRef.name} até aqui…`, () => askReset(tabKey, menu.commit), blocked)}
-          {currentRef && item(`Reorganizar daqui até ${currentRef.name}…`, () => void askRewrite(tabKey, menu.commit.hash), blocked)}
+          {item('Criar branch aqui…', () => useStore.getState().updateGit(tabKey, { form: { kind: 'branch', start: menu.commit.hash } }), busy, 'branch')}
+          {item('Criar tag aqui…', () => useStore.getState().updateGit(tabKey, { form: { kind: 'tag', start: menu.commit.hash } }), busy, 'tag')}
+          {currentRef && menu.commit.hash !== status.head && item(`Levar ${currentRef.name} até aqui…`, () => askReset(tabKey, menu.commit), blocked, 'reset')}
+          {currentRef && item(`Reorganizar daqui até ${currentRef.name}…`, () => void askRewrite(tabKey, menu.commit.hash), blocked, 'rebase -i')}
           {bisect ? (
             <>
-              {item('Marcar como bom', () => void markBisect(tabKey, 'good', menu.commit.hash), busy)}
-              {item('Marcar como ruim', () => void markBisect(tabKey, 'bad', menu.commit.hash), busy)}
+              {item('Marcar como bom', () => void markBisect(tabKey, 'good', menu.commit.hash), busy, 'bisect good')}
+              {item('Marcar como ruim', () => void markBisect(tabKey, 'bad', menu.commit.hash), busy, 'bisect bad')}
             </>
           ) : (
-            item('Procurar o commit que quebrou…', () => useStore.getState().updateGit(tabKey, { form: { kind: 'bisect', bad: status.head, good: menu.commit.hash === status.head ? null : menu.commit.hash } }), blocked)
+            item('Procurar o commit que quebrou…', () => useStore.getState().updateGit(tabKey, { form: { kind: 'bisect', bad: status.head, good: menu.commit.hash === status.head ? null : menu.commit.hash } }), blocked, 'bisect')
           )}
-          {item(`Reverter${many}…`, () => void replay(tabKey, 'revert', targets), blocked)}
-          {item(`Copiar${many} para ${status.branch ?? 'o commit atual'}…`, () => void replay(tabKey, 'cherryPick', targets), blocked || menu.commit.hash === status.head)}
-          {currentRef && switchable.map((r) => item(`Juntar ${r.name} com ${currentRef.name}…`, () => askJoin(tabKey, r, currentRef), blocked))}
-          {switchable.map((r) => item(`Trocar para ${r.name}`, () => void switchTo(tabKey, r), busy))}
+          {item(`Reverter${many}…`, () => void replay(tabKey, 'revert', targets), blocked, 'revert')}
+          {item(`Copiar${many} para ${status.branch ?? 'o commit atual'}…`, () => void replay(tabKey, 'cherryPick', targets), blocked || menu.commit.hash === status.head, 'cherry-pick')}
+          {currentRef && switchable.map((r) => item(`Juntar ${r.name} com ${currentRef.name}…`, () => askJoin(tabKey, r, currentRef), blocked, 'merge / rebase'))}
+          {switchable.map((r) => item(`Trocar para ${r.name}`, () => void switchTo(tabKey, r), busy, 'switch'))}
           {item(`Copiar hash (${shortHash(menu.commit.hash)})`, () => copyText(menu.commit.hash))}
         </ContextMenu>
       )}

@@ -9,6 +9,7 @@ import type { GitInquiryView } from '../../store/git-slice';
 import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { useVirtualRows } from './use-virtual';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
+import { CommandLabel } from './CommandLabel';
 
 const ROW = 26;
 const BLAME_ROW = 20;
@@ -62,7 +63,7 @@ function FoundList({ tabKey, query }: { tabKey: string; query: GitQuery }): JSX.
     reveal(index);
     void selectRow(tabKey, f.hash, f.path);
   };
-  const item = (label: string, run: () => void, disabled = false): JSX.Element => (
+  const item = (label: string, run: () => void, disabled = false, command?: string): JSX.Element => (
     <DropdownMenuItem
       disabled={disabled}
       onSelect={() => {
@@ -70,7 +71,7 @@ function FoundList({ tabKey, query }: { tabKey: string; query: GitQuery }): JSX.
         run();
       }}
     >
-      {label}
+      <CommandLabel label={label} command={command} />
     </DropdownMenuItem>
   );
   const form = (kind: 'branch' | 'tag', start: string): void => useStore.getState().updateGit(tabKey, { form: { kind, start } });
@@ -125,10 +126,10 @@ function FoundList({ tabKey, query }: { tabKey: string; query: GitQuery }): JSX.
       {answer.more && <small className="git-empty">Só os {found.length} mais novos aparecem.</small>}
       {menu && (
         <ContextMenu at={menu.at} onClose={() => setMenu(null)} testId="git-found-menu">
-          {item('Criar branch aqui…', () => form('branch', menu.commit.hash), busy)}
-          {item('Criar tag aqui…', () => form('tag', menu.commit.hash), busy)}
-          {item(`Copiar para ${status.branch ?? 'o commit atual'}…`, () => void replay(tabKey, 'cherryPick', [menu.commit]), busy || !!status.ongoing || menu.commit.hash === status.head)}
-          {menu.commit.path && item('Autoria neste commit', () => show(tabKey, { kind: 'blame', path: menu.commit.path!, hash: menu.commit.hash }))}
+          {item('Criar branch aqui…', () => form('branch', menu.commit.hash), busy, 'branch')}
+          {item('Criar tag aqui…', () => form('tag', menu.commit.hash), busy, 'tag')}
+          {item(`Copiar para ${status.branch ?? 'o commit atual'}…`, () => void replay(tabKey, 'cherryPick', [menu.commit]), busy || !!status.ongoing || menu.commit.hash === status.head, 'cherry-pick')}
+          {menu.commit.path && item('Autoria neste commit', () => show(tabKey, { kind: 'blame', path: menu.commit.path!, hash: menu.commit.hash }), false, 'blame')}
           {item(`Copiar hash (${shortHash(menu.commit.hash)})`, () => copyText(menu.commit.hash))}
         </ContextMenu>
       )}

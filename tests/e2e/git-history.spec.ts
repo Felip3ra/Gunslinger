@@ -189,6 +189,7 @@ test('levar a branch, reverter vários, copiar e push forçado', async () => {
 
   // Nos arquivos (padrão), com aviso de que já está no remoto.
   await menu(page, 'inicial', 'Levar main até aqui…');
+  await expect(choice(page).getByRole('radio', { name: 'Manter as mudanças nos arquivos reset --mixed' })).toBeChecked();
   await expect(choice(page)).toContainText('prefira Reverter');
   await expect(page.getByTestId('git-choice-text')).toContainText('2 commits deixam a branch');
   await button(page, 'Levar a branch').click();

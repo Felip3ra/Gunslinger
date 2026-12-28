@@ -20,6 +20,7 @@ import { DiffView } from './DiffView';
 import { GitFormBar } from './GitForms';
 import { Inquiry } from './Inquiry';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
+import { CommandLabel } from './CommandLabel';
 
 /** Traz o CodeMirror: só é carregado quando alguém abre um conflito. */
 const MergeEditor = lazy(() => import('./MergeEditor').then((m) => ({ default: m.MergeEditor })));
@@ -84,7 +85,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
   const busy = !!panel.running;
   const update = (patch: Partial<Panel>): void => useStore.getState().updateGit(tabKey, patch);
   const [more, setMore] = useState<MenuAt | null>(null);
-  const item = (label: string, run: () => void, disabled: boolean): JSX.Element => (
+  const item = (label: string, run: () => void, disabled: boolean, command?: string): JSX.Element => (
     <DropdownMenuItem
       disabled={disabled}
       onSelect={() => {
@@ -92,7 +93,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
         run();
       }}
     >
-      {label}
+      <CommandLabel label={label} command={command} />
     </DropdownMenuItem>
   );
   const noRemote = status.remotes.length === 0 ? 'Nenhum remoto configurado neste repositório' : null;
@@ -112,7 +113,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
           ↑{status.ahead} ↓{status.behind}
         </span>
       )}
-      <ActionButton tabKey={tabKey} disabled={busy || !!noRemote} title={noRemote ?? 'Buscar novidades do remoto, sem mudar sua branch'} testId="git-fetch" ariaLabel="Buscar" action={() => ({ type: 'fetch' })} onRun={() => void runGit(tabKey, { type: 'fetch' })}>
+      <ActionButton tabKey={tabKey} disabled={busy || !!noRemote} title={noRemote ?? 'Buscar novidades do remoto, sem mudar sua branch (git fetch)'} testId="git-fetch" ariaLabel="Buscar" action={() => ({ type: 'fetch' })} onRun={() => void runGit(tabKey, { type: 'fetch' })}>
         <CloudDownload /> <span className="text">Buscar</span>
       </ActionButton>
       <ActionButton tabKey={tabKey} disabled={busy || !!pullReason} title={pullReason ?? `Trazer os commits de ${status.upstream}`} testId="git-pull" ariaLabel="Pull" action={() => ({ type: 'pull', mode: 'ff' })} onRun={() => void pull(tabKey)}>
@@ -133,7 +134,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
       <button className="icon" title="Atualizar: ler o repositório de novo" aria-label="Atualizar" onClick={() => void refreshGit(tabKey)}>
         <RefreshCw />
       </button>
-      <button title="Investigar: pesquisar no histórico e ver o reflog" aria-label="Investigar" aria-pressed={!!panel.view && panel.view.kind !== 'merge'} data-testid="git-inquire" onClick={() => update({ view: panel.view ? null : { kind: 'search' } })}>
+      <button title="Investigar: pesquisar no histórico (git log) e ver o reflog" aria-label="Investigar" aria-pressed={!!panel.view && panel.view.kind !== 'merge'} data-testid="git-inquire" onClick={() => update({ view: panel.view ? null : { kind: 'search' } })}>
         <Search /> <span className="label">Investigar</span>
       </button>
       <button title="Registro: comandos que o painel executou" aria-label="Registro" aria-pressed={panel.logOpen} data-testid="git-log-toggle" onClick={() => update({ logOpen: !panel.logOpen })}>
@@ -158,9 +159,9 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
         <ContextMenu at={more} onClose={() => setMore(null)} testId="git-more-menu">
           {item('Nova release…', () => void openRelease(panel.root), busy || !status.head)}
           {item('Limpar arquivos…', () => useStore.setState({ gitClean: { key: tabKey } }), busy)}
-          {item('Nova worktree…', () => update({ form: { kind: 'worktree', branch: null } }), busy || !status.head)}
-          {item('Procurar o commit que quebrou…', () => update({ form: { kind: 'bisect', bad: status.head, good: null } }), busy || !status.head || !!status.ongoing || !!panel.snapshot!.bisect)}
-          {item('Clonar outro repositório…', () => askClone(), false)}
+          {item('Nova worktree…', () => update({ form: { kind: 'worktree', branch: null } }), busy || !status.head, 'worktree add')}
+          {item('Procurar o commit que quebrou…', () => update({ form: { kind: 'bisect', bad: status.head, good: null } }), busy || !status.head || !!status.ongoing || !!panel.snapshot!.bisect, 'bisect')}
+          {item('Clonar outro repositório…', () => askClone(), false, 'clone')}
         </ContextMenu>
       )}
     </div>

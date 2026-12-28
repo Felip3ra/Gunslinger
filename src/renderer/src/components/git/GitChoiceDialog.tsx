@@ -9,6 +9,7 @@ import { useStore } from '../../store';
 import type { GitChoice } from '../../store/git-slice';
 import { useArmedAfterKeyup, useBlockUnarmedKeys } from '../use-armed';
 import { Modal } from '../ui/modal';
+import { CommandLabel } from './CommandLabel';
 
 const STEP = 26;
 const LABEL_WIDTH = 170;
@@ -81,7 +82,7 @@ function Body({ choice }: { choice: GitChoice }): JSX.Element {
       <fieldset>
         {options.map((o) => (
           <label key={o.id}>
-            <input type="radio" name="git-choice" checked={o.id === id} onChange={() => setId(o.id)} /> {o.label}
+            <input type="radio" name="git-choice" checked={o.id === id} onChange={() => setId(o.id)} /> <CommandLabel label={o.label} command={o.command} />
           </label>
         ))}
       </fieldset>
