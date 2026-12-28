@@ -16,17 +16,19 @@ A janela **Nova release** abre pelo painel Git e pela paleta e serve para qualqu
 
 **Etapa 2: GitHub**
 - Destinos **Rascunho no GitHub** (padrão quando disponível) e **Publicar no GitHub**, com arquivos anexados, usando o `gh` já autenticado.
+- Envio por **pull request**, no GitHub e no Azure DevOps, com a tag criada depois do merge.
 
-**Etapa 3: projetos que geram os instaladores no GitHub**
+**Etapa 3: projetos que geram os instaladores no GitHub ou no Azure DevOps**
+- Roda a pipeline escolhida do Azure DevOps na branch ou na tag, usando o `az` já autenticado.
 - Reconhece workflows acionados por botão ou por tag, aciona o botão quando for o caso e mostra o andamento e a etapa que falhou.
 - O workflow de release do Gunslinger passa a aceitar branches `release/*`.
 
-Fora desta change: GitLab, Azure DevOps e GitHub Enterprise (neles, só preparar ou só a tag), repositórios em servidores SSH, publicar pacotes em NuGet ou npm e assinar instaladores.
+Fora desta change: GitLab e GitHub Enterprise (neles, só preparar ou só a tag), repositórios em servidores SSH, publicar pacotes em NuGet ou npm e assinar instaladores.
 
 ## Capabilities
 
 ### New Capabilities
-- `release-builder`: montar uma release a partir dos commits escolhidos, com versão, notas, tag opcional, publicação no GitHub e acompanhamento.
+- `release-builder`: montar uma release a partir dos commits escolhidos, com versão, notas, tag opcional, pull request, publicação no GitHub, pipelines do Azure DevOps e acompanhamento.
 
 ### Modified Capabilities
 _Nenhuma._
