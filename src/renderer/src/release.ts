@@ -1,5 +1,6 @@
 import { renderNotes, syncNotes } from '@shared/release/notes';
-import { newDraft, restoreDraft, selectionOf, type Selection } from '@shared/release/selection';
+import type { GitSource } from '@shared/git/actions';
+import { choose, newDraft, restoreDraft, selectionOf, unitsOf, type Selection } from '@shared/release/selection';
 import type { NoteItem, ReleaseCheck, ReleaseDraft, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseView } from '@shared/release/types';
 import { defaultFiles, suggestVersion } from '@shared/release/version';
 import { api } from './api';
@@ -37,8 +38,8 @@ export function assemblyOf(view: ReleaseView, draft: ReleaseDraft): Assembly {
 
 function requestOf(view: ReleaseView, draft: ReleaseDraft): ReleaseRequest {
   const { version, files, text } = assemblyOf(view, draft);
-  const { opened, selected, target, remote } = draft;
-  return { start: view.last ? null : draft.start, opened, selected, version, files, notes: text, target, remote };
+  const { source, opened, selected, target, remote } = draft;
+  return { start: view.last ? null : draft.start, source, opened, selected, version, files, notes: text, target, remote };
 }
 
 // ---------- abrir, salvar e fechar ----------
@@ -60,15 +61,18 @@ export async function reload(start: string | null = null, notice: string | null 
   const cwd = win()?.cwd;
   if (!cwd) return;
   update({ busy: true });
-  const r = await api.invoke('release:view', { cwd, start: start ?? win()!.draft?.start ?? null }).catch((err) => ({ ok: false as const, message: errorText(err) }));
+  const r = await api.invoke('release:view', { cwd, start: start ?? win()!.draft?.start ?? null, source: win()!.draft?.source }).catch((err) => ({ ok: false as const, message: errorText(err) }));
   if (mine !== opening || !win()) return;
   if (!r.ok) return update({ busy: false, error: r.message });
   const { view } = r;
   const saved = win()!.draft ?? view.draft;
+  // Com a release em andamento, a lista já não tem o que ela levou: a montagem fica guardada como estava.
+  if (view.run && saved) return update({ busy: false, error: null, view, draft: saved, notice });
   // Outro ponto de partida é outra lista: a seleção recomeça.
   const restored = saved && !(start && saved.start !== start) ? restoreDraft(saved, view) : { draft: { ...newDraft(view), start }, gone: 0 };
+  const lost = saved?.source && !view.source ? `A branch ${saved.source.name} não está mais disponível, e os commits dela saíram da lista.` : null;
   const gone = restored.gone === 0 ? null : `${restored.gone === 1 ? 'Um commit marcado não está' : `${restored.gone} commits marcados não estão`} mais na lista e ${restored.gone === 1 ? 'saiu' : 'saíram'} da release.`;
-  update({ busy: false, error: null, view, draft: restored.draft, notice: notice ?? gone });
+  update({ busy: false, error: null, view, draft: { ...restored.draft, source: view.source }, notice: notice ?? lost ?? gone });
 }
 
 export function closeRelease(): void {
@@ -89,6 +93,23 @@ export function changeDraft(next: ReleaseDraft): void {
   update({ draft: next, notice: null });
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, SAVE_DELAY_MS);
+}
+
+/** Traz para a lista, já marcados, os commits que só existem em outra branch; null tira os que vieram. */
+export async function bringFrom(source: GitSource | null): Promise<void> {
+  const w = win();
+  if (!w?.draft || w.busy) return;
+  const units = (view: ReleaseView, draft: ReleaseDraft) => unitsOf(view.commits.filter((c) => c.incoming), draft.opened).map((c) => c.hash);
+  // Os da branch anterior saem por escolha da pessoa, e não porque sumiram.
+  const before = new Set(w.view ? units(w.view, w.draft) : []);
+  update({ draft: { ...w.draft, source, selected: w.draft.selected.filter((h) => !before.has(h)), left: w.draft.left.filter((h) => !before.has(h)) } });
+  await reload();
+  const now = win();
+  if (now?.view && now.draft && !now.error) {
+    const { notice } = now;
+    changeDraft(choose(now.draft, now.view.commits, units(now.view, now.draft), true));
+    update({ notice });
+  }
 }
 
 /** Sem versão anterior: o que conta como já lançado. */
@@ -159,17 +180,22 @@ export async function cancelRelease(run: ReleaseRunView): Promise<void> {
   const w = win();
   if (!w || w.busy || folderInUse(run)) return;
   const done = (kind: string): boolean => run.steps.some((s) => s.kind === kind && s.state === 'done');
-  const { folder } = run;
+  const { folder, merge } = run;
+  const joined = run.source?.name;
+  const undone = merge?.undo === 'abort' || merge?.undo === 'reset';
   const work = folder ? [folder.extra > 0 && `${folder.extra} commit(s) feito(s) nela`, folder.dirty > 0 && `${folder.dirty} arquivo(s) com alterações`].filter(Boolean).join(' e ') : '';
   const message = [
     run.partial ? (done('branch') ? `A pasta ${run.path} e a branch ${run.branch} serão apagadas.${work ? ` Isso inclui ${work}, que se perdem.` : ''}` : 'Nada foi criado ainda.') : '',
     done('tag') ? `A tag ${run.tag} também sai; ela não foi enviada.` : '',
-    !run.partial && done('version') ? `O commit “Versão ${run.version}” continua em ${run.branch}; para tirá-lo, use o painel Git.` : '',
-    'Sua branch e seus arquivos ficam como estão, e a montagem continua salva.',
+    merge?.undo === 'abort' ? `O merge de ${joined} é cancelado, com o que já foi resolvido nos conflitos, e ${run.branch} volta para antes dele.` : '',
+    merge?.undo === 'reset' ? `${run.branch} volta para antes do merge de ${joined}${done('version') ? `, sem o commit “Versão ${run.version}”` : ''}.` : '',
+    merge?.undo === 'kept' ? `O merge de ${joined} continua em ${run.branch}, porque há outros commits depois dele ou ele já está em um remoto.` : '',
+    !run.partial && !undone && done('version') ? `O commit “Versão ${run.version}” continua em ${run.branch}; para tirá-lo, use o painel Git.` : '',
+    undone ? 'Suas alterações locais ficam como estão, e a montagem continua salva.' : 'Sua branch e seus arquivos ficam como estão, e a montagem continua salva.',
   ].filter(Boolean).join(' ');
   if (!(await confirmDialog('Cancelar a release', message, 'Cancelar a release'))) return;
   update({ busy: true });
-  const r = await api.invoke('release:cancel', { cwd: w.cwd, seen: folder && { head: folder.head, dirty: folder.dirty } }).catch((err): ReleaseResult => ({ ok: false, changed: false, message: errorText(err) }));
+  const r = await api.invoke('release:cancel', { cwd: w.cwd, seen: folder && { head: folder.head, dirty: folder.dirty }, merge }).catch((err): ReleaseResult => ({ ok: false, changed: false, message: errorText(err) }));
   await reload(null, r.ok ? null : r.message);
 }
 

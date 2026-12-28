@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { InvokeChannel, SendChannel } from './ipc-contract';
 import { releaseDraftSchema, releaseRequestSchema, releaseSeenSchema } from './release/schemas';
-import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema, mergeDraftSchema } from './git/schemas';
+import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema, gitSourceSchema, mergeDraftSchema } from './git/schemas';
 import { environmentProfileSchema } from './env-profiles';
 import { commandHistoryEntrySchema } from './command-history';
 import {
@@ -113,13 +113,13 @@ export const invokeSchemas = {
   'git:init': z.object({ cwd: filePath }),
   'git:clone': gitCloneSchema,
   'git:cancelClone': z.undefined(),
-  'release:view': z.object({ cwd: filePath, start: gitHashSchema.nullable() }),
+  'release:view': z.object({ cwd: filePath, start: gitHashSchema.nullable(), source: gitSourceSchema.nullable().optional() }),
   'release:save': z.object({ cwd: filePath, draft: releaseDraftSchema.nullable() }),
   'release:check': z.object({ cwd: filePath, request: releaseRequestSchema }),
   'release:start': z.object({ cwd: filePath, request: releaseRequestSchema, draft: releaseDraftSchema, seen: releaseSeenSchema }),
   'release:resume': z.object({ cwd: filePath, publish: z.boolean(), head: gitHashSchema.nullable() }),
   'release:stop': z.object({ cwd: filePath }),
-  'release:cancel': z.object({ cwd: filePath, seen: z.object({ head: gitHashSchema, dirty: z.number().int().min(0) }).nullable() }),
+  'release:cancel': z.object({ cwd: filePath, seen: z.object({ head: gitHashSchema, dirty: z.number().int().min(0) }).nullable(), merge: z.object({ head: gitHashSchema, undo: z.enum(['abort', 'reset', 'kept', 'none']) }).nullable() }),
   'release:finish': z.object({ cwd: filePath, removeFolder: z.boolean() }),
   'release:saveNotes': z.object({ cwd: filePath, version: z.string().regex(/^[0-9A-Za-z.-]{1,100}$/), text: z.string().max(200_000) }),
   'complete:paths': z.object({ cwd: filePath, prefix: z.string().max(4096) }),

@@ -88,9 +88,9 @@ describe('release parcial', () => {
     await t.start(['fix: dois']);
     const seen = (await t.run()).folder!;
     writeFileSync(join(t.folder, 'nota.txt'), 'trabalho');
-    expect(await t.service.cancel(repo.dir, seen)).toMatchObject({ ok: false, changed: true });
+    expect(await t.service.cancel(repo.dir, seen, null)).toMatchObject({ ok: false, changed: true });
     expect(existsSync(join(t.folder, 'nota.txt'))).toBe(true);
-    expect(await t.service.cancel(repo.dir, (await t.run()).folder)).toEqual({ ok: true });
+    expect(await t.service.cancel(repo.dir, (await t.run()).folder, null)).toEqual({ ok: true });
     expect(existsSync(t.folder)).toBe(false);
     expect(repo.git('branch', '--format=%(refname:short)')).toBe('main');
     const v = await t.view();
@@ -114,7 +114,7 @@ describe('release parcial', () => {
     expect((await t.run()).folder).toMatchObject({ extra: 1 });
     expect(await t.service.resume(repo.dir, true, old)).toMatchObject({ ok: false, changed: true });
     expect(await t.publish()).toEqual({ ok: true });
-    expect(await t.service.cancel(repo.dir, (await t.run()).folder)).toEqual({ ok: true });
+    expect(await t.service.cancel(repo.dir, (await t.run()).folder, null)).toEqual({ ok: true });
     expect(repo.git('tag')).toBe('v1.4.0');
   });
 

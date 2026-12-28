@@ -33,6 +33,15 @@ A última versão é a maior por número entre todas as tags, porque a tag de um
 ### 3. Merges
 A lista segue o primeiro pai: um merge é um item, e marcá-lo copia o efeito dele inteiro (`cherry-pick -m 1`). Aberto, os commits da branch incorporada podem ser marcados um a um, e o merge deixa de ser copiado.
 
+### 3a. Commits de outra branch
+A lista da branch atual continua igual, e os da branch trazida vêm depois: `git log --cherry-mark --right-only HEAD...<origem>`, sem o que já está na última versão. O que vem de outra branch nunca é ancestral da atual, então essa ordem serve para copiar em uma release parcial.
+
+Com tudo marcado, a etapa é `git merge --no-ff` na pasta atual: é onde a branch está selecionada, e o Git não deixa abri-la em outra worktree. Por isso as alterações locais são conferidas antes. O `--no-ff` mantém o merge como um item só na lista. Copiar os commits, em vez do merge, faria os mesmos commits voltarem a cada release.
+
+Cancelar usa `git merge --abort` ou `git reset --keep`, que se recusam a apagar alterações locais, e só quando a branch está exatamente onde a release a deixou.
+
+Um merge com squash feito fora do app perde a ligação com a origem: os commits dela continuam aparecendo como não lançados. Não há como reconhecê-los com segurança.
+
 ### 4. Relação entre commits
 O aviso compara os arquivos de cada commit marcado com os dos anteriores desmarcados. É barato e explica o motivo. Uma dependência entre arquivos diferentes não aparece; por isso o texto fala em "podem depender", e a montagem parcial sempre recomenda testar.
 

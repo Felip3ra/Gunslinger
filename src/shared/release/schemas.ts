@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { gitHashSchema, gitPathSchema } from '../git/schemas';
+import { gitHashSchema, gitPathSchema, gitSourceSchema } from '../git/schemas';
 import { noteSections, type ReleaseDraft, type ReleaseRequest, type ReleaseRun, type ReleaseSeen, type ReleaseStep } from './types';
 
 const hashes = z.array(gitHashSchema).max(20_000);
@@ -7,9 +7,12 @@ const target = z.enum(['prepare', 'tag']);
 const remote = z.string().min(1).max(200).nullable();
 const files = z.array(gitPathSchema).max(200);
 const text = z.string().max(200_000);
+/** Arquivos gravados antes de existir a escolha não têm o campo. */
+const source = gitSourceSchema.nullable().default(null);
 
 export const releaseDraftSchema: z.ZodType<ReleaseDraft> = z.object({
   start: gitHashSchema.nullable(),
+  source,
   opened: hashes,
   selected: hashes,
   left: hashes,
@@ -21,12 +24,12 @@ export const releaseDraftSchema: z.ZodType<ReleaseDraft> = z.object({
   remote,
 });
 
-export const releaseRequestSchema: z.ZodType<ReleaseRequest> = z.object({ start: gitHashSchema.nullable(), opened: hashes, selected: hashes, version: z.string().min(1).max(100), files, notes: text, target, remote });
-export const releaseSeenSchema: z.ZodType<ReleaseSeen> = z.object({ head: gitHashSchema, last: gitHashSchema.nullable() });
+export const releaseRequestSchema: z.ZodType<ReleaseRequest> = z.object({ start: gitHashSchema.nullable(), source, opened: hashes, selected: hashes, version: z.string().min(1).max(100), files, notes: text, target, remote });
+export const releaseSeenSchema: z.ZodType<ReleaseSeen> = z.object({ head: gitHashSchema, last: gitHashSchema.nullable(), source: gitHashSchema.nullable() });
 
 const step: z.ZodType<ReleaseStep> = z.object({
   id: z.string(),
-  kind: z.enum(['branch', 'copy', 'version', 'tag', 'push']),
+  kind: z.enum(['branch', 'merge', 'copy', 'version', 'tag', 'push']),
   label: z.string(),
   command: z.string(),
   remote: z.boolean(),
@@ -42,6 +45,7 @@ const run: z.ZodType<ReleaseRun> = z.object({
   branch: z.string(),
   path: z.string(),
   base: gitHashSchema,
+  source,
   files,
   notes: z.string(),
   steps: z.array(step),

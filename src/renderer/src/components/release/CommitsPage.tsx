@@ -1,8 +1,9 @@
-import { TriangleAlert } from 'lucide-react';
+import { GitMerge, TriangleAlert } from 'lucide-react';
+import type { GitSource } from '@shared/git/actions';
 import { choose, relatedCommits, toggleMerge } from '@shared/release/selection';
 import type { ReleaseCommit, ReleaseDraft, ReleaseView } from '@shared/release/types';
 import { shortHash } from '../../git';
-import { changeDraft, startFrom, type Assembly } from '../../release';
+import { bringFrom, changeDraft, startFrom, type Assembly } from '../../release';
 
 const WARNINGS_SHOWN = 5;
 export interface PageProps {
@@ -28,6 +29,7 @@ function Row({ commit, draft, view, inside = false }: { commit: ReleaseCommit; d
             {open ? 'Juntar' : `Abrir (${children.length})`}
           </button>
         )}
+        {view.source && !inside && <span className={`release-from ${commit.incoming ? 'incoming' : ''}`}>{commit.incoming ? view.source.name : view.branch}</span>}
         <small title={commit.author}>
           {shortHash(commit.hash)} · {day(commit.date)}
         </small>
@@ -48,20 +50,66 @@ function Column({ title, commits, testId }: { title: string; commits: readonly R
   );
 }
 
+const keyOf = (s: GitSource): string => `${s.kind}:${s.name}`;
+
+function Source({ view }: { view: ReleaseView }): JSX.Element | null {
+  const { sources, source, hint, branch } = view;
+  if (sources.length === 0) return null;
+  const incoming = view.commits.filter((c) => c.incoming).length;
+  const group = (label: string, kind: GitSource['kind']): JSX.Element | null => {
+    const list = sources.filter((s) => s.kind === kind);
+    return list.length === 0 ? null : (
+      <optgroup label={label}>
+        {list.map((s) => (
+          <option key={keyOf(s)} value={keyOf(s)}>
+            {s.name}
+          </option>
+        ))}
+      </optgroup>
+    );
+  };
+  return (
+    <>
+      <label className="field">
+        <span>Trazer commits de</span>
+        <select value={source ? keyOf(source) : ''} data-testid="release-source" onChange={(e) => void bringFrom(sources.find((s) => keyOf(s) === e.target.value) ?? null)}>
+          <option value="">nenhuma outra branch: só {branch}</option>
+          {group('Neste computador', 'branch')}
+          {group('Nos remotos (como na última busca)', 'remote')}
+        </select>
+      </label>
+      {source && incoming === 0 && <p className="release-hint">{source.name} não tem commits novos que faltem em {branch}.</p>}
+      {hint && (
+        <div className="release-hint" data-testid="release-hint">
+          <GitMerge />
+          <span>
+            {hint.name} tem {hint.commits === 1 ? '1 commit que ainda não está' : `${hint.commits} commits que ainda não estão`} em {branch}.
+          </span>
+          <button className="small" onClick={() => void bringFrom({ kind: hint.kind, name: hint.name })}>
+            Incluir
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function CommitsPage({ view, draft, assembly: { selection } }: PageProps): JSX.Element {
   const { included, left, partial } = selection;
   const related = relatedCommits(view.commits, draft.opened, draft.selected);
   const all = (on: boolean): void => changeDraft(choose(draft, view.commits, [...included, ...left].map((c) => c.hash), on));
+  const joins = view.source && included.some((c) => c.incoming);
   return (
     <>
-      <p>Marque o que entra no código desta release. {partial ? <strong>Release parcial: só os marcados, sobre {view.last?.tag ?? 'o ponto de partida'}, em uma pasta separada.</strong> : 'Com tudo marcado, ela sai da branch atual como está.'}</p>
+      <Source view={view} />
+      <p>Marque o que entra no código desta release. {partial ? <strong>Release parcial: só os marcados, sobre {view.last?.tag ?? 'o ponto de partida'}, em uma pasta separada.</strong> : joins ? `Com tudo marcado, ${view.source!.name} é juntada em ${view.branch}, e a release sai dela.` : 'Com tudo marcado, ela sai da branch atual como está.'}</p>
       {!view.last && (
         <label className="field">
           <span>Ponto de partida (nenhuma versão foi lançada ainda)</span>
           <select value={draft.start ?? ''} data-testid="release-start" onChange={(e) => void startFrom(e.target.value || null)}>
             <option value="">Desde o primeiro commit</option>
             {draft.start && <option value={draft.start}>Depois de {shortHash(draft.start)}</option>}
-            {[...view.commits].reverse().slice(1).map((c) => (
+            {view.commits.filter((c) => !c.incoming).reverse().slice(1).map((c) => (
               <option key={c.hash} value={c.hash}>
                 Depois de {shortHash(c.hash)} {c.subject.slice(0, 80)}
               </option>

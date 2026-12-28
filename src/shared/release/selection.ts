@@ -59,6 +59,7 @@ export function relatedCommits(commits: readonly ReleaseCommit[], opened: readon
 
 export const newDraft = (view: Pick<ReleaseView, 'commits' | 'remotes'>): ReleaseDraft => ({
   start: null,
+  source: null,
   opened: [],
   selected: view.commits.map((c) => c.hash),
   left: [],

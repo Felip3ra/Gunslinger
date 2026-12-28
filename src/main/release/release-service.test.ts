@@ -53,7 +53,7 @@ describe('release completa', () => {
     expect(repo.git('show', '--name-only', '--format=%s', 'HEAD')).toBe('Versão 1.4.1\n\npackage.json');
     expect(repo.git('status', '--porcelain')).toBe('M  total.txt');
     expect(repo.gitIn(bare, 'rev-parse', 'main', 'v1.4.1^{commit}').split('\n')).toEqual([repo.hash(), repo.hash()]);
-    expect(await t.service.cancel(repo.dir, null)).toMatchObject({ ok: false, message: expect.stringContaining('já foi enviada') });
+    expect(await t.service.cancel(repo.dir, null, null)).toMatchObject({ ok: false, message: expect.stringContaining('já foi enviada') });
   });
 
   it('envio recusado: nada chega, e depois do pull continua sem refazer a tag', async () => {

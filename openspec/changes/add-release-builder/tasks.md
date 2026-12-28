@@ -23,6 +23,13 @@
 - [x] 3.5 e2e: release completa com tag, parcial sem o commit desmarcado e com alterações locais intactas, conflito resolvido, cancelar, fechar e continuar
 - [ ] 3.6 README, manual do site (só quando a versão sair), lint, tipos e suítes no CI dos três sistemas
 
+## 3a. Commits de outra branch
+
+- [x] 3a.1 Leitura dos commits da origem, sem repetir os já copiados ou lançados, e sugestão da branch de integração, com testes
+- [x] 3a.2 Etapa de merge: conferência, conflito, continuar e cancelar, com testes em repositório temporário
+- [x] 3a.3 Campo, sugestão e origem de cada commit na janela, com e2e
+- [ ] 3a.4 README e manual do site (quando a versão sair)
+
 ## 4. Etapa 2: GitHub
 
 - [ ] 4.1 `gh`: disponibilidade, login e repositório do remoto (HTTPS e SSH), com testes por um `gh` falso

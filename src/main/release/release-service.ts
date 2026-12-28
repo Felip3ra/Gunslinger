@@ -1,11 +1,11 @@
 import { writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { maskCredentials } from '@shared/git/actions';
+import { maskCredentials, type GitSource } from '@shared/git/actions';
 import { parseWorktrees, worktreeFolder } from '@shared/git/repos';
 import { copiedFrom } from '@shared/release/history';
 import { selectionOf, selectionProblem } from '@shared/release/selection';
 import { isFinal, planSteps, releaseArgs, releaseBranch } from '@shared/release/steps';
-import type { ReleaseCheck, ReleaseCommit, ReleaseDraft, ReleaseRequest, ReleaseResult, ReleaseRun, ReleaseRunView, ReleaseSeen, ReleaseStep, ReleaseViewResult } from '@shared/release/types';
+import type { ReleaseCheck, ReleaseCommit, ReleaseDraft, ReleaseMerge, ReleaseRequest, ReleaseResult, ReleaseRun, ReleaseRunView, ReleaseSeen, ReleaseStep, ReleaseViewResult } from '@shared/release/types';
 import { tagFor, versionProblem } from '@shared/release/version';
 import { fromGitPath, toGitPath, type GitRunner, type GitRunOptions, type RepoLocation } from '../git/git-runner';
 import { occupied } from '../git/git-setup';
@@ -36,6 +36,8 @@ interface Checked extends ReleaseCheck {
   tag: string;
   copies: ReleaseCommit[];
   base: string;
+  /** Branch que será juntada. */
+  source: GitSource | null;
 }
 
 /** Etapa que não deu certo, com o que mostrar. */
@@ -100,19 +102,23 @@ export class ReleaseService {
     return null;
   }
 
-  async view(cwd: string, start: string | null): Promise<ReleaseViewResult> {
+  /** `source` ausente: a da montagem salva; null: nenhuma. */
+  async view(cwd: string, start: string | null, source?: GitSource | null): Promise<ReleaseViewResult> {
     try {
       const { key, location, entry } = await this.open(cwd);
       const root = location.toplevel;
-      const data = await this.reader.read(root, start ?? entry?.draft?.start ?? null).catch((err) => {
+      const from = source === undefined ? (entry?.draft?.source ?? null) : source;
+      const data = await this.reader.read(root, start ?? entry?.draft?.start ?? null, from).catch((err) => {
         // O ponto de partida salvo pode ter deixado de existir.
         if (start || !entry?.draft?.start) throw err;
-        return this.reader.read(root, null);
+        return this.reader.read(root, null, from);
       });
       const problem = entry?.run ? null : this.blocked(location, data);
       if (problem) return { ok: false, message: problem };
-      const { status, ...rest } = data;
-      return { ok: true, view: { ...rest, branch: status.branch, head: status.head!, draft: entry?.draft ?? null, run: entry?.run ? await this.describe(key, entry.run) : null } };
+      const { status, source: found, ...rest } = data;
+      // Uma sugestão que não deu para calcular não impede de montar.
+      const hint = found || entry?.run ? null : await this.reader.hint(root, data).catch(() => null);
+      return { ok: true, view: { ...rest, source: found && { kind: found.kind, name: found.name }, hint, branch: status.branch, head: status.head!, draft: entry?.draft ?? null, run: entry?.run ? await this.describe(key, entry.run) : null } };
     } catch (err) {
       return { ok: false, message: err instanceof Error ? err.message : String(err) };
     }
@@ -132,10 +138,40 @@ export class ReleaseService {
         if (stopped) conflict = { subject: stopped.label, files: status.files.filter((f) => f.group === 'conflict').map((f) => f.path) };
       }
     }
+    const merge = await this.mergeState(run);
+    if (stopped && merge) {
+      const status = await this.reader.status(run.path).catch(() => null);
+      if (status) conflict = { subject: stopped.label, files: status.files.filter((f) => f.group === 'conflict').map((f) => f.path) };
+    }
     const running = this.running.has(key);
     // O app fechou no meio de uma etapa: ela não está mais rodando.
     const steps = running ? run.steps : run.steps.map((s) => (s.state === 'running' ? { ...s, state: 'pending' as const } : s));
-    return { ...run, steps, running, failure: this.failures.get(key) ?? null, conflict, assembled, finished: run.steps.every(isDone), folder };
+    return { ...run, steps, running, failure: this.failures.get(key) ?? null, conflict, assembled, finished: run.steps.every(isDone), folder, merge };
+  }
+
+  /** Onde está o merge desta release, pelo repositório: ele pode ter sido concluído ou desfeito no painel Git. */
+  private async mergeState(run: ReleaseRun): Promise<ReleaseMerge | null> {
+    const step = run.steps.find((s) => s.kind === 'merge');
+    if (!step) return null;
+    const cwd = run.path;
+    const [head, merging, branch] = await Promise.all([this.reader.commitOf(cwd, 'HEAD'), this.reader.commitOf(cwd, 'MERGE_HEAD'), this.currentBranch(cwd)]);
+    if (!head) return null;
+    if (branch !== run.branch) return { head, undo: step.state === 'pending' ? 'none' : 'kept' };
+    if (head === run.base) return { head, undo: merging === step.hash ? 'abort' : 'none' };
+    // Com outros commits por cima, ou já em um remoto, voltar a branch apagaria mais do que esta release fez.
+    const own = step.state === 'done' ? head === run.commit : await this.joined(run, step.hash!, head);
+    if (!own && step.state === 'pending') return { head, undo: 'none' };
+    const sent = own && (await this.reader.text(cwd, ['for-each-ref', '--count=1', '--format=x', `--contains=${head}`, 'refs/remotes'])).trim() !== '';
+    return { head, undo: own && !sent && !merging ? 'reset' : 'kept' };
+  }
+
+  private async currentBranch(cwd: string): Promise<string> {
+    return (await this.deps.git.text(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD'])).stdout.trim();
+  }
+
+  /** `commit` é o merge de `hash` no ponto de partida da release. */
+  private async joined(run: ReleaseRun, hash: string, commit: string): Promise<boolean> {
+    return (await this.reader.text(run.path, ['rev-list', '--parents', '-n', '1', commit])).trim() === `${commit} ${run.base} ${hash}`;
   }
 
   // ---------- montagem ----------
@@ -154,8 +190,8 @@ export class ReleaseService {
 
   private async examine(location: RepoLocation, request: ReleaseRequest): Promise<Checked> {
     const root = location.toplevel;
-    const data = await this.reader.read(root, request.start);
-    const { status, last } = data;
+    const data = await this.reader.read(root, request.start, request.source);
+    const { status, last, source } = data;
     const selection = selectionOf(data.commits, request.opened, request.selected);
     const { partial } = selection;
     const problems: string[] = [];
@@ -164,6 +200,7 @@ export class ReleaseService {
 
     need(this.blocked(location, data));
     need(selectionProblem(selection, data, request.start));
+    need(request.source && !source && `A branch ${request.source.name} não existe mais.`);
     const badVersion = versionProblem(request.version, data.tags);
     need(badVersion);
     const missing = request.remote && !data.remotes.includes(request.remote);
@@ -180,11 +217,17 @@ export class ReleaseService {
     // Sem versão anterior, a release parcial nasce no primeiro commit, que então não precisa ser copiado.
     const copies = partial ? selection.included.filter((c) => c.hash !== base) : [];
 
+    // Se nada dela falta aqui, não há o que juntar.
+    const merge = !partial && source && selection.included.some((c) => c.incoming) ? source : null;
+
     const files: string[] = [];
     if (!badVersion && base) {
       for (const file of request.files.filter((f) => known.has(f))) {
         const declared = partial ? await this.reader.fileAt(root, base, file).then((c) => c && declaredVersion(file, c)) : data.files.find((f) => f.path === file)!.version;
-        if (declared && declared !== version) files.push(file);
+        // O merge pode trazer outro número: o arquivo só fica de fora se os dois lados já têm a versão.
+        const brought = merge && (await this.reader.fileAt(root, merge.hash, file));
+        const other = brought && declaredVersion(file, brought);
+        if ((declared && declared !== version) || (other && other !== version)) files.push(file);
       }
     }
     if (partial && !badVersion) {
@@ -194,6 +237,16 @@ export class ReleaseService {
     } else if (!partial) {
       const dirty = files.filter((f) => status.files.some((s) => s.path === f));
       need(dirty.length > 0 && `${dirty.join(', ')}: há alterações não commitadas neste arquivo, que entrariam no commit da versão. Faça um commit ou guarde-as antes.`);
+    }
+    if (merge && status.head) {
+      const changed = new Set((await this.reader.text(root, ['diff', '--name-only', '--no-renames', '-z', `${status.head}...${merge.hash}`, '--'])).split('\0').filter(Boolean));
+      const touched = [...new Set(status.files.flatMap((f) => (changed.has(f.path) ? [f.path] : [])))];
+      need(touched.length > 0 && `${touched.slice(0, 5).join(', ')}${touched.length > 5 ? ` e mais ${touched.length - 5}` : ''}: há alterações locais em arquivos que o merge de ${merge.name} muda. Faça um commit ou guarde-as antes.`);
+      need(touched.length === 0 && status.files.some((f) => f.group === 'staged') && 'Há arquivos preparados para commit, e o Git não faz um merge assim. Faça o commit ou tire-os da preparação.');
+    }
+    if (source?.upstream) {
+      const behind = Number((await this.deps.git.text(root, ['rev-list', '--count', `${source.hash}..refs/remotes/${source.upstream}`, '--'])).stdout.trim());
+      if (behind > 0) warnings.push(`${source.name} está ${plural(behind, 'commit', 'commits')} atrás de ${source.upstream}. Eles ficam fora desta release.`);
     }
     if (target === 'tag' && remote && !missing && !badVersion) {
       const r = await this.deps.git.text(root, ['ls-remote', '--tags', remote, `refs/tags/${tag}`], { write: true, timeoutMs: TAGS_TIMEOUT_MS });
@@ -206,9 +259,9 @@ export class ReleaseService {
     if (!partial && status.behind) warnings.push(`${status.branch} está ${plural(status.behind, 'commit', 'commits')} atrás de ${status.upstream}. ${target === 'tag' && remote ? 'O envio deve ser recusado: faça Pull antes.' : 'Eles ficam fora desta release.'}`);
     if (partial && files.length > 0) warnings.push(`O commit com a versão fica só em ${branch}; ${status.branch} continua com o número atual.`);
 
-    const steps = planSteps({ version, tag, partial, target, remote, branch, remoteBranch: this.remoteBranch(status.upstream, remote, branch, partial), path, base: last?.tag ?? base.slice(0, 8), copies, files });
+    const steps = planSteps({ version, tag, partial, target, remote, branch, remoteBranch: this.remoteBranch(status.upstream, remote, branch, partial), path, base: last?.tag ?? base.slice(0, 8), copies, merge: merge && { source: { kind: merge.kind, name: merge.name }, hash: merge.hash }, files });
     if (steps.length === 0) problems.push(`Não há nada a preparar: a versão já é ${version}. Escolha criar a tag ou desmarque um commit.`);
-    return { problems, warnings, steps, partial, path, seen: { head: status.head ?? '', last: last?.hash ?? null }, data, branch, tag, copies, base };
+    return { problems, warnings, steps, partial, path, seen: { head: status.head ?? '', last: last?.hash ?? null, source: source?.hash ?? null }, data, branch, tag, copies, base, source: merge && { kind: merge.kind, name: merge.name } };
   }
 
   private remoteBranch(upstream: string | null, remote: string | null, branch: string, partial: boolean): string {
@@ -222,10 +275,10 @@ export class ReleaseService {
     if (entry?.run) return { ok: false, changed: true, message: 'Já há uma release em andamento neste repositório.' };
     return this.execute(key, location, async () => {
       const checked = await this.examine(location, request);
-      if (checked.seen.head !== seen.head || checked.seen.last !== seen.last) return { changed: true, message: CHANGED };
+      if (checked.seen.head !== seen.head || checked.seen.last !== seen.last || checked.seen.source !== seen.source) return { changed: true, message: CHANGED };
       if (checked.problems.length > 0) return { changed: true, message: checked.problems.join('\n') };
-      const { partial, steps, tag, branch, path, base } = checked;
-      const run: ReleaseRun = { version: request.version, tag, partial, target: request.target, remote: request.target === 'tag' ? request.remote : null, branch, path, base, files: request.files, notes: request.notes, steps, commit: partial ? null : base, adjusted: [] };
+      const { partial, steps, tag, branch, path, base, source } = checked;
+      const run: ReleaseRun = { version: request.version, tag, partial, target: request.target, remote: request.target === 'tag' ? request.remote : null, branch, path, base, source, files: request.files, notes: request.notes, steps, commit: partial ? null : base, adjusted: [] };
       const next: ReleaseEntry = { root: location.toplevel, draft, run };
       await this.deps.store.set(key, next);
       return next;
@@ -314,6 +367,8 @@ export class ReleaseService {
     switch (step.kind) {
       case 'branch':
         return this.makeBranch(location, run);
+      case 'merge':
+        return this.join(location, run, step);
       case 'copy':
         return this.copy(run, step, before);
       case 'version':
@@ -354,6 +409,32 @@ export class ReleaseService {
     return location;
   }
 
+  /** Junta a branch trazida na atual. Um merge cancelado no painel Git é feito de novo; um concluído lá vale. */
+  private async join(location: RepoLocation, run: ReleaseRun, step: ReleaseStep): Promise<ReleaseStep['state']> {
+    const cwd = run.path;
+    const hash = step.hash!;
+    if ((await this.currentBranch(cwd)) !== run.branch) throw new StepError(`${run.branch} não está mais selecionada em ${cwd}. Volte para ela e continue.`);
+    const conflicts = async (): Promise<boolean> => (await this.reader.status(cwd)).files.some((f) => f.group === 'conflict');
+    const merging = async (): Promise<boolean> => (await this.reader.commitOf(cwd, 'MERGE_HEAD')) === hash;
+    const head = (await this.reader.commitOf(cwd, 'HEAD'))!;
+    if (head !== run.base) {
+      if (!(await this.joined(run, hash, head))) throw new StepError(`${run.branch} mudou depois da conferência. Cancele esta release e monte de novo.`);
+    } else if (await merging()) {
+      if (await conflicts()) return 'conflict';
+      await this.must(cwd, ['commit', '--no-edit', '--cleanup=strip']);
+    } else {
+      if (new RepoState(location.gitDir).ongoing()) throw new StepError('Há outra operação do Git em andamento. Termine-a e continue.');
+      try {
+        await this.must(cwd, releaseArgs.merge(run.source!, run.branch, hash));
+      } catch (err) {
+        if ((await merging()) && (await conflicts())) return 'conflict';
+        throw err;
+      }
+    }
+    run.commit = await this.reader.commitOf(cwd, 'HEAD');
+    return 'done';
+  }
+
   private async copy(run: ReleaseRun, step: ReleaseStep, before: ReleaseStep['state']): Promise<ReleaseStep['state']> {
     const { gitDir } = await this.folder(run);
     const cwd = run.path;
@@ -390,7 +471,7 @@ export class ReleaseService {
     await this.folder(run);
     const cwd = run.path;
     const head = await this.reader.commitOf(cwd, 'HEAD');
-    if (!run.partial && head !== run.base) throw new StepError(`${run.branch} mudou depois da conferência. Cancele esta release e monte de novo.`);
+    if (!run.partial && head !== run.commit) throw new StepError(`${run.branch} mudou depois da conferência. Cancele esta release e monte de novo.`);
     const undo = await writeVersion(cwd, run.files, run.version);
     const changed = (await this.reader.status(cwd)).files.map((f) => f.path).filter((p) => run.files.includes(p));
     if (changed.length > 0) {
@@ -451,8 +532,8 @@ export class ReleaseService {
 
   // ---------- fim ----------
 
-  /** Desfaz o que esta release criou aqui. `seen`: o estado da pasta que a pergunta mostrou. */
-  async cancel(cwd: string, seen: { head: string; dirty: number } | null): Promise<ReleaseResult> {
+  /** Desfaz o que esta release criou aqui. `seen` e `merge`: o estado que a pergunta mostrou. */
+  async cancel(cwd: string, seen: { head: string; dirty: number } | null, merge: ReleaseMerge | null): Promise<ReleaseResult> {
     const { key, location, entry } = await this.open(cwd);
     const run = entry?.run;
     if (!run) return { ok: true };
@@ -467,6 +548,10 @@ export class ReleaseService {
         // Só a pasta que o Git conhece como sendo desta release.
         if (await this.worktree(location, run)) await this.must(root, ['worktree', 'remove', '--force', toGitPath(location, run.path)!]);
       }
+      if (merge) {
+        const same = await this.deps.exclusive(location.key, () => this.unjoin(run, merge));
+        if (!same) return { ok: false, changed: true, message: `${run.branch} mudou depois da pergunta. Nada foi desfeito.` };
+      }
       if (done('tag') && run.commit && (await this.reader.commitOf(root, `refs/tags/${run.tag}`)) === run.commit) await this.must(root, ['tag', '-d', run.tag]);
       if (run.partial && done('branch') && (await this.reader.commitOf(root, `refs/heads/${run.branch}`))) await this.must(root, ['branch', '-D', run.branch]);
       await this.deps.store.set(key, { ...entry, run: null });
@@ -475,6 +560,15 @@ export class ReleaseService {
     } catch (err) {
       return { ok: false, changed: false, message: err instanceof Error ? err.message : String(err) };
     }
+  }
+
+  /** Volta a branch para antes do merge, sem tocar em alterações locais; false se não é mais o que a pessoa viu. */
+  private async unjoin(run: ReleaseRun, seen: ReleaseMerge): Promise<boolean> {
+    const now = await this.mergeState(run);
+    if (now?.head !== seen.head || now.undo !== seen.undo) return false;
+    if (now.undo === 'abort') await this.must(run.path, ['merge', '--abort']);
+    if (now.undo === 'reset') await this.must(run.path, ['reset', '--keep', run.base]);
+    return true;
   }
 
   /** Encerra uma release concluída; a pasta só sai se não tiver nada por salvar. */

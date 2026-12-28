@@ -186,3 +186,46 @@ test('conflito resolvido no painel Git, e cancelar apaga só o que a release cri
   expect(git(repo, 'branch', '--format=%(refname:short)')).toBe('main');
   await expect(box(page, 'feat: dois')).not.toBeChecked();
 });
+
+test('na main, a develop é sugerida, juntada e lançada; cancelar desfaz o merge', async () => {
+  git(repo, 'switch', '-q', '-c', 'develop');
+  commit('feat: pagamento por Pix', 'pix.txt', 'pix\n');
+  commit('fix: frete', 'frete.txt', 'ok\n');
+  git(repo, 'switch', '-q', 'main');
+  commit('fix: só na main', 'main.txt', 'x\n');
+  const head = git(repo, 'rev-parse', 'HEAD');
+  const page = await openWindow();
+  await expect(page.getByTestId('release-commit')).toHaveCount(1);
+  await expect(page.getByTestId('release-hint')).toContainText('develop tem 2 commits que ainda não estão em main');
+  await button(page, 'Incluir').click();
+  await expect(page.getByTestId('release-commit')).toHaveCount(3);
+  await expect(page.getByTestId('release-source')).toHaveValue('branch:develop');
+  await expect(page.getByTestId('release-left')).toContainText('(0)');
+  await expect(page.getByTestId('release-commit').filter({ hasText: 'Pix' })).toContainText('develop');
+  await expect(page.getByTestId('release-hint')).toHaveCount(0);
+
+  // Tirar e escolher pela lista dá no mesmo.
+  await page.getByTestId('release-source').selectOption('');
+  await expect(page.getByTestId('release-commit')).toHaveCount(1);
+  await expect(page.getByTestId('release-notice')).toHaveCount(0);
+  await page.getByTestId('release-source').selectOption('branch:develop');
+  await expect(box(page, 'Pix')).toBeChecked();
+  await toFinish(page);
+  await page.getByRole('radio', { name: /Criar a tag v1\.5\.0/ }).check();
+  await expect(page.getByTestId('release-local')).toContainText('Juntar develop em main');
+
+  await page.getByTestId('release-start-button').click();
+  await expect(page.getByTestId('release-finished')).toContainText('develop foi juntada em main', { timeout: 20_000 });
+  await expect(page.getByTestId('release-notice')).toHaveCount(0);
+  expect(existsSync(join(repo, 'pix.txt'))).toBe(true);
+  expect(git(repo, 'rev-parse', 'v1.5.0^{commit}')).toBe(git(repo, 'rev-parse', 'main'));
+  await button(page, 'Cancelar a release').click();
+  const question = page.getByRole('dialog', { name: 'Cancelar a release' });
+  await expect(question).toContainText('main volta para antes do merge de develop');
+  await question.getByRole('button', { name: 'Cancelar a release' }).click();
+  await button(page, '1. Commits').click();
+  await expect(page.getByTestId('release-commit')).toHaveCount(3);
+  await expect(page.getByTestId('release-left')).toContainText('(0)');
+  expect(git(repo, 'rev-parse', 'HEAD')).toBe(head);
+  expect(git(repo, 'tag')).toBe('v1.4.0');
+});

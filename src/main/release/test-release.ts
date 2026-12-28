@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { expect } from 'vitest';
+import type { GitSource } from '@shared/git/actions';
 import { newDraft } from '@shared/release/selection';
 import type { ReleaseCheck, ReleaseCommit, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseView } from '@shared/release/types';
 import { TestRepo } from '../git/test-repo';
@@ -39,8 +40,8 @@ export class ReleaseBench {
     });
   }
 
-  async view(cwd = this.repo.dir, start: string | null = null): Promise<ReleaseView> {
-    const r = await this.service.view(cwd, start);
+  async view(cwd = this.repo.dir, start: string | null = null, source?: GitSource | null): Promise<ReleaseView> {
+    const r = await this.service.view(cwd, start, source);
     if (!r.ok) throw new Error(r.message);
     return r.view;
   }
@@ -48,15 +49,15 @@ export class ReleaseBench {
   /** `pick` null: tudo. */
   request(v: ReleaseView, pick: string[] | null, over: Partial<ReleaseRequest> = {}): ReleaseRequest {
     const selected = v.commits.filter((c) => !pick || pick.includes(c.subject)).map((c) => c.hash);
-    return { start: null, opened: [], selected, version: '1.4.1', files: ['package.json'], notes: '### Correções\n\n- Frete', target: 'tag', remote: null, ...over };
+    return { start: null, source: v.source, opened: [], selected, version: '1.4.1', files: ['package.json'], notes: '### Correções\n\n- Frete', target: 'tag', remote: null, ...over };
   }
 
-  async start(pick: string[] | null, over: Partial<ReleaseRequest> = {}): Promise<{ check: ReleaseCheck; result: ReleaseResult }> {
-    const v = await this.view();
+  async start(pick: string[] | null, over: Partial<ReleaseRequest> = {}, source: GitSource | null = null): Promise<{ check: ReleaseCheck; result: ReleaseResult }> {
+    const v = await this.view(this.repo.dir, null, source);
     const wanted = this.request(v, pick, over);
     const check = await this.service.check(this.repo.dir, wanted);
     expect(check.problems).toEqual([]);
-    return { check, result: await this.service.start(this.repo.dir, wanted, newDraft(v), check.seen) };
+    return { check, result: await this.service.start(this.repo.dir, wanted, { ...newDraft(v), source }, check.seen) };
   }
 
   async run(): Promise<ReleaseRunView> {
