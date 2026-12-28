@@ -515,8 +515,9 @@ test('prints do painel Git, da release e dos conflitos', async () => {
     commit('Ana', 'Corrige o arredondamento do frete', 'Frete.cs', 'public static class Frete { }\n');
     git('Ana', 'tag', 'v1.4.0');
     git('Ana', 'merge', '--no-ff', '-m', "Merge branch 'feature/cupons'", 'feature/cupons');
-    git('Carla', 'switch', '-c', 'feature/pix');
-    commit('Carla', 'Pagamento por Pix', 'Pix.cs', 'public class Pix { }\n');
+    git('Carla', 'switch', '-c', 'develop');
+    commit('Carla', 'feat: pagamento por Pix', 'Pix.cs', 'public class Pix { }\n');
+    commit('Bruno', 'fix: estorno do Pix', 'Estorno.cs', 'public static class Estorno { }\n');
     git('Ana', 'switch', 'main');
     commit('Ana', 'Total com desconto do cupom', 'Total.cs', 'public static class Total\n{\n    public static decimal De(Pedido p, Cupom? cupom)\n    {\n        var total = p.Itens.Sum(i => i.Preco * i.Quantidade);\n        return total - (cupom?.Desconto ?? 0);\n    }\n}\n');
     file(join(LINK, 'web', 'cupons.ts'), 'export {};\n');
@@ -538,11 +539,19 @@ test('prints do painel Git, da release e dos conflitos', async () => {
     await expect(page.getByTestId('diff-add').first()).toBeVisible();
     await shot(app, page, 'painel-git');
 
+    await page.getByTestId('git-commit').filter({ hasText: "Merge branch 'feature/cupons'" }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Levar main até aqui…' }).click();
+    await expect(page.getByTestId('git-choice-text')).toContainText('1 commit deixa a branch');
+    await shot(app, page, 'git-reset');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('git-choice')).toHaveCount(0);
+
     await page.locator('[data-testid="git-more"]:visible').click();
     await page.getByRole('menuitem', { name: 'Nova release…' }).click();
     await expect(page.getByTestId('release-from')).toContainText('v1.4.0');
-    await page.getByTestId('release-commit').filter({ hasText: 'Total com desconto do cupom' }).getByRole('checkbox').uncheck();
-    await expect(page.getByTestId('release-left')).toContainText('Total com desconto');
+    // A sugestão da develop, aceita: os commits das duas branches na mesma lista.
+    await page.getByTestId('release-hint').getByRole('button', { name: 'Incluir' }).click();
+    await expect(page.getByTestId('release-included')).toContainText('Pix');
     await shot(app, page, 'nova-release');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('release')).toHaveCount(0);

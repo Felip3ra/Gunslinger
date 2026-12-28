@@ -188,3 +188,6 @@ footer .wrap { display: flex; justify-content: space-between; align-items: cente
 
 /* Ícones do app no meio do texto. */
 svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Um comando não quebra no meio na coluna dele. */
+.doc td:first-child code { white-space: nowrap; }

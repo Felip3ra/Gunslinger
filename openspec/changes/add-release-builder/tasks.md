@@ -28,7 +28,7 @@
 - [x] 3a.1 Leitura dos commits da origem, sem repetir os já copiados ou lançados, e sugestão da branch de integração, com testes
 - [x] 3a.2 Etapa de merge: conferência, conflito, continuar e cancelar, com testes em repositório temporário
 - [x] 3a.3 Campo, sugestão e origem de cada commit na janela, com e2e
-- [ ] 3a.4 README e manual do site (quando a versão sair)
+- [x] 3a.4 README e manual do site (quando a versão sair)
 
 ## 4. Etapa 2: GitHub
 
