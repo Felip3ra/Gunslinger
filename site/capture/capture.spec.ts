@@ -488,7 +488,7 @@ test('gera logo, imagem de compartilhamento e prints do site', async () => {
   }
 });
 
-test('print do painel Git', async () => {
+test('prints do painel Git, da release e dos conflitos', async () => {
   const userData = createDemo();
   if (existsSync(LINK)) throw new Error(`${LINK} já existe; remova antes de capturar.`);
   const createdSrc = !existsSync(SRC);
@@ -537,6 +537,29 @@ test('print do painel Git', async () => {
     await page.getByTestId('git-commit').filter({ hasText: 'Total com desconto do cupom' }).click();
     await expect(page.getByTestId('diff-add').first()).toBeVisible();
     await shot(app, page, 'painel-git');
+
+    await page.locator('[data-testid="git-more"]:visible').click();
+    await page.getByRole('menuitem', { name: 'Nova release…' }).click();
+    await expect(page.getByTestId('release-from')).toContainText('v1.4.0');
+    await page.getByTestId('release-commit').filter({ hasText: 'Total com desconto do cupom' }).getByRole('checkbox').uncheck();
+    await expect(page.getByTestId('release-left')).toContainText('Total com desconto');
+    await shot(app, page, 'nova-release');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('release')).toHaveCount(0);
+
+    // Um conflito de verdade: as duas branches mudam a mesma linha do total.
+    const total = (body: string): string => `public static class Total\n{\n    public static decimal De(Pedido p, Cupom? cupom)\n    {\n        var total = p.Itens.Sum(i => i.Preco * i.Quantidade);\n${body}    }\n}\n`;
+    git('Carla', 'switch', '-c', 'feature/frete');
+    commit('Carla', 'Frete grátis no Pix', 'Total.cs', total('        var frete = p.PagoComPix ? 0 : Frete.De(p);\n        return total + frete - (cupom?.Desconto ?? 0);\n'));
+    git('Ana', 'switch', 'main');
+    commit('Ana', 'Arredonda o total', 'Total.cs', total('        var frete = Frete.De(p);\n        return Math.Round(total + frete - (cupom?.Desconto ?? 0), 2);\n'));
+    expect(() => git('Ana', 'merge', 'feature/frete')).toThrow();
+    await page.getByRole('button', { name: 'Atualizar', exact: true }).click();
+    await page.locator('[data-testid="git-local"]').first().click();
+    await page.getByRole('button', { name: 'Resolver: src/Loja.Api/Total.cs' }).click();
+    await page.getByRole('button', { name: 'Mostrar antes' }).click();
+    await expect(page.getByTestId('merge-base')).toBeVisible();
+    await shot(app, page, 'conflitos');
   } finally {
     await close();
     rmSync(LINK, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

@@ -39,6 +39,8 @@
       <a href="#busca">Buscar na saída</a>
       <a href="#sugestoes">Sugestões ao digitar</a>
       <a href="#git">Painel Git</a>
+      <a href="#conflitos">Resolver conflitos</a>
+      <a href="#release">Nova release</a>
       <a href="#comandos">Comandos salvos</a>
       <a href="#paleta">Paleta</a>
       <a href="#projetos">Projetos .NET e Node</a>
@@ -201,7 +203,7 @@
       <h3>Juntar e reorganizar</h3>
       <ul>
         <li><strong>Merge e rebase:</strong> arraste a etiqueta de uma branch sobre outra. Soltar só abre a confirmação, com o desenho do antes e depois.</li>
-        <li><strong>Conflitos:</strong> o painel mostra de quem é cada lado. Fique com um, edite no seu editor ou marque como resolvido, e use <strong>Continuar</strong> ou <strong>Abortar</strong>.</li>
+        <li><strong>Conflitos:</strong> o painel mostra de quem é cada lado. <strong>Resolver</strong> abre o <a href="#conflitos">editor de conflitos</a>. Também dá para ficar com um lado inteiro, editar no seu editor ou marcar como resolvido. Depois, <strong>Continuar</strong> ou <strong>Abortar</strong>.</li>
         <li><strong>Reorganizar daqui até…</strong> (botão direito num commit) mostra os commits como cartões para mudar a ordem, juntar, renomear ou remover. Nada muda até confirmar.</li>
         <li><strong>Desfazer</strong> volta a última operação que mudou o histórico, enquanto a branch não mudar de novo e o painel estiver aberto.</li>
       </ul>
@@ -213,6 +215,36 @@
         <li><strong>Worktrees e submódulos</strong> ficam na lista ☰. <strong>Clonar repositório Git</strong> está na paleta, e numa pasta sem repositório o painel oferece iniciar um.</li>
       </ul>
       <div class="note"><p>Tudo o que apaga ou reescreve pede confirmação e mostra o comando. O botão direito num botão do painel permite só escrever o comando no prompt, e <strong>Linha de comando</strong> abre um terminal no repositório para qualquer outro comando do Git. Senhas ficam com o gerenciador de credenciais do Git: o painel não pede nem guarda.</p></div>
+
+      <h2 id="conflitos">Resolver conflitos</h2>
+      <p>Quando um merge, rebase ou stash para num conflito, o painel Git lista os arquivos. <strong>Resolver</strong> abre os dois lados em cima e o resultado embaixo.</p>
+      <figure class="shot">
+        <a href="img/conflitos.webp" target="_blank" rel="noopener" title="Abrir em tamanho real"><img src="img/conflitos.webp" width="1440" height="900" loading="lazy" alt="Editor de conflitos com os dois lados, o texto de antes e o resultado editável" /></a>
+        <figcaption>Os dois lados com o nome da branch, o texto de antes no meio e o resultado editável.</figcaption>
+      </figure>
+      <ul>
+        <li><strong>Escolher:</strong> em cada conflito, aceite um lado, o outro ou os dois na ordem que quiser, ou ignore os dois. O resultado também pode ser editado à mão, e <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz.</li>
+        <li><strong>Andar:</strong> <kbd>F8</kbd> vai ao próximo conflito e <kbd>Shift</kbd>+<kbd>F8</kbd> ao anterior. A barra mostra quantos faltam.</li>
+        <li><strong>Mostrar antes</strong> traz o texto como era antes dos dois lados.</li>
+        <li><strong>Concluir</strong> grava o arquivo e o marca como resolvido. Até lá ele não muda, e se outro programa mexer nele, o app avisa em vez de gravar por cima.</li>
+        <li><strong>Refazer…</strong> devolve o conflito de um arquivo já resolvido, enquanto o merge ou o rebase estiver aberto. A solução atual é descartada.</li>
+      </ul>
+      <div class="note"><p>O que você não concluiu fica guardado e volta ao reabrir o app. O rascunho contém o texto do arquivo, sem criptografia, na pasta de dados do app; é apagado ao concluir ou depois de 30 dias.</p></div>
+
+      <h2 id="release">Nova release</h2>
+      <p>No painel Git, <strong>Mais → Nova release…</strong> (ou <strong>Nova release do repositório atual</strong> na paleta) monta uma versão do seu projeto a partir dos commits.</p>
+      <figure class="shot">
+        <a href="img/nova-release.webp" target="_blank" rel="noopener" title="Abrir em tamanho real"><img src="img/nova-release.webp" width="1440" height="900" loading="lazy" alt="Janela Nova release com os commits que entram na versão e os que ficam de fora" /></a>
+        <figcaption>Marque os commits que entram; o resto fica para a próxima.</figcaption>
+      </figure>
+      <ol>
+        <li><strong>Commits:</strong> os que ainda não foram lançados vêm marcados. Desmarcar algum faz uma <strong>release parcial</strong>, com o código da última versão mais os commits marcados. O app avisa quando um commit marcado mexe nos mesmos arquivos de um que ficou de fora.</li>
+        <li><strong>Versão:</strong> sugerida pelos commits, e pode ser gravada em <code>package.json</code>, <code>.csproj</code> e <code>Directory.Build.props</code>.</li>
+        <li><strong>Notas:</strong> arraste, reescreva ou tire itens. Os commits não mudam.</li>
+        <li><strong>Conferir:</strong> escolha só preparar ou criar a tag, com ou sem envio a um remoto. Os comandos aparecem antes de qualquer mudança.</li>
+      </ol>
+      <p>A release parcial é montada na branch <code>release/&lt;versão&gt;</code>, numa pasta ao lado da sua, e para antes da tag para você testar. <strong>Cancelar a release</strong> apaga só o que ela criou. Se você fechar o app, a montagem continua salva.</p>
+      <div class="note"><p>A janela não publica no GitHub Releases nem no Azure DevOps e não abre pull request: ela vai até a tag e o envio.</p></div>
 
       <h2 id="comandos">Comandos salvos</h2>
       <p>Comandos salvos ficam no painel lateral, agrupados por categoria, e valem para qualquer pasta. (Os comandos de um projeto são gerados sozinhos; veja <a href="#projetos">Projetos</a>.)</p>
