@@ -145,6 +145,15 @@ export class GitService {
     this.panels.get(panelId)?.running?.abort();
   }
 
+  /** Outro serviço que escreve no mesmo repositório entra na mesma fila. */
+  exclusive<T>(repoKey: string, work: () => Promise<T>): Promise<T> {
+    const repo = this.repos.get(repoKey);
+    if (!repo) return work();
+    const job = repo.queue.then(work);
+    repo.queue = job.catch(() => undefined);
+    return job;
+  }
+
   dispose(): void {
     for (const id of [...this.panels.keys()]) this.close(id);
   }

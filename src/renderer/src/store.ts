@@ -9,6 +9,7 @@ import { createSuggestionsSlice, type SuggestionsSlice } from './store/suggestio
 import { createTunnelsSlice, type TunnelsSlice } from './store/tunnels-slice';
 import { createSftpSlice, type SftpSlice } from './store/sftp-slice';
 import { createGitSlice, type GitSlice } from './store/git-slice';
+import { createReleaseSlice, type ReleaseSlice } from './store/release-slice';
 import { createTestsSlice, type TestsSlice } from './store/tests-slice';
 
 export type { DialogButton, DialogRequest, Notice } from './store/overlays-slice';
@@ -16,13 +17,13 @@ import { hasModalOpen as overlaysOpen } from './store/overlays-slice';
 
 /** true quando algum modal está aberto (as teclas são dele, não dos atalhos globais). */
 export function hasModalOpen(s: AppState): boolean {
-  return overlaysOpen(s) || s.testsOpen || s.sshPrompts.length > 0 || !!s.hostDialog || !!s.hostGroupDialog || s.keychainOpen || !!s.tunnelDialog || s.sftpConflicts.length > 0 || !!s.sftpPermissions || !!s.gitChoice || !!s.gitRewrite || !!s.gitClean || !!s.gitClone;
+  return overlaysOpen(s) || s.testsOpen || s.sshPrompts.length > 0 || !!s.hostDialog || !!s.hostGroupDialog || s.keychainOpen || !!s.tunnelDialog || s.sftpConflicts.length > 0 || !!s.sftpPermissions || !!s.gitChoice || !!s.gitRewrite || !!s.gitClean || !!s.gitClone || !!s.release;
 }
 export type { Tab, TabStatus } from './store/tabs-slice';
 export { groupOf, type TabGroup } from './store/layout-slice';
 
 /** Estado do renderer, composto por fatias (uma por responsabilidade). */
-export type AppState = DataSlice & TabsSlice & LayoutSlice & OverlaysSlice & TestsSlice & HostsSlice & SuggestionsSlice & TunnelsSlice & SftpSlice & GitSlice;
+export type AppState = DataSlice & TabsSlice & LayoutSlice & OverlaysSlice & TestsSlice & HostsSlice & SuggestionsSlice & TunnelsSlice & SftpSlice & GitSlice & ReleaseSlice;
 
 export const useStore = create<AppState>()((...a) => ({
   ...createDataSlice(...a),
@@ -35,6 +36,7 @@ export const useStore = create<AppState>()((...a) => ({
   ...createTunnelsSlice(...a),
   ...createSftpSlice(...a),
   ...createGitSlice(...a),
+  ...createReleaseSlice(...a),
 }));
 
 /** Referência estável para seletores: um `?? []` novo a cada render faz o zustand entrar em loop. */

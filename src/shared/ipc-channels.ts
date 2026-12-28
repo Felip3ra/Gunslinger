@@ -63,6 +63,15 @@ const invoke = {
   'git:init': 1,
   'git:clone': 1,
   'git:cancelClone': 1,
+  'release:view': 1,
+  'release:save': 1,
+  'release:check': 1,
+  'release:start': 1,
+  'release:resume': 1,
+  'release:stop': 1,
+  'release:cancel': 1,
+  'release:finish': 1,
+  'release:saveNotes': 1,
   'complete:paths': 1,
   'complete:gitBranches': 1,
   'diagnostics:copy': 1,
@@ -164,6 +173,7 @@ const events = {
   'sftp:editChanged': 1,
   'git:changed': 1,
   'git:cloneProgress': 1,
+  'release:progress': 1,
   'ssh:state': 1,
 } satisfies Record<EventChannel, 1>;
 

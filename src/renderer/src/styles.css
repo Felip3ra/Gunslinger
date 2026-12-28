@@ -2243,3 +2243,190 @@ button.danger {
   align-self: flex-end;
   margin-bottom: 10px;
 }
+
+/* ---------- nova release ---------- */
+.modal.release {
+  width: min(960px, 94vw);
+  max-height: 84vh;
+  outline: none;
+}
+.modal-backdrop:has(> .release) {
+  padding-top: 6vh;
+}
+.release-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.release-header h2 {
+  margin: 0;
+}
+.release-header button {
+  margin-left: auto;
+}
+.release small {
+  color: var(--text-muted);
+}
+.release h3 {
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+.release ul,
+.release ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.release-pages {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.release-pages button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+}
+.release-pages button.current {
+  border-bottom-color: var(--accent);
+}
+.release-columns {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 16px;
+}
+.release-columns > * {
+  min-width: 0;
+}
+.release-tools {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0;
+}
+.release-commits,
+.release-notes,
+.release-result {
+  max-height: 42vh;
+  overflow: auto;
+}
+.release-commit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+}
+.release-commit:hover {
+  background: var(--bg-hover);
+}
+.release-commit.inside {
+  padding-left: 28px;
+}
+.release-commit label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.release-commit span,
+.release-result li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.release-result li {
+  padding: 2px 0;
+}
+.release-related li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+.release-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.release-versions button {
+  display: grid;
+  min-width: 140px;
+  padding: 8px 12px;
+  text-align: left;
+}
+.release-versions button.current {
+  border-color: var(--accent);
+}
+.release-files {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.release-notes section {
+  padding: 4px;
+  border-radius: var(--radius);
+}
+.release-notes section.over {
+  outline: 1px dashed var(--accent);
+}
+.release-notes ul {
+  display: grid;
+  gap: 4px;
+  min-height: 20px;
+}
+.release-notes li {
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  cursor: grab;
+}
+.release-notes li.over {
+  box-shadow: 0 -3px 0 var(--accent);
+}
+.release-notes li.hidden-note > span {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.release-preview {
+  max-height: 38vh;
+  margin: 0;
+  overflow: auto;
+}
+.release-steps li {
+  padding: 4px 0;
+}
+.release-steps code {
+  display: block;
+  padding-left: 18px;
+  color: var(--text-muted);
+  font-size: 11px;
+  word-break: break-all;
+}
+.release-steps li > span {
+  display: inline-block;
+  width: 18px;
+}
+.release-steps li.done > span {
+  color: var(--success);
+}
+.release-steps li.failed > span,
+.release-steps li.conflict > span {
+  color: var(--danger);
+}
+@media (max-width: 640px) {
+  .release-columns {
+    grid-template-columns: 1fr;
+  }
+}
+.release .modal-actions {
+  margin-top: 12px;
+}

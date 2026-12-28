@@ -3,6 +3,7 @@ import { api } from './api';
 import { toggleBroadcast } from './broadcast';
 import { eventToAccelerator } from './keyboard';
 import { activeTab, hasModalOpen, useStore, type Tab } from './store';
+import { openRelease } from './release';
 import { closeTab, cyclePane, cycleTab, openGitForActive, openSftpForActive, openTab, splitActive } from './tabs';
 import { autocomplete } from './terminal/autocomplete';
 import { terminals } from './terminal/terminal-registry';
@@ -115,6 +116,7 @@ export const actions: Record<ActionId, Action> = {
   'pane.focusPrev': { id: 'pane.focusPrev', title: 'Painel anterior', run: () => cyclePane(-1) },
   'pane.broadcastToggle': { id: 'pane.broadcastToggle', title: 'Transmitir para todos os painéis (liga/desliga)', run: () => toggleBroadcast() },
   'git.openPanel': { id: 'git.openPanel', title: 'Painel Git do repositório atual', run: () => void openGitForActive() },
+  'release.new': { id: 'release.new', title: 'Nova release do repositório atual', run: () => void openRelease() },
   'workspace.save': {
     id: 'workspace.save',
     title: 'Salvar abas como workspace',
@@ -191,6 +193,7 @@ export async function startOpenSshImport(): Promise<void> {
 export function unavailableReason(id: ActionId, kind: Tab['kind'] | undefined, canBroadcast = true): string | null {
   if (id === 'pane.broadcastToggle' && !canBroadcast) return 'Divida a aba em dois ou mais terminais';
   if (id === 'git.openPanel' && kind !== 'local') return 'Só em terminais locais';
+  if (id === 'release.new' && kind !== 'local' && kind !== 'git') return 'Só em terminais locais e no painel Git';
   return id.startsWith('terminal.') && (kind === 'sftp' || kind === 'git') ? 'Só em painéis de terminal' : null;
 }
 

@@ -1,3 +1,4 @@
+import type { ReleaseCheck, ReleaseDraft, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
 import type {
   ConfigSnapshot,
   CustomProfile,
@@ -143,6 +144,18 @@ export interface InvokeMap {
   'git:init': { req: { cwd: string }; res: GitSetupResult };
   'git:clone': { req: CloneRequest; res: GitSetupResult };
   'git:cancelClone': { req: void; res: void };
+  /** `start`: sem versão anterior, o commit que conta como já lançado (null: o salvo na montagem). */
+  'release:view': { req: { cwd: string; start: string | null }; res: ReleaseViewResult };
+  /** null descarta a montagem. */
+  'release:save': { req: { cwd: string; draft: ReleaseDraft | null }; res: void };
+  'release:check': { req: { cwd: string; request: ReleaseRequest }; res: ReleaseCheck };
+  'release:start': { req: { cwd: string; request: ReleaseRequest; draft: ReleaseDraft; seen: ReleaseSeen }; res: ReleaseResult };
+  /** `publish`: também a tag e o envio da release parcial montada em `head`. */
+  'release:resume': { req: { cwd: string; publish: boolean; head: string | null }; res: ReleaseResult };
+  'release:stop': { req: { cwd: string }; res: void };
+  'release:cancel': { req: { cwd: string; seen: { head: string; dirty: number } | null }; res: ReleaseResult };
+  'release:finish': { req: { cwd: string; removeFolder: boolean }; res: ReleaseResult };
+  'release:saveNotes': { req: { cwd: string; version: string; text: string }; res: boolean };
   'complete:paths': { req: { cwd: string; prefix: string }; res: PathEntry[] };
   /** Branches locais do repositório da pasta; vazio se o git demorar ou a pasta não for um repositório. */
   'complete:gitBranches': { req: { cwd: string }; res: string[] };
@@ -281,6 +294,7 @@ export interface EventMap {
   /** O repositório mudou (pelo app ou por fora): o painel relê. */
   'git:changed': { panelId: string };
   'git:cloneProgress': { line: string };
+  'release:progress': { root: string; run: ReleaseRunView };
 }
 
 export type InvokeChannel = keyof InvokeMap;

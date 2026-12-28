@@ -65,6 +65,17 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 
 Em pastas do WSL e, no Linux, para arquivos salvos por outros programas, ele se atualiza ao voltar para a janela, ao fim de um comando ao lado ou em **Atualizar**.
 
+## Nova release
+
+No painel Git, **Mais > Nova release…** (ou **Nova release do repositório atual** na paleta) monta uma versão em quatro partes:
+
+1. **Commits:** os que ainda não foram lançados, todos marcados. Desmarcar algum faz uma **release parcial**: o código dela é o da última versão mais os commits marcados. Um merge vale por um item e pode ser aberto. O app avisa quando um commit marcado mexe nos mesmos arquivos de um que ficou de fora.
+2. **Versão:** sugerida pelos commits. Pode ser gravada em `package.json`, `package-lock.json`, `.csproj` e `Directory.Build.props`.
+3. **Notas:** arraste, reescreva ou tire itens. Os commits não mudam.
+4. **Conferir:** só preparar ou criar a tag, com ou sem envio a um remoto. As etapas aparecem com os comandos antes de qualquer mudança.
+
+A release parcial é montada na branch `release/<versão>`, em uma pasta ao lado da sua, então seu trabalho atual não muda. Ela para depois de montada, para você testar antes da tag. Conflitos são resolvidos no painel Git, e **Cancelar a release** apaga só o que ela criou. A montagem fica salva se você fechar o app.
+
 ## Digitar em vários painéis
 
 Numa aba dividida, **Ctrl+Shift+I** (ou o botão direito na aba) faz tudo o que você digita ou cola num painel chegar a todos. Os painéis que recebem ficam com borda e o selo **Transmitindo**; um clique no selo tira ou devolve o painel. Colar várias linhas pede confirmação. A transmissão nunca volta ligada ao reabrir o app.

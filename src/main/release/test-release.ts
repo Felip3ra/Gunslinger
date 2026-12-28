@@ -1,0 +1,80 @@
+import { join } from 'node:path';
+import { expect } from 'vitest';
+import { newDraft } from '@shared/release/selection';
+import type { ReleaseCheck, ReleaseCommit, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseView } from '@shared/release/types';
+import { TestRepo } from '../git/test-repo';
+import { ReleaseService } from './release-service';
+import { ReleaseStore } from './release-store';
+
+export const subjects = (commits: readonly ReleaseCommit[]): string[] => commits.map((c) => c.subject);
+
+/** Só para testes: repositório com a versão 1.4.0 lançada e o serviço de release sobre ele. */
+export class ReleaseBench {
+  service!: ReleaseService;
+  /** Pasta da release parcial 1.4.1. */
+  readonly folder: string;
+
+  private constructor(readonly repo: TestRepo) {
+    this.folder = join(repo.base, 'loja-release-1.4.1');
+    this.reopen();
+  }
+
+  static async create(): Promise<ReleaseBench> {
+    const repo = await TestRepo.create();
+    repo.commit('inicial', 'package.json', '{\r\n  "name": "loja",\r\n  "version": "1.4.0"\r\n}\r\n');
+    repo.commit('total', 'total.txt', '1\n2\n3\n4\n5\n');
+    repo.git('tag', 'v1.4.0');
+    return new ReleaseBench(repo);
+  }
+
+  /** Como fechar e abrir o app: só o que está em disco continua. */
+  reopen(): void {
+    const { repo } = this;
+    this.service = new ReleaseService({
+      git: repo.runner,
+      store: new ReleaseStore(join(repo.base, 'dados')),
+      dialogs: { saveFile: async () => join(repo.base, 'notas.md') },
+      exclusive: (key, job) => repo.service.exclusive(key, job),
+      onProgress: () => undefined,
+    });
+  }
+
+  async view(cwd = this.repo.dir, start: string | null = null): Promise<ReleaseView> {
+    const r = await this.service.view(cwd, start);
+    if (!r.ok) throw new Error(r.message);
+    return r.view;
+  }
+
+  /** `pick` null: tudo. */
+  request(v: ReleaseView, pick: string[] | null, over: Partial<ReleaseRequest> = {}): ReleaseRequest {
+    const selected = v.commits.filter((c) => !pick || pick.includes(c.subject)).map((c) => c.hash);
+    return { start: null, opened: [], selected, version: '1.4.1', files: ['package.json'], notes: '### Correções\n\n- Frete', target: 'tag', remote: null, ...over };
+  }
+
+  async start(pick: string[] | null, over: Partial<ReleaseRequest> = {}): Promise<{ check: ReleaseCheck; result: ReleaseResult }> {
+    const v = await this.view();
+    const wanted = this.request(v, pick, over);
+    const check = await this.service.check(this.repo.dir, wanted);
+    expect(check.problems).toEqual([]);
+    return { check, result: await this.service.start(this.repo.dir, wanted, newDraft(v), check.seen) };
+  }
+
+  async run(): Promise<ReleaseRunView> {
+    return (await this.view()).run!;
+  }
+  async states(): Promise<string[]> {
+    return (await this.run()).steps.map((s) => `${s.kind}:${s.state}`);
+  }
+  async publish(): Promise<ReleaseResult> {
+    return this.service.resume(this.repo.dir, true, (await this.run()).folder!.head);
+  }
+
+  addRemote(): string {
+    const { repo } = this;
+    const bare = join(repo.base, 'remoto.git');
+    repo.gitIn(repo.base, 'init', '-q', '--bare', bare);
+    repo.git('remote', 'add', 'origin', bare);
+    repo.git('push', '-q', '-u', 'origin', 'main', 'v1.4.0');
+    return bare;
+  }
+}

@@ -90,7 +90,7 @@ As notas SHALL ser montadas com os commits marcados, em Novidades e Correções 
 - **THEN** a prévia usa o texto novo, e a mensagem do commit não muda
 
 ### Requirement: Escolher o destino, com tag opcional
-A janela SHALL oferecer: Só preparar, Só a tag, Rascunho no GitHub e Publicar no GitHub. Só preparar MUST NOT criar tag nem enviar nada. Em Publicar no GitHub, a janela SHALL informar que uma release publicada sempre tem uma tag e permitir escolher se ela é criada antes ou pelo GitHub. Destinos indisponíveis SHALL aparecer com o motivo.
+A janela SHALL oferecer Só preparar e Só a tag em qualquer repositório; Rascunho no GitHub e Publicar no GitHub quando o remoto for do GitHub; e Pipeline do Azure DevOps quando for de lá. Só a tag SHALL poder ficar no computador ou ir para um remoto escolhido. Só preparar MUST NOT criar tag nem enviar nada. Em Publicar no GitHub, a janela SHALL informar que uma release publicada sempre tem uma tag e permitir escolher se ela é criada antes ou pelo GitHub. Destinos indisponíveis SHALL aparecer com o motivo.
 
 #### Scenario: Só preparar
 - **WHEN** o usuário conclui com Só preparar
@@ -130,6 +130,31 @@ O app SHALL usar o `gh` autenticado pelo usuário e MUST NOT pedir, ler ou guard
 #### Scenario: Arquivo que sumiu
 - **WHEN** um arquivo anexado foi apagado ou mudou antes da confirmação
 - **THEN** a janela avisa e não publica
+
+### Requirement: Publicar pelo Azure DevOps
+Com um remoto do Azure DevOps, o app SHALL usar o `az` autenticado pelo usuário, com a extensão `azure-devops`, e MUST NOT pedir, ler ou guardar o token. A janela SHALL listar as pipelines do projeto, mostrar organização, projeto e repositório de destino, e rodar a escolhida na branch ou na tag da release. Ela SHALL dizer que o Azure DevOps não tem uma página de release como a do GitHub: as notas ficam na tag. Sem o `az`, Só a tag SHALL continuar funcionando, inclusive para disparar pipelines que rodam com tags.
+
+#### Scenario: Rodar a pipeline da release
+- **GIVEN** um remoto do Azure DevOps e o `az` com login
+- **WHEN** o usuário escolhe uma pipeline e confirma
+- **THEN** a tag é enviada, a pipeline roda nela, e a janela mostra o andamento e o link
+
+#### Scenario: Servidor sem envio conjunto
+- **WHEN** o servidor não aceita branch e tag em um envio só
+- **THEN** a branch é enviada antes, e a tag só é enviada se a branch for aceita
+
+### Requirement: Enviar por pull request
+Quando a release tiver commits que o destino não tem, a janela SHALL oferecer enviá-los por um pull request, no GitHub ou no Azure DevOps, em vez do envio direto. O usuário SHALL escolher a branch de destino e poder mudar título e descrição, que começam com a versão e as notas. A janela SHALL sugerir esse caminho quando a branch for protegida. O app MUST NOT aprovar, completar ou ligar a conclusão automática do pull request. A tag SHALL ser criada só depois do merge, no commit que ficou na branch de destino.
+
+#### Scenario: Branch protegida
+- **GIVEN** uma `main` que não aceita envio direto
+- **WHEN** o envio é recusado por isso
+- **THEN** a janela explica o motivo e oferece abrir um pull request com a versão e as notas
+
+#### Scenario: Tag depois do merge
+- **GIVEN** um pull request da release já com merge
+- **WHEN** o usuário volta à janela e continua
+- **THEN** a tag é criada no commit que está na branch de destino, mesmo que o merge tenha sido com squash
 
 ### Requirement: Projetos com workflow de release
 A janela SHALL reconhecer os workflows que rodam por botão ou por uma tag de versão. O usuário SHALL escolher qual usar, e a escolha SHALL valer para as próximas vezes. Com um workflow por botão, a janela SHALL acioná-lo em vez de criar a tag e a release, mostrando os campos que ele pede. Se os arquivos só são gerados com uma tag e o destino não cria uma, a janela SHALL avisar antes de confirmar.

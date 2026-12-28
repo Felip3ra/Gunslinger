@@ -53,17 +53,29 @@ Um rascunho não tem tag, mas aponta para um commit que precisa existir no remot
 
 Os anexos são escolhidos pelo diálogo do sistema. O main guarda os caminhos e entrega ao renderer um identificador, o nome e o tamanho.
 
-### 8. Workflows
+### 8. Azure DevOps pelo `az`
+Mesma ideia do `gh`: o login fica com o `az`, e o app só consulta se ele existe e está conectado. O tipo do remoto sai do endereço (`dev.azure.com`, `*.visualstudio.com`, `ssh.dev.azure.com`), que também dá organização, projeto e repositório. `az pipelines run` aciona a pipeline e `az pipelines runs show` acompanha, sempre com `--output json`.
+
+GitHub e Azure DevOps ficam atrás de uma porta só (`ReleaseHost`: disponível, abrir pull request, ver pull request, acionar, acompanhar). A publicação com página e anexos existe só no GitHub.
+
+O envio não supõe `--atomic`: se o servidor não o aceita, a branch vai antes e a tag só depois de ela ser aceita. Isso já vale na etapa 1.
+
+### 9. Pull request
+`gh pr create` e `az repos pr create`, com a branch `release/<versão>` como origem. Numa release completa, ela é criada para isso, porque a `main` protegida não recebe o commit da versão. O corpo vai por arquivo ou entrada padrão.
+
+A tag espera o merge: antes dele, o commit final pode mudar (squash, rebase). Depois, o app confere o estado do pull request, busca a branch de destino e marca o commit do merge.
+
+### 10. Workflows
 Os arquivos de `.github/workflows` são lidos com `yaml`, na versão do commit que será lançado. Interessam `on.workflow_dispatch` (com os `inputs`) e `on.push.tags`. O app não adivinha qual é o de release: sugere pelo nome, e a pessoa confirma na primeira vez.
 
 `gh workflow run` só aceita um workflow que exista na branch padrão e na branch usada. Uma release parcial nasce na última versão, então o workflow de lá é o antigo: se ele não tiver o botão, a janela avisa e oferece os outros destinos.
 
 O workflow do Gunslinger recusa hoje tudo que não é `main`. Ele passa a aceitar `release/*`: usa o número da branch, grava a versão nela e só marca a release como a mais recente se o número for o maior.
 
-### 9. Andamento
+### 11. Andamento
 `gh run view --json` a cada 10 s, só com a janela aberta e o workflow rodando. O workflow acionado é achado pela branch, pelo evento e pelo horário, já que `gh workflow run` pode não devolver o identificador.
 
-### 10. Montagem salva
+### 12. Montagem salva
 `releases.json` na pasta do app, com gravação atômica, uma montagem por repositório. Guarda hashes, textos e escolhas; nunca a saída do `gh`. Fica fora do repositório para não sujar o status.
 
 ## Risks / Trade-offs
@@ -72,7 +84,7 @@ O workflow do Gunslinger recusa hoje tudo que não é `main`. Ele passa a aceita
 - **Muitos conflitos em uma seleção espalhada** → o aviso de arquivos em comum aparece antes, e cancelar volta tudo.
 - **Correção ajustada só na release** → o conflito resolvido ali não volta ao `main`; a janela lista esses commits ao concluir.
 - **Pasta extra no disco** → remoção oferecida ao concluir, e a worktree aparece na lista do painel.
-- **`gh` muda a saída** → só `--json`, com schema; falha vira mensagem, e a release continua pelo navegador.
+- **`gh` ou `az` mudam a saída** → só `--json`, com schema; falha vira mensagem, e a release continua pelo navegador.
 
 ## Migration Plan
 

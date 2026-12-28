@@ -36,6 +36,9 @@ import { GitInquiry } from './git/git-inquiry';
 import { GitService } from './git/git-service';
 import { GitSetup } from './git/git-setup';
 import { registerGitHandlers } from './ipc/handlers/git';
+import { registerReleaseHandlers } from './ipc/handlers/release';
+import { ReleaseService } from './release/release-service';
+import { ReleaseStore } from './release/release-store';
 import { RepoWatcher } from './git/repo-watcher';
 import { GitStatusProvider } from './status/git-status-provider';
 import { registerDiagnosticsHandlers } from './ipc/handlers/diagnostics';
@@ -332,6 +335,14 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
   const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onChanged: (panelId) => send('git:changed', { panelId }) });
   const gitSetup = new GitSetup(gitRunner, (line) => send('git:cloneProgress', { line }));
   registerGitHandlers(ipc, { git: gitPanels, setup: gitSetup, inquiry: new GitInquiry(gitRunner, (panelId) => gitPanels.location(panelId)) });
+  const releases = new ReleaseService({
+    git: gitRunner,
+    store: new ReleaseStore(config.dir),
+    dialogs,
+    exclusive: (repoKey, job) => gitPanels.exclusive(repoKey, job),
+    onProgress: (root, run) => send('release:progress', { root, run }),
+  });
+  registerReleaseHandlers(ipc, { release: releases });
   const sshSessions = new SshSessionService({
     pool: sshPool,
     pty,
@@ -361,7 +372,7 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
     dialogs,
     tunnels,
     sftp,
-    git: { busyCount: () => gitPanels.busyCount() + gitSetup.busyCount() },
+    git: { busyCount: () => gitPanels.busyCount() + gitSetup.busyCount() + releases.busyCount() },
     cancelTests: () => runner.cancelAll(),
     attachWindow: (win, quitFn) => {
       quit = quitFn;
@@ -381,6 +392,7 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
       status.dispose();
       gitPanels.dispose();
       gitSetup.cancel();
+      releases.stopAll();
       repoWatcher.dispose();
       prompts.cancelAll();
       tunnels.stopAll();

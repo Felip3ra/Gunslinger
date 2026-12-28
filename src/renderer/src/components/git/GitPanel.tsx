@@ -5,6 +5,7 @@ import { MIN_GIT_VERSION } from '@shared/git/types';
 import { cancelGit, connectGit, copyText, insertCommand, isNetwork, openCommandLine, pull, pushAction, refreshGit, runGit, setScope, shortHash } from '../../git';
 import { push, stashAndRetry, undoLast, UNDO_NAMES } from '../../git-history';
 import { askClone, initRepo } from '../../git-repos';
+import { openRelease } from '../../release';
 import { hasModalOpen, useStore, type Tab } from '../../store';
 import type { GitPanel as Panel } from '../../store/git-slice';
 import { closeTab } from '../../tabs';
@@ -137,7 +138,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
         Linha de comando
       </button>
       <button
-        title="Limpar arquivos, worktree, bisect e clonar"
+        title="Nova release, limpar arquivos, worktree, bisect e clonar"
         aria-haspopup="menu"
         data-testid="git-more"
         onClick={(e) => {
@@ -149,6 +150,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
       </button>
       {more && (
         <ContextMenu at={more} onClose={() => setMore(null)} testId="git-more-menu">
+          {item('Nova release…', () => void openRelease(panel.root), busy || !status.head)}
           {item('Limpar arquivos…', () => useStore.setState({ gitClean: { key: tabKey } }), busy)}
           {item('Nova worktree…', () => update({ form: { kind: 'worktree', branch: null } }), busy || !status.head)}
           {item('Procurar o commit que quebrou…', () => update({ form: { kind: 'bisect', bad: status.head, good: null } }), busy || !status.head || !!status.ongoing || !!panel.snapshot!.bisect)}
