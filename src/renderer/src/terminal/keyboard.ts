@@ -6,7 +6,7 @@ import { api } from '../api';
  * Ctrl+Shift+C sempre copia e Ctrl+V cola (com bracketed paste quando o programa pede).
  * Devolve false quando a tecla foi consumida e não deve chegar ao shell.
  */
-export function handleClipboardKey(term: Terminal, e: KeyboardEvent, copyOnCtrlC: boolean): boolean {
+export function handleClipboardKey(term: Terminal, e: KeyboardEvent, copyOnCtrlC: boolean, paste: (text: string) => void): boolean {
   if (e.type !== 'keydown') return true;
   const ctrlOnly = e.ctrlKey && !e.altKey && !e.metaKey;
   const key = e.key.toLowerCase();
@@ -22,7 +22,7 @@ export function handleClipboardKey(term: Terminal, e: KeyboardEvent, copyOnCtrlC
     return false;
   }
   if (ctrlOnly && key === 'v') {
-    void api.invoke('clipboard:read').then((text) => text && term.paste(text));
+    void api.invoke('clipboard:read').then((text) => text && paste(text));
     e.preventDefault();
     return false;
   }

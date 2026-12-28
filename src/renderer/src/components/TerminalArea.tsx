@@ -1,8 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { containsPane, resizeSplit, type LayoutNode } from '../layout/layout';
 import { stageText } from '../ssh';
-import { hostOf, useStore, type Tab, type TabGroup } from '../store';
+import { groupOf, hostOf, useStore, type Tab, type TabGroup } from '../store';
 import { closeTab, connectSsh, restartTab } from '../tabs';
+import { BroadcastBadge } from './BroadcastBadge';
+import { GitPanel } from './git/GitPanel';
+import { SftpPanel } from './SftpPanel';
+import { Suggestions } from './Suggestions';
 import { terminals } from '../terminal/terminal-registry';
 
 /** Estados da aba SSH: progresso da conexão, falha, queda e "Desconectado". */
@@ -100,6 +104,8 @@ function TabOverlay({ tab }: { tab: Tab }): JSX.Element | null {
 /** Um painel: terminal montado uma vez, ajustado ao tamanho do próprio contêiner. */
 function TerminalPane({ tab, active, highlight }: { tab: Tab; active: boolean; highlight: boolean }): JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null);
+  const broadcast = useStore((s) => groupOf(s.groups, tab.key)?.broadcast);
+  const excluded = !!broadcast?.excluded.includes(tab.key);
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -124,11 +130,13 @@ function TerminalPane({ tab, active, highlight }: { tab: Tab; active: boolean; h
   }, [active, tab.key]);
   return (
     <div
-      className={`terminal-pane ${highlight ? 'focused' : ''}`}
+      className={`terminal-pane ${highlight ? 'focused' : ''} ${broadcast?.on && !excluded ? 'broadcasting' : ''}`}
       data-testid={active ? 'active-terminal' : 'terminal-pane'}
       onMouseDown={() => !active && useStore.getState().activate(tab.key)}
     >
       <div className="terminal-host" ref={hostRef} />
+      {active && <Suggestions tabKey={tab.key} />}
+      {broadcast?.on && <BroadcastBadge tabKey={tab.key} excluded={excluded} />}
       <TabOverlay tab={tab} />
     </div>
   );
@@ -160,7 +168,9 @@ function Divider({ group, path, index, direction }: { group: TabGroup; path: num
 function LayoutView({ node, group, path, tabs, activeKey, multi }: { node: LayoutNode; group: TabGroup; path: number[]; tabs: Tab[]; activeKey: string | null; multi: boolean }): JSX.Element | null {
   if (node.type === 'pane') {
     const tab = tabs.find((t) => t.key === node.key);
-    return tab ? <TerminalPane tab={tab} active={tab.key === activeKey} highlight={multi && tab.key === activeKey} /> : null;
+    if (!tab) return null;
+    const Pane = tab.kind === 'sftp' ? SftpPanel : tab.kind === 'git' ? GitPanel : TerminalPane;
+    return <Pane tab={tab} active={tab.key === activeKey} highlight={multi && tab.key === activeKey} />;
   }
   return (
     <div className={`split ${node.direction}`}>

@@ -93,3 +93,32 @@ test('configurações: criar ambiente grava no settings.json', async () => {
     await close();
   }
 });
+
+test('variável secreta: cifrada em disco, chega ao shell e não é digitada', async () => {
+  const dir = userData();
+  const { page, close } = await launchApp({ userData: dir });
+  try {
+    await page.keyboard.press('Control+,');
+    await page.getByRole('tab', { name: 'Ambientes' }).click();
+    await page.getByRole('button', { name: '+ Ambiente' }).click();
+    const editor = page.getByTestId('environment-editor');
+    await editor.getByLabel('Nome do ambiente').fill('Cofre');
+    await editor.getByRole('button', { name: '+ Variável secreta' }).click();
+    await editor.getByLabel('Nome da variável secreta').fill('DB_PASSWORD');
+    await editor.getByLabel('Valor de DB_PASSWORD').fill('valor-de-teste');
+    await editor.getByRole('button', { name: 'Salvar ambiente' }).click();
+    await expect(page.getByTestId('environment-list')).toContainText('Cofre');
+    expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).environments.at(-1)).toMatchObject({ name: 'Cofre', secrets: ['DB_PASSWORD'], variables: {} });
+    for (const file of ['settings.json', 'environment-secrets.json']) expect(readFileSync(join(dir, file), 'utf8')).not.toContain('valor-de-teste');
+    await page.keyboard.press('Escape');
+
+    await palette(page, 'aplicar ambiente cofre');
+    await expect(page.getByTestId('dialog')).toContainText('não são digitadas no terminal');
+    await page.getByTestId('dialog').getByRole('button', { name: 'Abrir aba com Cofre' }).click();
+    await expect(page.getByTestId('tab')).toHaveCount(2);
+    await type(page, 'echo VAL=%DB_PASSWORD%');
+    await expect.poll(() => bufferText(page)).toMatch(/^VAL=valor-de-teste$/m);
+  } finally {
+    await close();
+  }
+});

@@ -11,6 +11,8 @@ export const environmentProfileSchema = z.object({
   /** Ambiente sensível (ex.: Produção): aplicar exige confirmação explícita. */
   confirm: z.boolean().default(false),
   variables: z.record(z.string().regex(VAR_NAME, 'nome de variável inválido'), z.string()),
+  /** Nomes das variáveis secretas; os valores ficam cifrados fora do settings.json. */
+  secrets: z.array(z.string().regex(VAR_NAME, 'nome de variável inválido')).default([]),
 });
 export type EnvironmentProfile = z.infer<typeof environmentProfileSchema>;
 
@@ -52,6 +54,11 @@ export function parseVariablesText(text: string): { variables: Record<string, st
     else variables[name] = line.slice(eq + 1);
   });
   return { variables, errors };
+}
+
+/** Nome (ou valor) com cara de segredo: senhas, tokens e connection strings. */
+export function looksSecret(name: string, value: string): boolean {
+  return /pass(word|wd)?|pwd|secret|token|api_?key|connection_?strings?/i.test(name) || /(password|pwd)\s*=|:\/\/[^/\s:]+:[^@\s]+@/i.test(value);
 }
 
 export function variablesToText(variables: Record<string, string>): string {

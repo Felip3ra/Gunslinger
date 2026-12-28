@@ -282,7 +282,7 @@ export function openSshToImport(
   });
   return {
     file: {
-      format: EXPORT_FORMAT,
+      tunnels: [], format: EXPORT_FORMAT,
       version: 1,
       exportedAt: now.toISOString(),
       commands: [],

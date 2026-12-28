@@ -4,8 +4,9 @@ Itens fora do escopo do MVP (`openspec/changes/add-gunslinger-mvp/proposal.md`),
 
 ## Fora do escopo do MVP
 
-Implementados em changes próprias (`openspec/changes/add-*`): divisão de tela, workspaces, perfis de ambiente, `launchSettings.json`, Docker e portas, executor de testes, destaque de logs, histórico de dados (no lugar da sincronização na nuvem), plugins declarativos, atualização automática, ciclo de vida dos processos (Job Objects, fnm por sessão, `WM_SETTINGCHANGE`) e melhorias do dia a dia (última sessão, histórico de comandos, bun, ícones por arquivo).
+Implementados em changes próprias (`openspec/changes/archive`): divisão de tela, workspaces, perfis de ambiente, `launchSettings.json`, Docker e portas, executor de testes, destaque de logs, histórico de dados (no lugar da sincronização na nuvem), plugins declarativos, atualização automática, ciclo de vida dos processos (Job Objects, fnm por sessão, `WM_SETTINGCHANGE`) e melhorias do dia a dia (última sessão, histórico de comandos, bun, ícones por arquivo), sugestões ao digitar, túneis SSH, SFTP e transmissão entre painéis.
 
+- **Painel Git** (`openspec/changes/add-git-panel`): as cinco etapas estão prontas. Falta conferir no Linux, no WSL e com remotos HTTPS e SSH reais; depois disso, a proposta pode ser arquivada.
 - **Sincronização entre máquinas** (serviço remoto ou pasta sincronizada); hoje o histórico é só local.
 - **Plugins com código** (APIs de extensão); hoje plugins são só dados.
 - **Assistente de IA**.

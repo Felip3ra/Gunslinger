@@ -2,9 +2,10 @@ import type { RunnableCommand } from '@shared/runnable';
 import { renderTemplate } from '@shared/variables';
 import { api } from './api';
 import { DOTNET_EF_INSTALL, runPreflight } from './preflight';
-import { initialValues, planCwd, planTarget, type PlanContext, type Target } from './run-plan';
+import { initialValues, planCwd, planTarget, type MultiTargetItem, type PlanContext, type Target } from './run-plan';
 import { askDialog, useStore } from './store';
-import { openTab } from './tabs';
+import { gridOf } from './layout/layout';
+import { connectSsh, openSshTab, openTab, waitForSshConnected } from './tabs';
 import { terminals } from './terminal/terminal-registry';
 
 export type RunMode = 'execute' | 'insert';
@@ -85,6 +86,16 @@ async function addRecent(id: string): Promise<void> {
   await api.invoke('state:patch', { recents }).catch(() => undefined);
 }
 
+/** Pede as variáveis do comando e devolve o texto final, sem enviar nada; null se cancelado. */
+export async function resolveText(command: RunnableCommand): Promise<string | null> {
+  const s = useStore.getState();
+  const tab = s.tabs.find((t) => t.key === s.activeKey);
+  const projectVars = s.config?.projects.projects.find((p) => p.id === (command.projectId ?? tab?.projectId))?.variables ?? {};
+  const { values: initial, fromProject } = initialValues(command, projectVars);
+  const values = await askVariables(command, 'insert', initial, fromProject);
+  return values && renderTemplate(command.text, values);
+}
+
 /**
  * Executa (ou insere) um comando. Esta é a única porta de envio de comandos salvos/gerados
  * para um terminal, e só é chamada por ação explícita do usuário.
@@ -157,4 +168,57 @@ export async function runCommand(command: RunnableCommand, mode: RunMode): Promi
   terminals.focus(key);
   void addRecent(command.id);
   return true;
+}
+
+const HOST_TIMEOUT_MS = 30_000;
+
+/**
+ * Envia a cada alvo escolhido em "Executar em…" (já confirmado). Hosts sem aba abrem juntos numa aba
+ * dividida e recebem o comando quando conectam; os que falharem são listados no fim.
+ */
+export async function runInTargets(command: RunnableCommand, items: readonly MultiTargetItem[]): Promise<void> {
+  void addRecent(command.id);
+  const failures: string[] = [];
+  // Cada alvo recebe o próprio texto: nada passa pela transmissão entre painéis.
+  const send = (key: string, item: MultiTargetItem): void =>
+    terminals.localOnly(() => {
+      if (item.cd) terminals.input(key, `${item.cd}\r`);
+      terminals.paste(key, item.text);
+      terminals.input(key, '\r');
+    });
+
+  for (const item of items) {
+    if (item.target.kind !== 'pane') continue;
+    const { key, label } = item.target;
+    const tab = useStore.getState().tabs.find((t) => t.key === key);
+    if (tab?.sessionId && tab.status === 'running') send(key, item);
+    else failures.push(`${label}: o painel foi encerrado`);
+  }
+
+  const hosts = items.flatMap((item) => (item.target.kind === 'host' ? [{ item, target: item.target }] : []));
+  if (hosts.length > 0) {
+    const opened: { key: string; item: MultiTargetItem; label: string }[] = [];
+    for (const { item, target } of hosts) {
+      const key = await openSshTab({ kind: 'host', hostId: target.hostId }, { detached: true, connect: false });
+      if (key) opened.push({ key, item, label: target.label });
+    }
+    const lead = opened[0]?.key;
+    if (lead) {
+      useStore.getState().addGroupWithRoot(gridOf(opened.map((o) => o.key)), lead);
+      useStore.getState().activate(lead);
+    }
+    await Promise.all(
+      opened.map(async ({ key, item, label }) => {
+        await connectSsh(key);
+        if (await waitForSshConnected(key, HOST_TIMEOUT_MS)) {
+          await terminals.waitForPrompt(key, false);
+          if (useStore.getState().tabs.find((t) => t.key === key)?.status === 'running') return send(key, item);
+        }
+        const tab = useStore.getState().tabs.find((t) => t.key === key);
+        const reason = !tab ? 'o painel foi fechado' : tab.status === 'error' || tab.status === 'exited' ? (tab.error ?? 'a conexão foi encerrada') : 'a conexão demorou mais de 30 segundos';
+        failures.push(`${label}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`);
+      }),
+    );
+  }
+  if (failures.length > 0) useStore.getState().pushNotice('error', `Não executado em ${failures.join('; ')}`);
 }

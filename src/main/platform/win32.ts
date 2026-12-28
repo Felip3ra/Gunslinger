@@ -56,6 +56,7 @@ function quoteForCmd(arg: string): string {
 export const win32Adapter: PlatformAdapter = {
   name: 'win32',
   pathDelimiter: ';',
+  watchesTrees: true,
 
   async launchEnvironment(current) {
     return current;

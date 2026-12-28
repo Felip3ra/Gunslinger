@@ -48,6 +48,13 @@ function userData(root: string, extraCommands: unknown[] = []): string {
 const bufferText = (page: Page): Promise<string> =>
   page.evaluate(() => (globalThis as unknown as { __gunslingerDebug: { bufferText(): string } }).__gunslingerDebug.bufferText());
 
+/** Sem o dotnet-ef instalado (runner do CI), o app avisa antes: segue mesmo assim. */
+async function skipMissingTool(page: Page): Promise<void> {
+  const dialog = page.getByTestId('dialog').filter({ hasText: 'Ferramenta não encontrada' });
+  await expect(dialog.or(page.getByTestId('variables-dialog'))).toBeVisible({ timeout: 20_000 });
+  if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Executar mesmo assim' }).click();
+}
+
 async function openLoja(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Projetos' }).click();
   await page.getByTestId('project-item').filter({ hasText: 'Loja' }).getByRole('button', { name: 'Abrir' }).click();
@@ -95,6 +102,7 @@ test('EF: nova migration usa as variáveis do projeto na pré-visualização', a
     await openLoja(page);
     await expect.poll(() => bufferText(page)).toMatch(/>\s*$/);
     await page.getByRole('button', { name: 'Inserir Nova migration' }).click();
+    await skipMissingTool(page);
     const dialog = page.getByTestId('variables-dialog');
     await expect(dialog).toContainText('(do projeto)');
     await dialog.getByLabel('Nome da migration').fill('AddPedidos');
@@ -102,11 +110,13 @@ test('EF: nova migration usa as variáveis do projeto na pré-visualização', a
       'dotnet ef migrations add AddPedidos --project "src/Loja.Infra/Loja.Infra.csproj" --startup-project "src/Loja.Api/Loja.Api.csproj"',
     );
     await dialog.getByRole('button', { name: 'Inserir' }).click();
-    await expect.poll(() => bufferText(page)).toContain('dotnet ef migrations add AddPedidos --project');
+    // Com um caminho longo no prompt, o comando quebra de linha em qualquer ponto.
+    await expect.poll(async () => (await bufferText(page)).replace(/\n/g, '')).toContain('dotnet ef migrations add AddPedidos --project');
 
     // Remover pede confirmação com pré-visualização, mesmo sem variáveis próprias.
     await page.keyboard.press('Control+C');
     await page.getByRole('button', { name: 'Executar Remover última migration' }).click();
+    await skipMissingTool(page);
     await expect(page.getByTestId('variables-preview')).toContainText('dotnet ef migrations remove --project');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('variables-dialog')).toHaveCount(0);

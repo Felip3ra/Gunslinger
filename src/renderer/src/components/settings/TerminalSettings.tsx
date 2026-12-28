@@ -1,5 +1,6 @@
 import { clearCommandHistory } from '../../command-history';
 import { confirmDialog, useStore } from '../../store';
+import { AutocompleteSettings } from './AutocompleteSettings';
 import { update } from './update';
 
 export function TerminalSettings(): JSX.Element {
@@ -76,6 +77,7 @@ export function TerminalSettings(): JSX.Element {
           Limpar histórico
         </button>
       </div>
+      <AutocompleteSettings />
       <label className="field">
         <span>Ao fechar uma aba, processos que ela iniciou e saíram dela (start, servidores em segundo plano)</span>
         <select value={s.terminal.detachedProcesses} data-testid="detached-processes" onChange={(e) => void update(['terminal', 'detachedProcesses'], e.target.value)}>

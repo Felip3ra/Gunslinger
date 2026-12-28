@@ -1,4 +1,5 @@
 import type { BrowserWindow } from 'electron';
+import { quitQuestion } from '@shared/tunnels';
 import type { AppServices } from './composition';
 import type { KillResult } from './pty/pty-manager';
 
@@ -8,7 +9,7 @@ const QUIT_KILL_TIMEOUT_MS = 3000;
 export type QuitFn = (afterCleanup?: () => void) => Promise<void>;
 
 /**
- * Ao fechar a janela: confirma se há abas ocupadas e encerra todas as árvores de processos
+ * Ao fechar a janela: confirma se há abas ocupadas ou túneis ativos e encerra todas as árvores de processos
  * (espera no máximo 3 s) antes de deixar o app sair. Processos que saíram da árvore das abas
  * seguem a configuração (perguntar, encerrar ou manter).
  */
@@ -21,11 +22,12 @@ export function installQuitFlow(win: BrowserWindow, services: AppServices): Quit
     inProgress = true;
     try {
       const busy = await services.pty.busyCount();
-      if (busy > 0) {
+      const question = quitQuestion(busy, services.tunnels.activeSummary(), await services.sftp.busy(), services.git.busyCount());
+      if (question) {
         const response = await services.dialogs.ask({
           title: 'Gunslinger',
-          message: busy === 1 ? '1 aba tem um processo em execução.' : `${busy} abas têm processos em execução.`,
-          detail: 'Os processos serão encerrados.',
+          message: question.message,
+          ...(question.detail ? { detail: question.detail } : {}),
           buttons: ['Fechar mesmo assim', 'Cancelar'],
           defaultId: 1,
           cancelId: 1,
@@ -35,7 +37,7 @@ export function installQuitFlow(win: BrowserWindow, services: AppServices): Quit
       closing = true;
       services.dispose();
       const killed = await Promise.race([
-        Promise.all([services.pty.killAll(), services.cancelTests().catch(() => undefined)]).then(([result]) => result),
+        Promise.all([services.pty.killAll(), services.cancelTests().catch(() => undefined), services.sftp.dispose().catch(() => undefined)]).then(([result]) => result),
         new Promise<KillResult>((r) => setTimeout(() => r({ token: null, detached: [] }), QUIT_KILL_TIMEOUT_MS)),
       ]);
       if (killed.token) {

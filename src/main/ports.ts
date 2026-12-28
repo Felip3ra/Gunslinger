@@ -29,8 +29,8 @@ export interface NotifierPort {
 }
 
 export interface ClipboardPort {
-  readText(): string;
-  writeText(text: string): void;
+  readText(): Promise<string>;
+  writeText(text: string): Promise<void>;
 }
 
 export interface DesktopPort {
@@ -38,6 +38,8 @@ export interface DesktopPort {
   openPath(path: string): Promise<string>;
   /** Abre uma URL http(s) no navegador. */
   openExternal(url: string): Promise<void>;
+  /** Manda para a Lixeira. */
+  trashItem(path: string): Promise<void>;
 }
 
 /**

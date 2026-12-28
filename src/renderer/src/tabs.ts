@@ -5,6 +5,10 @@ import { api } from './api';
 import type { DetachedProcess } from '@shared/ipc-contract';
 import type { SshTarget } from '@shared/ssh';
 import { askDialog, confirmDialog, groupOf, profileOf, useStore, type Tab, type TabGroup } from './store';
+import { confirmCloseSftp, connectSftp, disposeSftp } from './sftp';
+import { confirmCloseGit, connectGit, disposeGit } from './git';
+import { newGitPanel } from './store/git-slice';
+import { newSftpPanel } from './store/sftp-slice';
 import { terminals, type CommandEvent } from './terminal/terminal-registry';
 
 let tabCounter = 0;
@@ -25,12 +29,16 @@ function sendState(tab: Tab | undefined, state: { cwd?: string; commandRunning?:
   if (tab?.sessionId) api.send('session:state', { sessionId: tab.sessionId, ...state });
 }
 
-function onCommandEnd(key: string, event: CommandEvent): void {
+/** Tempo para o terminal terminar de desenhar a linha do comando antes de ela ir para o histórico. */
+const LINE_SETTLE_MS = 150;
+
+function onCommandEnd(key: string, event: CommandEvent, reread: () => string): void {
   const store = useStore.getState();
   store.updateTab(key, { commandRunning: false });
   const tab = store.tabs.find((t) => t.key === key);
   sendState(tab, { commandRunning: false, lastExitCode: event.exitCode, commandFinished: true });
-  rememberCommand(event.command, tab?.cwd ?? null, event.exitCode);
+  const cwd = tab?.cwd ?? null;
+  setTimeout(() => rememberCommand(terminals.get(key) ? reread() : event.command, cwd, event.exitCode), LINE_SETTLE_MS);
   const settings = store.config?.settings.notifications.longCommand;
   if (tab?.sessionId && settings?.enabled && event.durationMs >= settings.thresholdSeconds * 1000) {
     // O main só mostra a notificação se a janela estiver fora de foco.
@@ -142,7 +150,7 @@ export async function openTab(options: OpenTabOptions = {}): Promise<string | nu
       useStore.getState().updateTab(key, { commandRunning: true });
       sendState(useStore.getState().tabs.find((t) => t.key === key), { commandRunning: true });
     },
-    onCommandEnd: (event) => onCommandEnd(key, event),
+    onCommandEnd: (event, reread) => onCommandEnd(key, event, reread),
     onNodeVersion: (nodeVersion) => useStore.getState().updateTab(key, { nodeVersion }),
   });
 
@@ -184,6 +192,8 @@ function disposeTab(key: string): void {
   const group = groupOf(before, key);
   const groupIndex = group ? before.indexOf(group) : -1;
   terminals.dispose(key);
+  disposeSftp(key);
+  disposeGit(key);
   store.removeTab(key);
   store.removePaneFromGroups(key);
   const after = useStore.getState();
@@ -209,6 +219,8 @@ export function displayPane(group: TabGroup): string {
 export async function closeTab(key: string): Promise<void> {
   const tab = useStore.getState().tabs.find((t) => t.key === key);
   if (!tab) return;
+  if (tab.kind === 'sftp' && !(await confirmCloseSftp(key))) return;
+  if (tab.kind === 'git' && !(await confirmCloseGit(key))) return;
   if (tab.sessionId && tab.status === 'running') {
     const busy = await api.invoke('pty:isBusy', { sessionId: tab.sessionId }).catch(() => false);
     if (busy) {
@@ -246,6 +258,8 @@ async function askDetached(token: string, detached: DetachedProcess[]): Promise<
 export async function restartTab(key: string): Promise<void> {
   const tab = useStore.getState().tabs.find((t) => t.key === key);
   if (!tab) return;
+  if (tab.kind === 'sftp') return connectSftp(key);
+  if (tab.kind === 'git') return connectGit(key);
   if (tab.kind === 'ssh') {
     // "Reconectar"/"Tentar de novo": sessão nova para o mesmo destino.
     if (tab.sessionId) {
@@ -301,9 +315,13 @@ export async function splitActive(direction: SplitDirection): Promise<void> {
   const s = useStore.getState();
   const tab = s.tabs.find((t) => t.key === s.activeKey);
   if (!tab) return;
-  // Painel SSH: o novo painel conecta ao mesmo destino (a conexão é compartilhada).
-  if (tab.kind === 'ssh' && tab.sshTarget) {
+  // Painel SSH ou SFTP: o novo painel é um terminal que conecta ao mesmo destino (a conexão é compartilhada).
+  if (tab.kind !== 'local' && tab.sshTarget) {
     await openSshTab(tab.sshTarget, { splitFrom: { target: tab.key, direction } });
+    return;
+  }
+  if (tab.kind === 'git') {
+    await openTab({ ...(tab.cwd ? { cwd: tab.cwd } : {}), splitFrom: { target: tab.key, direction } });
     return;
   }
   await openTab({
@@ -381,6 +399,8 @@ function handleExit(sessionId: string, exitCode: number): void {
 
 export function profileName(tab: Tab): string {
   if (tab.kind === 'ssh') return tab.sshLabel ?? 'SSH';
+  if (tab.kind === 'sftp') return `SFTP: ${tab.sshLabel ?? 'servidor'}`;
+  if (tab.kind === 'git') return `Git: ${useStore.getState().gitPanels[tab.key]?.name || (tab.cwd ?? '')}`;
   return profileOf(useStore.getState(), tab.profileId)?.name ?? tab.profileId;
 }
 
@@ -464,6 +484,116 @@ export async function openSshTab(target: SshTarget, options: OpenSshTabOptions =
   return key;
 }
 
+export interface OpenSftpTabOptions extends OpenSshTabOptions {
+  /** Pastas iniciais; sem elas, a do usuário de cada lado. */
+  localPath?: string | null;
+  remotePath?: string | null;
+}
+
+/** Abre um painel SFTP numa aba nova ou dividindo um painel; usa a conexão que o host já tiver. */
+export async function openSftpTab(target: SshTarget, options: OpenSftpTabOptions = {}): Promise<string | null> {
+  const store = useStore.getState();
+  if (!store.config) return null;
+  const from = store.tabs.find((t) => t.key === store.activeKey);
+  const localPath = options.localPath ?? (from?.kind === 'local' ? from.cwd : null);
+  const hostMissing = target.kind === 'host' && !hostExists(target.hostId);
+  const key = `tab-${++tabCounter}`;
+  useStore.setState((s) => ({ sftpPanels: { ...s.sftpPanels, [key]: newSftpPanel(localPath, options.remotePath ?? null) } }));
+  store.addTab({
+    key,
+    sessionId: null,
+    kind: 'sftp',
+    profileId: '',
+    sshTarget: target,
+    sshLabel: options.label ?? sshTargetLabel(target),
+    projectId: null,
+    shellTitle: null,
+    cwd: null,
+    envGeneration: store.envGeneration,
+    status: hostMissing ? 'error' : 'disconnected',
+    exitCode: null,
+    error: hostMissing ? 'Host não encontrado' : null,
+    commandRunning: false,
+    elevated: false,
+    envProfileId: null,
+    startedAt: Date.now(),
+    nodeVersion: null,
+  });
+  if (options.detached) {
+    // o grupo é montado por quem chamou
+  } else if (options.splitFrom && groupOf(useStore.getState().groups, options.splitFrom.target)) {
+    store.addPaneToGroup(options.splitFrom.target, key, options.splitFrom.direction);
+  } else {
+    store.addGroup(key);
+  }
+  if (!hostMissing && options.connect !== false) await connectSftp(key);
+  return key;
+}
+
+/** "Abrir SFTP": ao lado da aba SSH ativa, no mesmo servidor. */
+export function openSftpForActive(): void {
+  const s = useStore.getState();
+  const tab = s.tabs.find((t) => t.key === s.activeKey);
+  if (tab?.kind === 'ssh' && tab.sshTarget) void openSftpTab(tab.sshTarget, { splitFrom: { target: tab.key, direction: 'row' }, ...(tab.sshLabel ? { label: tab.sshLabel } : {}) });
+  else s.pushNotice('info', 'Abra uma aba SSH primeiro, ou clique com o botão direito num host do painel lateral.');
+}
+
+export interface OpenGitTabOptions {
+  splitFrom?: { target: string; direction: SplitDirection };
+  /** Cria o painel sem aba (workspaces e sessão restaurada montam o grupo depois). */
+  detached?: boolean;
+}
+
+/** Abre um painel Git para o repositório da pasta, numa aba nova ou dividindo um painel. */
+export async function openGitTab(cwd: string, options: OpenGitTabOptions = {}): Promise<string | null> {
+  const store = useStore.getState();
+  if (!store.config) return null;
+  const key = `tab-${++tabCounter}`;
+  useStore.setState((s) => ({ gitPanels: { ...s.gitPanels, [key]: newGitPanel(cwd) } }));
+  store.addTab({
+    key,
+    sessionId: null,
+    kind: 'git',
+    profileId: '',
+    sshTarget: null,
+    sshLabel: null,
+    projectId: null,
+    shellTitle: null,
+    cwd,
+    envGeneration: store.envGeneration,
+    status: 'starting',
+    exitCode: null,
+    error: null,
+    commandRunning: false,
+    elevated: false,
+    envProfileId: null,
+    startedAt: Date.now(),
+    nodeVersion: null,
+  });
+  if (options.detached) {
+    // o grupo é montado por quem chamou
+  } else if (options.splitFrom && groupOf(useStore.getState().groups, options.splitFrom.target)) {
+    store.addPaneToGroup(options.splitFrom.target, key, options.splitFrom.direction);
+  } else {
+    store.addGroup(key);
+  }
+  await connectGit(key);
+  return key;
+}
+
+/** Painel Git da pasta da aba ativa. Se já houver um desse repositório ao lado, vai para ele. */
+export async function openGitForActive(newTab = false): Promise<void> {
+  const s = useStore.getState();
+  const tab = s.tabs.find((t) => t.key === s.activeKey);
+  if (tab?.kind !== 'local') return s.pushNotice('info', 'O painel Git abre a partir de um terminal local.');
+  if (!tab.cwd) return s.pushNotice('info', 'A pasta desta aba não é conhecida, então não dá para achar o repositório.');
+  const group = groupOf(s.groups, tab.key);
+  const normal = (path: string): string => `${path.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase()}/`;
+  const open = group && panesOf(group.root).find((key) => s.gitPanels[key]?.panelId && normal(tab.cwd!) === normal(s.gitPanels[key]!.root));
+  if (open && !newTab) return s.activate(open);
+  await openGitTab(tab.cwd, newTab ? {} : { splitFrom: { target: tab.key, direction: 'row' } });
+}
+
 /** Conecta (ou reconecta) a aba SSH: sempre uma sessão nova, no mesmo painel. */
 export async function connectSsh(key: string): Promise<void> {
   const tab = useStore.getState().tabs.find((t) => t.key === key);
@@ -501,14 +631,19 @@ export function waitForSshConnected(key: string, timeoutMs = 60_000): Promise<bo
     };
     const first = check();
     if (first !== null) return resolve(first);
-    const timer = setTimeout(() => {
+    // O tempo que o usuário leva para digitar a senha não conta.
+    let left = timeoutMs;
+    const timer = setInterval(() => {
+      if (useStore.getState().sshPrompts.length === 0) left -= 250;
+      if (left > 0) return;
+      clearInterval(timer);
       unsubscribe();
       resolve(false);
-    }, timeoutMs);
+    }, 250);
     const unsubscribe = useStore.subscribe(() => {
       const result = check();
       if (result === null) return;
-      clearTimeout(timer);
+      clearInterval(timer);
       unsubscribe();
       resolve(result);
     });

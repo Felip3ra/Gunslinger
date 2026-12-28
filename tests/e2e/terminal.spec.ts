@@ -76,7 +76,8 @@ test.describe('terminal', () => {
       await expect.poll(() => bufferText(page), { timeout: 20_000 }).toContain('$');
       await typeCommand(page, 'cd /c/Windows && echo "MSYS=$MSYSTEM"');
       await expect(page.getByTestId('status-cwd')).toHaveText('C:\\Windows', { timeout: 10_000 });
-      await expect.poll(() => bufferText(page)).toContain('MSYS=MINGW64');
+      // Conforme a versão do Git for Windows, o ambiente padrão é MINGW64 ou UCRT64.
+      await expect.poll(() => bufferText(page)).toMatch(/MSYS=(MINGW64|UCRT64)/);
     } finally {
       await close();
     }

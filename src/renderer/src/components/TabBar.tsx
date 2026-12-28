@@ -3,6 +3,8 @@ import { EMPTY, useStore } from '../store';
 import { panesOf } from '../layout/layout';
 import { closeGroup, displayPane, openTab, profileName } from '../tabs';
 import { canElevate, openElevated } from '../elevation';
+import { menuAt, type MenuAt } from './ContextMenu';
+import { TabMenu } from './TabMenu';
 import { ProfileIcon } from './ProfileIcon';
 
 /** Largura mínima do menu (ver `.menu` no CSS), para ele não sair pela borda direita da janela. */
@@ -77,6 +79,7 @@ export function TabBar(): JSX.Element {
   // Posição do menu de perfis: logo abaixo dos botões de nova aba (o menu é fixo na janela, porque
   // dentro da barra ele seria cortado).
   const [menuAnchor, setMenuAnchor] = useState<{ left: number; top: number } | null>(null);
+  const [tabMenu, setTabMenu] = useState<{ groupId: string; at: MenuAt } | null>(null);
   const newTabRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const toggleMenu = (): void => {
@@ -109,9 +112,9 @@ export function TabBar(): JSX.Element {
         const tab = tabs.find((t) => t.key === displayPane(group));
         if (!tab) return null;
         const selected = !!activeKey && panes.includes(activeKey);
-        const profile = tab.kind === 'ssh' ? undefined : profiles.find((p) => p.id === tab.profileId);
+        const profile = tab.kind !== 'local' ? undefined : profiles.find((p) => p.id === tab.profileId);
         const host = tab.sshTarget?.kind === 'host' ? hostsById.get(tab.sshTarget.hostId) : undefined;
-        const accent = tab.kind === 'ssh' ? (host?.color ?? 'var(--accent)') : (profile?.color ?? 'var(--accent)');
+        const accent = tab.kind !== 'local' ? (host?.color ?? 'var(--accent)') : (profile?.color ?? 'var(--accent)');
         const env = tab.envProfileId ? environments.find((e) => e.id === tab.envProfileId) : undefined;
         const dirty = tab.sessionId ? statuses[tab.sessionId]?.git?.dirty : false;
         return (
@@ -129,10 +132,14 @@ export function TabBar(): JSX.Element {
               }
             }}
             onClick={() => activate(tab.key)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setTabMenu({ groupId: group.id, at: menuAt(e) });
+            }}
             title={tab.cwd ?? undefined}
           >
             {profile && <ProfileIcon icon={profile.icon} color={profile.color} data={profile.iconData} />}
-            {tab.kind === 'ssh' && <span className="host-dot" style={{ background: accent }} title="SSH" data-testid="tab-ssh" />}
+            {tab.kind !== 'local' && <span className="host-dot" style={{ background: accent }} title={{ ssh: 'SSH', sftp: 'SFTP', git: 'Git' }[tab.kind]} data-testid={`tab-${tab.kind}`} />}
             {tab.elevated && (
               <span className="tab-shield" title="Administrador" data-testid="tab-shield">
                 🛡
@@ -140,7 +147,12 @@ export function TabBar(): JSX.Element {
             )}
             {env && <span className="env-dot" style={{ background: env.color }} title={`Ambiente: ${env.name}`} data-testid="tab-env" />}
             {/* SSH: o nome do host (o shell remoto costuma trocar o título por usuário@máquina). */}
-            <span className="tab-title">{tab.kind === 'ssh' ? profileName(tab) : (tab.shellTitle ?? profileName(tab))}</span>
+            <span className="tab-title">{tab.kind !== 'local' ? profileName(tab) : (tab.shellTitle ?? profileName(tab))}</span>
+            {group.broadcast.on && (
+              <span className="tab-broadcast" title="Transmitindo a digitação para vários painéis" data-testid="tab-broadcast">
+                ⦿
+              </span>
+            )}
             {panes.length > 1 && (
               <span className="tab-panes" title={`${panes.length} painéis`} data-testid="tab-panes">
                 ▦{panes.length}
@@ -170,6 +182,7 @@ export function TabBar(): JSX.Element {
         </button>
         {menuAnchor && <NewTabMenu anchor={menuAnchor} onClose={() => setMenuAnchor(null)} />}
       </div>
+      {tabMenu && <TabMenu {...tabMenu} onClose={() => setTabMenu(null)} />}
       <button
         className="tabbar-settings"
         aria-label="Configurações"

@@ -6,7 +6,8 @@ import { startOpenSshImport } from '../actions';
 import { api } from '../api';
 import { askDialog, confirmDialog, useStore, EMPTY } from '../store';
 import { newHost, newHostGroup } from '../store/hosts-slice';
-import { openSshTab } from '../tabs';
+import { ContextMenu, menuAt, type MenuAt } from './ContextMenu';
+import { openSftpTab, openSshTab } from '../tabs';
 
 function notify(result: { ok: true } | { ok: false; error: string }): void {
   if (!result.ok) useStore.getState().pushNotice('error', result.error);
@@ -20,7 +21,9 @@ function connect(host: Host, split?: 'row' | 'column'): void {
 
 async function deleteHost(host: Host): Promise<void> {
   const users = await api.invoke('hosts:jumpUsers', { hostId: host.id });
-  const message = users.length > 0 ? `"${host.name}" é host de salto de: ${users.join(', ')}. Eles vão ficar sem salto.` : `Excluir "${host.name}"?`;
+  const tunnels = useStore.getState().config?.hosts.tunnels.filter((t) => t.hostId === host.id) ?? [];
+  const base = users.length > 0 ? `"${host.name}" é host de salto de: ${users.join(', ')}. Eles vão ficar sem salto.` : `Excluir "${host.name}"?`;
+  const message = tunnels.length > 0 ? `${base} Os túneis dele também serão excluídos: ${tunnels.map((t) => t.name).join(', ')}.` : base;
   if (await confirmDialog('Excluir host', message, 'Excluir')) notify(await api.invoke('hosts:delete', { hostId: host.id }));
 }
 
@@ -44,6 +47,7 @@ async function deleteGroup(group: HostGroup): Promise<void> {
 
 function HostRow({ host }: { host: Host }): JSX.Element {
   const target = host.username ? `${host.username}@${host.address}` : host.address;
+  const [menu, setMenu] = useState<MenuAt | null>(null);
   return (
     <div
       className="command-row host-row"
@@ -53,6 +57,10 @@ function HostRow({ host }: { host: Host }): JSX.Element {
       data-testid="host-row"
       title={`${target}${host.port ? `:${host.port}` : ''}`}
       onDoubleClick={() => connect(host)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMenu(menuAt(e));
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -60,6 +68,30 @@ function HostRow({ host }: { host: Host }): JSX.Element {
         }
       }}
     >
+      {menu && (
+        <ContextMenu at={menu} onClose={() => setMenu(null)} testId="host-menu">
+          <button
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setMenu(null);
+              connect(host);
+            }}
+          >
+            Conectar
+          </button>
+          <button
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setMenu(null);
+              void openSftpTab({ kind: 'host', hostId: host.id });
+            }}
+          >
+            Abrir SFTP
+          </button>
+        </ContextMenu>
+      )}
       <div className="command-main">
         <span className="command-name">
           <span className="host-dot" style={{ background: host.color ?? 'var(--text-muted)' }} aria-hidden />
@@ -178,6 +210,9 @@ export function HostsSection(): JSX.Element {
           </button>
           <button className="link small" title="Novo grupo" aria-label="Novo grupo de hosts" onClick={() => useStore.setState({ hostGroupDialog: newHostGroup() })}>
             ⊞
+          </button>
+          <button className="link small" title="Túneis" aria-label="Túneis SSH" onClick={() => useStore.setState({ overlay: 'tunnels' })}>
+            ⇄
           </button>
           <button className="link small" title="Keychain" aria-label="Keychain" onClick={() => useStore.setState({ keychainOpen: true })}>
             🔑

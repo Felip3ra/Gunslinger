@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CommandHistoryEntry } from '@shared/command-history';
 import { prepareItems, rankItems, type SearchItem } from '@shared/fuzzy';
 import { applyHistoryEntry } from '../command-history';
@@ -22,7 +22,11 @@ export function timeAgo(at: number, now = Date.now()): string {
 
 /** Busca nos comandos digitados em todas as abas. Enter escreve no terminal; Ctrl+Enter executa. */
 export function CommandHistoryPalette(): JSX.Element | null {
-  const open = useStore((s) => s.overlay === 'commandHistory');
+  return useStore((s) => s.overlay === 'commandHistory') ? <OpenCommandHistory /> : null;
+}
+
+/** Montada a cada abertura: se só limpasse o campo, quem digita rápido escreveria junto da busca anterior. */
+function OpenCommandHistory(): JSX.Element {
   const history = useStore((s) => s.ui?.commandHistory ?? EMPTY);
   const enabled = useStore((s) => s.config?.settings.terminal.commandHistory ?? true);
   const [query, setQuery] = useState('');
@@ -40,19 +44,11 @@ export function CommandHistoryPalette(): JSX.Element | null {
   // Campo vazio: os mais recentes primeiro (a ordem do histórico).
   const results = useMemo(() => rankItems(query, prepared, 500), [query, prepared]);
 
-  useEffect(() => {
-    if (open) {
-      setQuery('');
-      setSelected(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [open]);
+  useLayoutEffect(() => inputRef.current?.focus(), []);
   useEffect(() => setSelected(0), [query]);
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
-
-  if (!open) return null;
 
   const close = (): void => {
     useStore.setState({ overlay: null });

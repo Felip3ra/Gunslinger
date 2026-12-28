@@ -21,7 +21,7 @@ export function registerTerminalHandlers(
   },
 ): void {
   const { shells, pty, status, elevation } = deps;
-  ipc.handle('profiles:list', () => shells.list());
+  ipc.handle('profiles:list', () => shells.listWhenReady());
   ipc.handle('profiles:save', (p) => shells.saveCustom(p));
   ipc.handle('profiles:delete', ({ id }) => shells.deleteCustom(id));
   ipc.handle('profiles:setOverride', ({ id, override }) => shells.setOverride(id, override));

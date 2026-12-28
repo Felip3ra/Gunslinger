@@ -8,8 +8,8 @@ export interface Tab {
   /** Identificador estável no renderer (a sessão muda ao reiniciar). */
   key: string;
   sessionId: string | null;
-  /** 'ssh': shell remoto (sem perfil de shell, pasta local nem integração). */
-  kind: 'local' | 'ssh';
+  /** 'ssh': shell remoto (sem perfil de shell, pasta local nem integração). 'sftp' e 'git': painéis sem sessão nem terminal. */
+  kind: 'local' | 'ssh' | 'sftp' | 'git';
   /** Perfil de shell; vazio em abas SSH. */
   profileId: string;
   /** Destino da aba SSH (host cadastrado ou conexão rápida). */

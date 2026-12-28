@@ -10,6 +10,12 @@ function fakeBuffer() {
     cursor: () => cursor,
     lineText: (y, fromX = 0) => (lines[y] === undefined ? null : lines[y]!.slice(fromX)),
     isWrapped: (y) => wrapped.has(y),
+    textBetween: (y, from, to) => (lines[y] ?? '').padEnd(to ?? 0).slice(from, to),
+    after: (y, x) => {
+      const rest = (lines[y] ?? '').slice(x);
+      const [text = '', ghost] = rest.split('░');
+      return { text, ghost: ghost !== undefined };
+    },
   };
   return {
     reader,
@@ -23,9 +29,17 @@ function setup() {
   const buf = fakeBuffer();
   let t = 0;
   const ends: CommandEvent[] = [];
-  const events = { onCwd: vi.fn(), onCommandStart: vi.fn(), onCommandEnd: (e: CommandEvent) => void ends.push(e) };
+  const rereads: (() => string)[] = [];
+  const events = {
+    onCwd: vi.fn(),
+    onCommandStart: vi.fn(),
+    onCommandEnd: (e: CommandEvent, reread: () => string) => {
+      ends.push(e);
+      rereads.push(reread);
+    },
+  };
   const tracker = new ShellIntegrationTracker(buf.reader, events, () => t);
-  return { buf, tracker, events, ends, advance: (ms: number) => void (t += ms) };
+  return { buf, tracker, events, ends, rereads, advance: (ms: number) => void (t += ms) };
 }
 
 describe('parseOsc99', () => {
@@ -37,6 +51,24 @@ describe('parseOsc99', () => {
 });
 
 describe('ShellIntegrationTracker', () => {
+  it('última letra desenhada depois da marca do fim: a releitura completa; tela limpa mantém o lido', () => {
+    const { buf, tracker, ends, rereads } = setup();
+    buf.lines[0] = 'C:\\>';
+    tracker.osc133('A');
+    buf.setCursor(4, 0);
+    tracker.osc133('B');
+    tracker.beforeInput('d');
+    buf.lines[0] = 'C:\\>echo ol';
+    buf.setCursor(11, 0);
+    tracker.enter();
+    tracker.osc133('A');
+    expect(ends[0]!.command).toBe('echo ol');
+    buf.lines[0] = 'C:\\>echo ola';
+    expect(rereads[0]!()).toBe('echo ola');
+    buf.lines[0] = 'C:\\>';
+    expect(rereads[0]!()).toBe('echo ol');
+  });
+
   it('PowerShell/CMD (sem marca C): Enter inicia, prompt seguinte termina com o código da marca D', () => {
     const { buf, tracker, events, ends, advance } = setup();
     buf.lines[0] = 'PS C:\\> ';
@@ -90,6 +122,25 @@ describe('ShellIntegrationTracker', () => {
     expect(tracker.hasCommandStartMark).toBe(true);
   });
 
+  it('ConPTY antigo: marca B antes do texto do prompt não leva o banner para o comando', () => {
+    const { buf, tracker, ends } = setup();
+    buf.lines[0] = 'Microsoft Windows [Version 10.0]';
+    buf.setCursor(32, 0);
+    tracker.osc133('A');
+    tracker.osc133('B');
+    buf.lines[1] = '(c) Microsoft Corporation.';
+    buf.lines[3] = 'C:\\>';
+    buf.setCursor(4, 3);
+    tracker.beforeInput();
+    buf.lines[3] = 'C:\\>echo oi';
+    buf.setCursor(9, 3);
+    tracker.beforeInput();
+    tracker.enter();
+    buf.lines[3] = 'C:\\>echo oi!';
+    tracker.osc133('A');
+    expect(ends[0]!.command).toBe('echo oi!');
+  });
+
   it('avisa quem espera pelo prompt', () => {
     const { tracker } = setup();
     const waiter = vi.fn();
@@ -115,9 +166,62 @@ describe('OSC 633 (propriedades)', () => {
 
   it('avisa a versão do Node ao rastreador', () => {
     const onNodeVersion = vi.fn();
-    const buffer: BufferReader = { cursor: () => ({ x: 0, y: 0 }), lineText: () => '', isWrapped: () => false };
+    const buffer: BufferReader = { cursor: () => ({ x: 0, y: 0 }), lineText: () => '', isWrapped: () => false, textBetween: () => '', after: () => ({ text: '', ghost: false }) };
     const tracker = new ShellIntegrationTracker(buffer, { onCwd() {}, onCommandStart() {}, onCommandEnd() {}, onNodeVersion });
     expect(tracker.osc633('P;NodeVersion=v18.19.1')).toBe(true);
     expect(onNodeVersion).toHaveBeenCalledWith('v18.19.1');
+  });
+});
+
+describe('texto digitado no prompt (currentInput)', () => {
+  function typed(prompt: string, text: string, cursor = text.length) {
+    const t = setup();
+    t.tracker.osc133('A');
+    t.buf.lines[0] = prompt;
+    t.buf.setCursor(prompt.length, 0);
+    t.tracker.osc133('B');
+    t.tracker.beforeInput();
+    t.buf.lines[0] = prompt + text;
+    t.buf.setCursor(prompt.length + cursor, 0);
+    return t;
+  }
+
+  it.each(['$ ', 'PS C:\\src> ', 'C:\\src>'])('prompt %j: texto com espaço no fim', (prompt) => {
+    const { buf, tracker } = typed(prompt, 'git sw');
+    expect(tracker.currentInput()).toEqual({ text: 'git sw', cursorAtEnd: true, ghost: false });
+    // O buffer não guarda espaços no fim da linha: quem diz que existem é o cursor.
+    buf.setCursor(prompt.length + 7, 0);
+    expect(tracker.currentInput()?.text).toBe('git sw ');
+  });
+
+  it('cursor no meio, previsão do próprio shell e linha quebrada pela largura', () => {
+    expect(typed('$ ', 'git status', 3).tracker.currentInput()).toMatchObject({ text: 'git', cursorAtEnd: false });
+    expect(typed('$ ', 'git░ status', 3).tracker.currentInput()).toEqual({ text: 'git', cursorAtEnd: true, ghost: true });
+    const { buf, tracker } = typed('$ ', 'npm run');
+    buf.lines[1] = ' dev';
+    buf.setCursor(4, 1);
+    expect(tracker.currentInput()).toBeNull();
+    buf.wrapped.add(1);
+    expect(tracker.currentInput()?.text).toBe('npm run dev');
+  });
+
+  it('fora do prompt não há texto; antes da marca B também não', () => {
+    const { tracker } = typed('$ ', 'vim');
+    tracker.enter();
+    expect(tracker.currentInput()).toBeNull();
+    const other = setup();
+    other.tracker.osc133('A');
+    expect(other.tracker.currentInput()).toBeNull();
+  });
+
+  it('Ctrl+L redesenha o prompt com o texto: o começo continua depois do prompt', () => {
+    const { buf, tracker } = typed('$ ', 'git');
+    buf.lines[0] = '$ ';
+    buf.setCursor(2, 0);
+    tracker.osc133('B');
+    buf.lines[0] = '$ git';
+    buf.setCursor(5, 0);
+    tracker.beforeInput();
+    expect(tracker.currentInput()?.text).toBe('git');
   });
 });

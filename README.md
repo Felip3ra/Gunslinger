@@ -13,7 +13,7 @@ npm install
 npm run dist        # instalador em dist/
 ```
 
-Requisitos de desenvolvimento: Node.js 20+, npm e, para recompilar `@vscode/windows-process-tree` no `postinstall`, o Python 3 e o Visual Studio Build Tools com C++. O `node-pty` usa binários pré-compilados, e o cliente SSH (`ssh2`) é JavaScript puro: o módulo nativo opcional `cpu-features` dele não é compilado nem empacotado.
+Requisitos de desenvolvimento: Node.js 22.12+, npm e, para recompilar `@vscode/windows-process-tree` no `postinstall`, o Python 3 e o Visual Studio Build Tools com C++. O `node-pty` usa binários pré-compilados, e o cliente SSH (`ssh2`) é JavaScript puro: o módulo nativo opcional `cpu-features` dele não é compilado nem empacotado.
 
 ## Uso rápido
 
@@ -30,10 +30,46 @@ Requisitos de desenvolvimento: Node.js 20+, npm e, para recompilar `@vscode/wind
 | Buscar no histórico de comandos | Ctrl+Shift+H |
 | Dividir painel à direita / abaixo | Alt+Shift+= / Alt+Shift+- |
 | Próximo / anterior painel | Alt+→ / Alt+← |
+| Sugestões para o que está digitado | Ctrl+Space |
+| Transmitir a digitação para todos os painéis | Ctrl+Shift+I |
+| Painel Git do repositório atual | Ctrl+Shift+G |
 
 Ctrl+W fecha o painel ativo (a aba fecha junto com o último painel); as divisórias entre painéis podem ser arrastadas. O menu ▾ ao lado do + abre uma aba com qualquer perfil. Ctrl+clique abre URLs no navegador e caminhos como `Program.cs(42,13)` ou `src/App.tsx:10:5` no editor.
 
 > **Atenção, usuários de Bash/WSL:** Ctrl+W, Ctrl+T, Ctrl+P, Ctrl+F e Ctrl+B também são atalhos do readline (apagar palavra, trocar letras, histórico, mover o cursor). Por padrão o Gunslinger os usa para as ações acima. Para devolvê-los ao shell, troque-os em **Configurações → Atalhos** (por exemplo, Ctrl+Shift+W). A tela avisa quando uma combinação conflita com o readline.
+
+## Sugestões ao digitar
+
+Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos comandos salvos, dos scripts do projeto, dos branches do Git e das pastas. A sugestão aparece esmaecida depois do cursor: **→** aceita tudo e **Ctrl+→** aceita uma palavra. **Ctrl+Space** abre a lista; Enter nela só escreve o texto, sem executar. Em **Configurações > Terminal e editor** dá para desligar por shell (no PowerShell o texto esmaecido vem desligado, porque o PSReadLine já tem o dele) e escolher as fontes. Precisa da integração com o shell.
+
+## Painel Git
+
+**Ctrl+Shift+G**, ou um clique na branch da barra de status, abre o repositório ao lado do terminal (Ctrl+clique: numa aba nova). Precisa do Git 2.25 ou mais novo.
+
+- **Grafo:** commits de todas as branches, com as alterações locais no topo. Um clique só mostra: mensagem, arquivos e diff. Duplo clique na etiqueta de uma branch troca para ela; o botão direito (ou Enter) cria uma branch ou tag naquele commit, leva a branch atual até ele, reverte ou copia para a branch atual. Ctrl+clique e Shift+clique marcam vários commits.
+- **Alterações locais:** prepare arquivos pelos botões, com Espaço ou arrastando entre os grupos, escreva a mensagem e faça o commit (Ctrl+Enter). Os hooks sempre rodam. Cada trecho do diff também pode ser preparado (**+ trecho**) ou descartado (↶) sozinho. **Corrigir o último** refaz o último commit com outra mensagem ou com o que faltou, e avisa se ele já estiver no remoto. Descartar pede confirmação; arquivos novos vão para a Lixeira.
+- **Branches, tags e remotos:** o botão ☰ mostra a lista. O botão direito renomeia, exclui, cria e envia tags; em **Remotos** você adiciona, renomeia, muda o endereço ou remove. Antes de excluir, o painel diz quantos commits só existem ali.
+- **Juntar branches:** arraste a etiqueta de uma branch sobre outra (ou use **Juntar com…** no botão direito). Soltar só abre a confirmação, com merge e rebase, qual branch muda e o desenho do antes e depois.
+- **Conflitos:** o painel mostra a operação, os arquivos que faltam e de quem é cada lado, pelo nome da branch ou do commit. Fique com um lado, edite no seu editor ou marque como resolvido; depois, **Continuar**, **Pular** ou **Abortar**.
+- **Reorganizar commits** (rebase interativo): botão direito num commit, **Reorganizar daqui até…**. Cada commit é um cartão: arraste para entre outros dois para mudar a ordem, ou sobre outro para juntar; mude a mensagem ou remova. O resultado aparece ao lado, e nada muda até confirmar. Com merges no meio, use a linha de comando.
+- **Investigar:** pesquisa por mensagem, autor, arquivo ou conteúdo em todas as branches, e o reflog, que mostra commits que saíram das branches e permite recuperá-los com uma branch nova. No diff de um arquivo, **Histórico** segue as renomeações e **Autoria** diz quem escreveu cada linha.
+- **Iniciar e clonar:** numa pasta sem repositório, o painel oferece **Iniciar repositório aqui**. Para clonar, use **Mais** ou a paleta (`Ctrl+P`); o clone mostra o andamento, pode ser cancelado e nunca usa uma pasta com arquivos.
+- **Worktrees e submódulos:** na lista de branches. Uma worktree é outra pasta com outra branch do mesmo repositório; remover avisa o que será perdido. Submódulos podem ser baixados, abertos e levados ao commit registrado.
+- **Procurar o commit que quebrou** (bisect): escolha um commit que funcionava e um que não funciona. O painel diz qual testar e, a cada resposta, reduz os suspeitos até achar o culpado.
+- **Limpar arquivos:** em **Mais**, lista os arquivos novos e, se pedido, os ignorados, com o tamanho. Nada vem marcado, e o que você escolher vai para a Lixeira (no WSL, a exclusão é definitiva).
+- **Desfazer:** volta a última operação que mudou o histórico (merge, rebase, reset, revert, cópia, correção ou pull), enquanto a branch não mudar de novo e o painel estiver aberto. Não passa por cima de alterações locais, e o que nunca foi commitado e já foi descartado não volta.
+- **Stashes:** **Guardar…** tira as alterações da pasta; elas aparecem no grafo e na lista ☰, onde o botão direito retira, aplica ou exclui.
+- **Remoto:** Buscar, Pull e Push só acontecem quando você pede. Se as branches divergiram, o painel pergunta entre merge e rebase. Depois de reescrever commits já enviados, o Push oferece forçar: lista o que sai do remoto e não envia nada se alguém tiver enviado algo depois da última busca. Senhas ficam com o gerenciador de credenciais do Git; o painel não pede nem guarda.
+- **Linha de comando:** abre um terminal na raiz do repositório para qualquer outro comando do Git, e o grafo acompanha. O botão direito num botão do painel mostra o comando que ele executa e permite só escrevê-lo no prompt.
+- **Registro:** o que o painel executou, com a saída.
+
+Em pastas do WSL e, no Linux, para arquivos salvos por outros programas, ele se atualiza ao voltar para a janela, ao fim de um comando ao lado ou em **Atualizar**.
+
+## Digitar em vários painéis
+
+Numa aba dividida, **Ctrl+Shift+I** (ou o botão direito na aba) faz tudo o que você digita ou cola num painel chegar a todos. Os painéis que recebem ficam com borda e o selo **Transmitindo**; um clique no selo tira ou devolve o painel. Colar várias linhas pede confirmação. A transmissão nunca volta ligada ao reabrir o app.
+
+**Executar em…** (botão direito no comando salvo, ou na paleta) manda um comando a vários painéis abertos e a hosts SSH, que abrem numa aba dividida. A janela mostra o texto que cada alvo vai receber e só envia depois de **Executar em N alvos**; no fim, avisa em quais não foi possível.
 
 ## Docker e portas
 
@@ -50,7 +86,7 @@ Em **Configurações > Ambientes**, crie conjuntos de variáveis (por exemplo De
 - **Nova aba com ambiente: <nome>**: as variáveis entram no processo do shell (não aparecem no histórico).
 - **Aplicar ambiente: <nome>**: digita `set`/`$env:`/`export` na aba ativa, com pré-visualização. Ambientes marcados como sensíveis pedem confirmação explícita.
 
-A aba mostra o ambiente ativo com a cor dele, e a barra de status mostra o nome. Os valores ficam em texto puro no `settings.json`: evite guardar segredos de produção ali.
+A aba mostra o ambiente ativo com a cor dele, e a barra de status mostra o nome. Variáveis marcadas como **secretas** (senhas, tokens, connection strings) ficam cifradas pelo cofre do sistema em `environment-secrets.json`, e só o nome delas vai para o `settings.json`. As outras ficam em texto puro. **Aplicar ambiente** escreve os valores no terminal; para um ambiente com segredos, o app oferece abrir uma aba nova.
 
 ## Destaque de logs
 
@@ -82,6 +118,10 @@ A seção **Hosts** do painel lateral guarda os servidores. A conexão é feita 
 - **Importar do OpenSSH:** **⇩** na seção Hosts lê o `~/.ssh/config` (`Host`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`, `ServerAliveInterval`, `ForwardAgent`) e mostra a prévia; `Host *` vira padrão do grupo "Importados do OpenSSH" e o que não é suportado aparece como ignorado.
 
 **Keychain** (🔑 na seção Hosts): chaves Ed25519, ECDSA e RSA (OpenSSH ou PEM) importadas como cópia cifrada, como referência ao arquivo ou coladas, ou **geradas** no app (Ed25519 ou RSA 4096, com frase-senha opcional), com **Copiar pública** e exportação; e **identidades** (usuário + senha e/ou chave) compartilhadas entre hosts. Senhas, frases-senha e chaves guardadas ficam cifradas pelo cofre do Windows (DPAPI) em `secrets.json` e nunca chegam à interface: o formulário mostra só "Senha salva", com Substituir e Apagar. Excluir uma chave ou identidade em uso lista quem a usa.
+
+**Túneis** (⇄ na seção Hosts): encaminham portas pela conexão SSH, sem precisar de uma aba aberta. **Local** abre uma porta desta máquina para um serviço visto pelo servidor (um banco interno, por exemplo), **Remoto** faz o caminho contrário e **SOCKS** abre um proxy. Cada regra pode ligar junto com a aba do host. Por padrão só esta máquina alcança a porta; expor na rede pede confirmação. Porta ocupada mostra qual processo a usa.
+
+**Arquivos (SFTP):** botão direito no host > **Abrir SFTP**, **SFTP: <host>** na paleta ou **Abrir SFTP** na barra de status de uma aba SSH, que usa a mesma conexão sem pedir a senha de novo. O painel tem uma coluna para cada lado. Arraste entre elas ou do Explorer para enviar. As transferências vão para uma fila (3 por vez), com cancelar e **Tentar de novo**, que retoma de onde parou. Nada é substituído sem perguntar. **Editar** abre o arquivo no seu editor e, a cada vez que você salva, pergunta antes de enviar. Exclusões locais vão para a Lixeira; as do servidor são definitivas.
 
 **Hosts conhecidos:** toda conexão, inclusive de saltos, confere a chave do servidor antes de enviar credenciais. Servidor novo mostra o fingerprint SHA256 com **Confiar e conectar**, **Conectar só desta vez** ou **Cancelar**; chave alterada bloqueia com os dois fingerprints e só segue por **Substituir a chave gravada…** (com segunda confirmação); chave `@revoked` bloqueia sem opção. Em **Configurações > SSH e hosts conhecidos** ficam a lista, a importação do `~/.ssh/known_hosts`, o agente (OpenSSH do Windows, Pageant ou nenhum), o keepalive padrão (30 s) e o tempo limite de conexão (20 s).
 
@@ -136,10 +176,12 @@ Os arquivos ficam em `%APPDATA%\Gunslinger`:
 | `commands.json` | comandos salvos |
 | `projects.json` | perfis de projeto |
 | `workspaces.json` | workspaces |
-| `hosts.json` | hosts e grupos SSH |
+| `hosts.json` | hosts, grupos e túneis SSH |
 | `keychain.json` | chaves e identidades (só metadados, nenhum segredo) |
 | `secrets.json` | senhas, frases-senha e chaves guardadas, cifradas pelo cofre do Windows (não editar) |
+| `environment-secrets.json` | valores das variáveis secretas dos ambientes, cifrados pelo cofre do sistema (não editar) |
 | `known_hosts.json` | chaves dos servidores confiáveis |
+| `logs/` | erros do app, só nesta máquina |
 | `history/` | snapshots do histórico de dados |
 | `state.json` | estado interno (painel, recentes, cache de detecção), não editar |
 
@@ -190,7 +232,11 @@ Com o `fnm` por sessão (`fnm env --use-on-cd`), o PowerShell e o Bash informam 
 
 O app instalado procura versões novas nas releases do GitHub ao abrir e a cada 4 horas, baixa em segundo plano e mostra **Versão X pronta · Reiniciar** na barra de status. A instalação acontece ao reiniciar pelo botão ou na próxima vez que o app fechar. Em **Configurações > Sobre e atualizações** ficam a versão, **Procurar atualizações** e a opção de desligar a verificação automática.
 
-Para publicar uma versão: `npm version 0.2.0` e `git push --follow-tags`. O workflow `release.yml` confere se a tag é igual à versão do `package.json`, gera o instalador e publica a release com o `latest.yml` que a atualização automática lê.
+Para publicar uma versão, com o código já no `main`: no GitHub, **Actions > Release > Run workflow** e escolha o tipo: `correcao` (1.2.0 → 1.2.1), `recursos` (→ 1.3.0) ou `grande` (→ 2.0.0). Pelo terminal: `gh workflow run release.yml -f tipo=recursos`. Windows, Linux e macOS são testados e empacotados ao mesmo tempo; só se todos passarem o número é gravado no `main` e a release sai, com os instaladores e o `latest.yml` que a atualização automática lê. Se algo falhar, nada é publicado: **Re-run failed jobs** repete só o que falhou.
+
+## Se algo der errado
+
+Erros do app são gravados em `logs/`, só na sua máquina. Em **Configurações > Sobre e atualizações**, **Copiar diagnóstico** junta versões e os últimos erros para colar num relato. Confira o texto antes de enviar. Se uma parte da tela falhar, só ela mostra o erro, e os terminais continuam abertos.
 
 ## Limitações conhecidas
 
@@ -206,7 +252,7 @@ Para publicar uma versão: `npm version 0.2.0` e `git push --follow-tags`. O wor
 
 ## Desenvolvimento
 
-Veja [CLAUDE.md](CLAUDE.md) para a estrutura e as regras do código, e [openspec/changes/add-gunslinger-mvp](openspec/changes/add-gunslinger-mvp) para a especificação do MVP. Trabalho futuro em [docs/BACKLOG.md](docs/BACKLOG.md).
+Veja [CLAUDE.md](CLAUDE.md) para a estrutura e as regras do código, e [openspec/changes/add-gunslinger-mvp](openspec/changes/add-gunslinger-mvp) para a especificação do MVP. As especificações dos recursos prontos ficam em [openspec/specs](openspec/specs). Trabalho futuro em [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ```bash
 npm run dev        # app com HMR

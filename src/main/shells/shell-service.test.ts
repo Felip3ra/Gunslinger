@@ -47,6 +47,20 @@ describe('ShellService', () => {
     expect(second.service.list().map((p) => p.id)).toEqual(['builtin.cmd', 'builtin.gitbash']);
   });
 
+  it('sem cache, a janela espera a primeira procura; com cache, abre na hora', async () => {
+    const first = await setup([cmd, gitbash]);
+    first.service.init();
+    expect(first.service.list().map((p) => p.id)).toEqual(['builtin.cmd']);
+    expect((await first.service.listWhenReady()).map((p) => p.id)).toEqual(['builtin.cmd', 'builtin.gitbash']);
+
+    const config = new ConfigStore(dir);
+    await config.load();
+    const slow: PlatformAdapter = { ...fakePlatform([], []), detectShells: () => new Promise(() => undefined) };
+    const second = new ShellService(slow, new EnvironmentService(slow, {}), config);
+    second.init();
+    expect(await second.listWhenReady()).toHaveLength(2);
+  });
+
   it('valida o executável ao salvar perfil customizado', async () => {
     const { service, config } = await setup([cmd], ['node.exe']);
     const base = { args: [], cwd: null, color: null, icon: null, shellIntegration: false };

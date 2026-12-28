@@ -36,7 +36,7 @@ describe('ConfigStore', () => {
     }));
     const snap = store.snapshot();
     expect(JSON.stringify(snap)).not.toContain('segredo-1');
-    expect(snap.hosts).toEqual({ version: 1, groups: [], hosts: [] });
+    expect(snap.hosts).toEqual({ version: 1, groups: [], hosts: [], tunnels: [] });
     expect(store.keychainFile().identities[0]?.passwordSecretId).toBe('segredo-1');
   });
 

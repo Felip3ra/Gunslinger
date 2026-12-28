@@ -7,6 +7,7 @@ import { api } from '../api';
 import { runCommand } from '../run-command';
 import { confirmDialog, useStore, EMPTY } from '../store';
 import { matchesFilter } from '@shared/text';
+import { ContextMenu, menuAt, type MenuAt } from './ContextMenu';
 import { HostsSection } from './HostsSection';
 
 export function newCommand(partial: Partial<SavedCommand> = {}): SavedCommand {
@@ -35,6 +36,8 @@ export function CommandRow({
 }): JSX.Element {
   const selected = useStore((s) => s.selectedCommandId === command.id);
   const disabled = !!command.disabledReason;
+  const [menu, setMenu] = useState<MenuAt | null>(null);
+  const canRunIn = command.source === 'saved' && !disabled;
   return (
     <div
       className={`command-row ${selected ? 'selected' : ''} ${disabled ? 'disabled' : ''}`}
@@ -44,6 +47,11 @@ export function CommandRow({
       data-testid="command-row"
       title={command.disabledReason ?? (command.description || command.text)}
       onClick={() => useStore.setState({ selectedCommandId: command.id })}
+      onContextMenu={(e) => {
+        if (!canRunIn) return;
+        e.preventDefault();
+        setMenu(menuAt(e));
+      }}
       onKeyDown={(e) => {
         // Enter sobre o comando é uma ação explícita de executar.
         if (e.key === 'Enter') {
@@ -52,6 +60,20 @@ export function CommandRow({
         }
       }}
     >
+      {menu && (
+        <ContextMenu at={menu} onClose={() => setMenu(null)} testId="command-menu">
+          <button
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setMenu(null);
+              useStore.setState({ runIn: command });
+            }}
+          >
+            Executar em…
+          </button>
+        </ContextMenu>
+      )}
       <div className="command-main">
         <span className="command-name">
           {warning && (

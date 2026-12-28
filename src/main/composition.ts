@@ -1,5 +1,5 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { homedir, release } from 'node:os';
 import { join } from 'node:path';
 import { app, ipcMain, type BrowserWindow } from 'electron';
 import { spawn as ptySpawn } from 'node-pty';
@@ -24,6 +24,25 @@ import { EnvironmentService } from './env/environment-service';
 import { buildLaunch, type IntegrationScripts } from './integration/launch';
 import { registerConfigHandlers } from './ipc/handlers/config';
 import { registerDesktopHandlers } from './ipc/handlers/desktop';
+import { SftpService } from './sftp/sftp-service';
+import { LocalFs } from './sftp/local-fs';
+import { registerSftpHandlers } from './ipc/handlers/sftp';
+import { TunnelService } from './tunnels/tunnel-service';
+import { registerTunnelHandlers } from './ipc/handlers/tunnels';
+import { CompletionService } from './completion/completion-service';
+import { registerCompletionHandlers } from './ipc/handlers/completion';
+import { GitRunner } from './git/git-runner';
+import { GitInquiry } from './git/git-inquiry';
+import { GitService } from './git/git-service';
+import { GitSetup } from './git/git-setup';
+import { registerGitHandlers } from './ipc/handlers/git';
+import { RepoWatcher } from './git/repo-watcher';
+import { GitStatusProvider } from './status/git-status-provider';
+import { registerDiagnosticsHandlers } from './ipc/handlers/diagnostics';
+import { registerEnvironmentHandlers } from './ipc/handlers/environments';
+import { ENVIRONMENT_SECRETS_FILE, EnvironmentSecrets } from './env/environment-secrets';
+import { buildDiagnostics } from './log/diagnostics';
+import type { LogService } from './log/log-service';
 import { registerProjectHandlers } from './ipc/handlers/projects';
 import { registerTerminalHandlers } from './ipc/handlers/terminal';
 import { registerTestHandlers } from './ipc/handlers/tests';
@@ -83,6 +102,9 @@ export interface AppServices {
   config: ConfigStore;
   pty: PtyManager;
   dialogs: DialogPort;
+  tunnels: Pick<TunnelService, 'activeSummary'>;
+  sftp: Pick<SftpService, 'busy' | 'dispose'>;
+  git: Pick<GitService, 'busyCount'>;
   /** Libera observadores e recursos antes de sair. */
   dispose(): void;
   /** Encerra os testes em execução (senão `dotnet test`/`npm test` ficariam órfãos). */
@@ -95,7 +117,7 @@ export interface AppServices {
 const ENV_CHANGE_DEBOUNCE_MS = 1000;
 
 /** Raiz de composição: instancia os serviços, liga os eventos e registra os handlers de IPC. */
-export async function compose(getWindow: () => BrowserWindow | null): Promise<AppServices> {
+export async function compose(getWindow: () => BrowserWindow | null, log: LogService): Promise<AppServices> {
   const platform = getPlatformAdapter();
   const dialogs = electronDialogs(getWindow);
   const config = new ConfigStore(app.getPath('userData'));
@@ -116,6 +138,12 @@ export async function compose(getWindow: () => BrowserWindow | null): Promise<Ap
     if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
   };
 
+  const environments = new EnvironmentSecrets(
+    { environments: () => config.snapshot().settings.environments, save: (list) => config.updateSettings(['environments'], list) },
+    new SecretStore(config.dir, electronSecrets, ENVIRONMENT_SECRETS_FILE),
+  );
+  await environments.start();
+
   const pty = new PtyManager({
     platform,
     spawn: (file, args, opts) =>
@@ -126,7 +154,7 @@ export async function compose(getWindow: () => BrowserWindow | null): Promise<Ap
     buildLaunch: (profile, cwd, options) => buildLaunch(profile, cwd, env.current().env, scripts, options),
     envGeneration: () => env.current().generation,
     defaultCwd: () => getVar(env.current().env, 'USERPROFILE') ?? homedir(),
-    environmentVariables: (id) => config.snapshot().settings.environments.find((e) => e.id === id)?.variables,
+    environmentVariables: (id) => environments.variables(id),
     tracker: platform.createProcessTracker(env.current().env),
     detachedMode: () => config.snapshot().settings.terminal.detachedProcesses,
   });
@@ -162,7 +190,15 @@ export async function compose(getWindow: () => BrowserWindow | null): Promise<Ap
 
   const analysis = new ProjectService(send);
   const catalog = new ProjectCatalog(config, undefined, (id) => analysis.unwatch(id));
-  const status = new StatusService({ platform, env, send, projects: () => config.snapshot().projects });
+  const gitRunner = new GitRunner(platform, () => env.current().env);
+  const repoWatcher = new RepoWatcher(platform.watchesTrees);
+  const git = new GitStatusProvider(gitRunner);
+  const completion = new CompletionService({ platform, listBranches: (cwd, timeoutMs) => git.branches(cwd, timeoutMs) });
+  const sendStatus: Send = (channel, payload) => {
+    if (channel === 'status:changed') completion.invalidate();
+    send(channel, payload);
+  };
+  const status = new StatusService({ platform, env, send: sendStatus, projects: () => config.snapshot().projects, git, watcher: repoWatcher });
   pty.onSessionEvent((info, event) => status.onSessionEvent(info, event));
   const editor = new EditorService(platform, electronDesktop, () => env.current().env, () => config.snapshot().settings.editor);
   const notifier = new LongCommandNotifier(
@@ -203,14 +239,36 @@ export async function compose(getWindow: () => BrowserWindow | null): Promise<Ap
   registerTerminalHandlers(ipc, { shells, pty, status, elevation, dialogs, plainLaunch });
   const lastSession = new LastSession((tabs) => config.patchState({ lastSession: tabs }));
   registerConfigHandlers(ipc, { config, env, lastSession });
+  registerCompletionHandlers(ipc, { completion });
+  registerEnvironmentHandlers(ipc, { environments });
+  registerDiagnosticsHandlers(ipc, {
+    log,
+    clipboard: electronClipboard,
+    desktop: electronDesktop,
+    build: async () =>
+      buildDiagnostics(
+        {
+          appVersion: app.getVersion(),
+          packaged: app.isPackaged,
+          platform: platform.name,
+          osVersion: release(),
+          versions: process.versions,
+          shells: shells.list().map((p) => ({ name: p.name, available: p.available })),
+          issues: config.snapshot().issues,
+          log: await log.tail(200),
+        },
+        homedir(),
+      ),
+  });
   registerProjectHandlers(ipc, { catalog, analysis, config, dialogs, platform, env });
   registerTestHandlers(ipc, { runner, config });
   const history = new HistoryService(join(config.dir, 'history'), config);
   void history.start();
   registerHistoryHandlers(ipc, { history });
   registerPluginHandlers(ipc, { plugins, desktop: electronDesktop });
+  const ports = new PortService(platform, () => pty.list());
   registerDockerPortsHandlers(ipc, {
-    ports: new PortService(platform, () => pty.list()),
+    ports,
     docker: new DockerService(platform, () => env.current().env),
   });
   registerDesktopHandlers(ipc, { editor, desktop: electronDesktop, clipboard: electronClipboard, notifier, transfer, config });
@@ -241,10 +299,47 @@ export async function compose(getWindow: () => BrowserWindow | null): Promise<Ap
     linkIdentity: (hostId, identityId) => config.mutateHosts((f) => ({ ...f, hosts: f.hosts.map((h) => (h.id === hostId ? { ...h, identityId } : h)) })),
     systemAgent: () => platform.sshAgentSocket(env.current().env),
   });
+  const tunnels = new TunnelService({
+    acquire: (target) => sshPool.acquire(target),
+    hostsFile: () => config.snapshot().hosts,
+    mutateHosts: (fn) => config.mutateHosts(fn),
+    portOwner: async (port) => {
+      const found = (await ports.list()).find((p) => p.port === port);
+      return found ? { name: found.processName, pid: found.pid } : null;
+    },
+    notify: (states) => send('tunnels:changed', states),
+  });
+  config.onChange(() => tunnels.sync());
+  pty.onSessionEvent((info, event) => {
+    if (event === 'exit') tunnels.sessionEnded(info.id);
+  });
+  registerTunnelHandlers(ipc, { tunnels });
+  const sftp = new SftpService({
+    acquire: (target) => sshPool.acquire(target),
+    hostName: (target) => sshSessions.labelOf(target),
+    local: new LocalFs(platform.name, defaultCwd),
+    desktop: electronDesktop,
+    // Só o editor configurado: o programa padrão executaria um .bat ou .exe vindo do servidor.
+    openEditor: (file) => editor.open(file),
+    editRoot: join(config.dir, 'sftp-edit'),
+    onState: (state) => send('sftp:state', state),
+    onTransfers: (items) => send('sftp:transfer', items),
+    onConflict: (conflict) => send('sftp:conflict', conflict),
+    onEditChanged: (change) => send('sftp:editChanged', change),
+  });
+  await sftp.start();
+  registerSftpHandlers(ipc, { sftp });
+  const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onChanged: (panelId) => send('git:changed', { panelId }) });
+  const gitSetup = new GitSetup(gitRunner, (line) => send('git:cloneProgress', { line }));
+  registerGitHandlers(ipc, { git: gitPanels, setup: gitSetup, inquiry: new GitInquiry(gitRunner, (panelId) => gitPanels.location(panelId)) });
   const sshSessions = new SshSessionService({
     pool: sshPool,
     pty,
-    send: (state) => send('ssh:state', state),
+    send: (state) => {
+      send('ssh:state', state);
+      const hostId = state.stage === 'connected' ? pty.list().find((s) => s.id === state.sessionId)?.hostId : null;
+      if (hostId) tunnels.sessionConnected(state.sessionId, hostId);
+    },
     hostsFile: () => config.snapshot().hosts,
     cancelPrompts: (target) => prompts.cancelGroup(targetKey(target)),
   });
@@ -264,6 +359,9 @@ export async function compose(getWindow: () => BrowserWindow | null): Promise<Ap
     config,
     pty,
     dialogs,
+    tunnels,
+    sftp,
+    git: { busyCount: () => gitPanels.busyCount() + gitSetup.busyCount() },
     cancelTests: () => runner.cancelAll(),
     attachWindow: (win, quitFn) => {
       quit = quitFn;
@@ -281,7 +379,11 @@ export async function compose(getWindow: () => BrowserWindow | null): Promise<Ap
       plugins.stop();
       analysis.closeAll();
       status.dispose();
+      gitPanels.dispose();
+      gitSetup.cancel();
+      repoWatcher.dispose();
       prompts.cancelAll();
+      tunnels.stopAll();
       sshPool.closeAll();
     },
   };

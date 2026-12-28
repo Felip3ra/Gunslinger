@@ -3,7 +3,7 @@ import { watch, type FSWatcher } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { applyEdits, findNodeAtLocation, modify, parse, parseTree, printParseErrorCode, type ParseError } from 'jsonc-parser';
-import type { ZodTypeAny } from 'zod';
+import type { ZodType } from 'zod';
 import { normalizeAccelerator } from '@shared/keys';
 import {
   commandsFileSchema,
@@ -48,7 +48,7 @@ export type Migrations = Partial<Record<ConfigFileName, Record<number, Migration
 interface FileDef {
   name: ConfigFileName;
   fileName: string;
-  schema: ZodTypeAny;
+  schema: ZodType;
   defaults: unknown;
   /**
    * Fora do histórico de configuração: restaurar uma versão antiga do keychain apontaria para segredos
@@ -359,11 +359,11 @@ export class ConfigStore {
     return this.mutateJson('knownHosts', knownHostsFileSchema, fn);
   }
 
-  private mutateJson<T>(name: ConfigFileName, schema: ZodTypeAny, fn: (file: T) => T): Promise<SaveResult> {
+  private mutateJson<T>(name: ConfigFileName, schema: ZodType, fn: (file: T) => T): Promise<SaveResult> {
     return this.serial(() => this.mutateJsonNow(name, schema, fn));
   }
 
-  private async mutateJsonNow<T>(name: ConfigFileName, schema: ZodTypeAny, fn: (file: T) => T): Promise<SaveResult> {
+  private async mutateJsonNow<T>(name: ConfigFileName, schema: ZodType, fn: (file: T) => T): Promise<SaveResult> {
     const blocked = this.blocked(name);
     if (blocked) return blocked;
     const file = this.files.get(name)!;

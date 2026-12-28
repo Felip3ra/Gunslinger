@@ -110,15 +110,17 @@ function Editor({ initial }: { initial: Workspace }): JSX.Element {
               <div key={p} className="workspace-pane" data-testid="workspace-pane">
                 <select
                   aria-label={`Perfil do painel ${t + 1}.${p + 1}`}
-                  value={pane.hostId ? `host:${pane.hostId}` : (pane.profileId ?? '')}
+                  value={pane.git ? 'git' : pane.sftp ? 'sftp' : pane.hostId ? `host:${pane.hostId}` : (pane.profileId ?? '')}
                   onChange={(e) => {
                     const v = e.target.value;
                     // Painel SSH: o host define tudo; perfil, pasta e projeto não se aplicam.
-                    if (v.startsWith('host:')) set({ hostId: v.slice(5), profileId: null, cwd: null, projectId: null });
-                    else set({ profileId: v || null, hostId: null });
+                    if (v.startsWith('host:')) set({ hostId: v.slice(5), profileId: null, cwd: null, projectId: null, sftp: null, git: null });
+                    else if (v !== 'sftp' && v !== 'git') set({ profileId: v || null, hostId: null, sftp: null, git: null });
                   }}
                 >
                   <option value="">Perfil padrão</option>
+                  {pane.git && <option value="git">Painel Git</option>}
+                  {pane.sftp && <option value="sftp">SFTP: {hosts.find((h) => h.id === pane.sftp?.hostId)?.name ?? 'host não encontrado'}</option>}
                   {profiles.map((pr) => (
                     <option key={pr.id} value={pr.id}>
                       {pr.name}
@@ -138,13 +140,14 @@ function Editor({ initial }: { initial: Workspace }): JSX.Element {
                 <input
                   aria-label={`Pasta do painel ${t + 1}.${p + 1}`}
                   placeholder={pane.hostId ? 'Pasta (não se aplica a SSH)' : 'Pasta'}
-                  disabled={!!pane.hostId}
-                  value={pane.cwd ?? ''}
-                  onChange={(e) => set({ cwd: e.target.value || null })}
+                  disabled={!!pane.hostId || !!pane.sftp}
+                  value={pane.git?.cwd ?? pane.cwd ?? ''}
+                  onChange={(e) => (pane.git ? e.target.value && set({ git: { cwd: e.target.value } }) : set({ cwd: e.target.value || null }))}
                 />
                 <input
                   aria-label={`Comando do painel ${t + 1}.${p + 1}`}
                   placeholder="Comando inicial (opcional)"
+                  disabled={!!pane.sftp || !!pane.git}
                   value={pane.command ?? ''}
                   onChange={(e) => set({ command: e.target.value || null })}
                 />
@@ -160,7 +163,7 @@ function Editor({ initial }: { initial: Workspace }): JSX.Element {
             ...draft,
             tabs: [
               ...draft.tabs,
-              { type: 'pane', pane: { profileId: null, cwd: null, projectId: null, command: null, hostId: null } },
+              { type: 'pane', pane: { profileId: null, cwd: null, projectId: null, command: null, hostId: null, sftp: null, git: null } },
             ],
           })
         }

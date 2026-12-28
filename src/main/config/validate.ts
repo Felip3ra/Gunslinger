@@ -1,14 +1,14 @@
-import { ZodArray, ZodDefault, ZodEffects, ZodObject, ZodOptional, type ZodTypeAny } from 'zod';
+import { ZodArray, ZodDefault, ZodObject, ZodOptional, type ZodType } from 'zod';
 
 export interface FieldIssue {
   path: (string | number)[];
   message: string;
 }
 
-function unwrap(schema: ZodTypeAny): ZodTypeAny {
+function unwrap(schema: ZodType): ZodType {
   let s = schema;
-  while (s instanceof ZodDefault || s instanceof ZodOptional || s instanceof ZodEffects) {
-    s = s instanceof ZodEffects ? s.innerType() : s._def.innerType;
+  while (s instanceof ZodDefault || s instanceof ZodOptional) {
+    s = s.unwrap() as ZodType;
   }
   return s;
 }
@@ -23,7 +23,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  * Itens inválidos de listas são descartados com aviso.
  */
 export function validateWithFallback(
-  schema: ZodTypeAny,
+  schema: ZodType,
   fallback: unknown,
   data: unknown,
   path: (string | number)[] = [],
@@ -36,7 +36,7 @@ export function validateWithFallback(
   if (inner instanceof ZodObject && isPlainObject(data)) {
     const fb = isPlainObject(fallback) ? fallback : {};
     const out: Record<string, unknown> = {};
-    for (const [key, sub] of Object.entries(inner.shape as Record<string, ZodTypeAny>)) {
+    for (const [key, sub] of Object.entries(inner.shape as Record<string, ZodType>)) {
       if (!(key in data)) {
         const parsedMissing = sub.safeParse(undefined);
         out[key] = parsedMissing.success && parsedMissing.data !== undefined ? parsedMissing.data : fb[key];
@@ -48,7 +48,7 @@ export function validateWithFallback(
   }
 
   if (inner instanceof ZodArray && Array.isArray(data)) {
-    const element = inner.element as ZodTypeAny;
+    const element = inner.element as ZodType;
     const out: unknown[] = [];
     data.forEach((item, index) => {
       const r = element.safeParse(item);
@@ -62,7 +62,7 @@ export function validateWithFallback(
   return { value: fallback, issues };
 }
 
-function describe(zodIssues: { path: (string | number)[]; message: string }[]): string {
+function describe(zodIssues: { path: PropertyKey[]; message: string }[]): string {
   return zodIssues
     .slice(0, 3)
     .map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message))

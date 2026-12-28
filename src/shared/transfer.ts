@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { customProfileSchema, hostGroupSchema, hostSchema, identitySchema, projectSchema, savedCommandSchema, sshKeyTypes } from './model';
+import { customProfileSchema, hostGroupSchema, hostSchema, identitySchema, projectSchema, savedCommandSchema, sshKeyTypes, tunnelRuleSchema } from './model';
 
 export const EXPORT_FORMAT = 'gunslinger-export';
 
@@ -29,6 +29,7 @@ export const exportFileSchema = z.object({
   projects: z.array(projectSchema).default([]),
   hostGroups: z.array(hostGroupSchema).default([]),
   hosts: z.array(hostSchema).default([]),
+  tunnels: z.array(tunnelRuleSchema).default([]),
   identities: z.array(exportedIdentitySchema).default([]),
   sshKeys: z.array(exportedKeySchema).default([]),
 });

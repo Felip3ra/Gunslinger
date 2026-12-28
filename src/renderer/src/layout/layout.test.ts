@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextPane, pane, panesOf, removePane, resizeSplit, splitPane, type LayoutNode } from './layout';
+import { nextPane, pane, panesOf, removePane, resizeSplit, sharePane, splitPane, type LayoutNode } from './layout';
 
 describe('layout', () => {
   it('divide um painel em dois', () => {
@@ -40,5 +40,14 @@ describe('layout', () => {
     expect(wider.type === 'split' && wider.sizes.map((s) => +s.toFixed(2))).toEqual([0.7, 0.3]);
     const clamped = resizeSplit(tree, [], 0, 0.9);
     expect(clamped.type === 'split' && clamped.sizes.map((s) => +s.toFixed(2))).toEqual([0.9, 0.1]);
+  });
+});
+
+describe('sharePane', () => {
+  it('reparte só o espaço do painel e do irmão anterior', () => {
+    const root = splitPane(splitPane(pane('a'), 'a', 'b', 'row'), 'b', 'c', 'column');
+    const shared = sharePane(root, 'c', 0.25);
+    expect(shared).toMatchObject({ sizes: [0.5, 0.5], children: [{ key: 'a' }, { sizes: [0.75, 0.25] }] });
+    expect(sharePane(root, 'a', 0.1)).toEqual(root);
   });
 });

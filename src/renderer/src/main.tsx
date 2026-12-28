@@ -4,6 +4,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { compileRules } from '@shared/log-highlight';
 import { App } from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { installErrorReporting, reportError } from './report-error';
 import { installGlobalShortcuts } from './actions';
 import { api } from './api';
 import { useStore } from './store';
@@ -12,6 +14,11 @@ import { wireTestEvents } from './tests';
 import { restoreSessionOrOpenTab, wireSessionSaving } from './session';
 import { wirePtyEvents } from './tabs';
 import { wireSshEvents } from './ssh';
+import { wireBroadcast } from './broadcast';
+import { wireGitEvents } from './git';
+import { wireSftpEvents } from './sftp';
+import { wireTunnelEvents } from './tunnels';
+import { autocomplete } from './terminal/autocomplete';
 import { terminals } from './terminal/terminal-registry';
 import { applyUiColors } from './ui-colors';
 
@@ -26,6 +33,12 @@ import { applyUiColors } from './ui-colors';
     for (let y = 0; y < buf.length; y++) lines.push(buf.getLine(y)?.translateToString(true) ?? '');
     return lines.join('\n');
   },
+  /** Texto de todos os terminais, na ordem em que foram abertos. */
+  allText: (): string[] =>
+    useStore.getState().tabs.map((t) => {
+      const buf = terminals.get(t.key)?.buffer.active;
+      return buf ? Array.from({ length: buf.length }, (_, y) => buf.getLine(y)?.translateToString(true) ?? '').join('\n').trimEnd() : '';
+    }),
   tabs: () => useStore.getState().tabs.map((t) => ({ ...t })),
   fontSizes: () => useStore.getState().tabs.map((t) => terminals.get(t.key)?.options.fontSize ?? 0),
   /** Cor do primeiro caractere de `needle` na saída: { rgb, color } (cor 24 bits ou índice da paleta). */
@@ -63,6 +76,9 @@ async function bootstrap(): Promise<void> {
   store.setConfig(config);
   useStore.setState({ keychain });
   wireSshEvents();
+  wireTunnelEvents();
+  wireSftpEvents();
+  wireGitEvents();
   applyUiColors(config.settings.appearance.ui);
   useStore.setState({ plugins, update });
   api.on('update:changed', (status) => useStore.setState({ update: status }));
@@ -107,18 +123,29 @@ async function bootstrap(): Promise<void> {
     const prevSession = prev.tabs.find((t) => t.key === prev.activeKey)?.sessionId ?? null;
     if (session !== prevSession) api.send('session:activate', { sessionId: session });
   });
+  terminals.setInputObserver(autocomplete);
+  wireBroadcast();
+  useStore.subscribe((s, prev) => {
+    if (s.activeKey !== prev.activeKey) autocomplete.hide();
+    // Os scripts do projeto chegaram depois do texto digitado.
+    else if (s.projectAnalyses !== prev.projectAnalyses && s.activeKey) autocomplete.onOutput(s.activeKey);
+  });
   installGlobalShortcuts();
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary area="Gunslinger">
+        <App />
+      </ErrorBoundary>
     </StrictMode>,
   );
   await restoreSessionOrOpenTab();
   wireSessionSaving();
 }
 
+installErrorReporting();
 bootstrap().catch((err: unknown) => {
+  reportError('inicialização', err);
   // Sem isso a janela ficaria em branco, sem pista do que falhou.
   console.error(err);
   const root = document.getElementById('root');
