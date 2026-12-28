@@ -24,8 +24,32 @@ A janela SHALL listar os commits da branch atual que não fazem parte da última
 - **WHEN** o usuário abre a janela
 - **THEN** a janela sugere 0.1.0, ou a versão do projeto, e pede o ponto de partida
 
+### Requirement: Trazer commits de outra branch
+A janela SHALL permitir escolher outra branch, local ou remota, cujos commits ainda não lançados e fora da branch atual entram na lista, identificados com o nome dela. Nenhuma branch SHALL ser escolhida sozinha. Na branch principal, se uma branch de integração conhecida (como `develop`) tiver commits que faltam nela, a janela SHALL dizer quantos são e oferecer incluí-los.
+
+Com tudo marcado, a montagem SHALL juntar a branch escolhida na atual com um commit de merge, mostrado na conferência antes de ser feito. Com só uma parte marcada, SHALL valer a release parcial, sem mudar nenhuma das duas branches. Alterações locais em arquivos que o merge muda, ou já preparadas, SHALL impedir a montagem com o motivo.
+
+Cancelar antes do envio SHALL desfazer o merge sem perder alterações locais. Se a branch tiver recebido outros commits, ou o merge já estiver em um remoto, ele MUST NOT ser desfeito, e a pergunta SHALL dizer isso.
+
+#### Scenario: Release da main com o que está na develop
+- **GIVEN** a `main` selecionada e dois commits que só existem na `develop`
+- **WHEN** o usuário inclui a `develop`, mantém tudo marcado e cria a tag
+- **THEN** a `develop` é juntada na `main`, e a tag marca o commit da versão feito depois do merge
+
+#### Scenario: Só um dos commits da develop
+- **WHEN** o usuário desmarca um dos commits trazidos
+- **THEN** a release é montada em `release/<versão>`, e a `main` e a `develop` não mudam
+
+#### Scenario: Conflito no merge
+- **WHEN** o merge tem conflitos
+- **THEN** a montagem para, abre a resolução do painel Git e continua depois de resolvida; cancelar volta a branch para onde estava
+
+#### Scenario: Commit já copiado
+- **GIVEN** um commit da `develop` que já foi copiado para a `main`
+- **THEN** ele aparece uma vez só
+
 ### Requirement: A seleção define o código
-A release SHALL conter somente os commits marcados, além da última versão. A janela SHALL mostrar, separados, o que entra e o que fica para depois. Com todos marcados, SHALL usar a branch atual sem criar outra. Desmarcar ao menos um SHALL mudar para uma release parcial, e isso SHALL ficar visível.
+A release SHALL conter somente os commits marcados, além da última versão. A janela SHALL mostrar, separados, o que entra e o que fica para depois. Com todos marcados, SHALL usar a branch atual sem criar outra (com o merge da branch trazida, se houver). Desmarcar ao menos um SHALL mudar para uma release parcial, e isso SHALL ficar visível.
 
 #### Scenario: Lançar só uma correção
 - **GIVEN** os commits "Pagamento por Pix" e "Corrige o frete" depois da v1.4.0

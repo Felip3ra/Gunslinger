@@ -1,3 +1,5 @@
+import type { GitSource } from '../git/actions';
+
 export interface ReleaseCommit {
   hash: string;
   subject: string;
@@ -10,6 +12,8 @@ export interface ReleaseCommit {
   breaking: boolean;
   /** Commits que um merge trouxe, do mais antigo ao mais novo; null se não é um merge. */
   children: ReleaseCommit[] | null;
+  /** Vem da branch trazida, e ainda não está na atual. */
+  incoming?: boolean;
 }
 
 export interface LastVersion {
@@ -42,6 +46,8 @@ export type ReleaseTarget = 'prepare' | 'tag';
 export interface ReleaseDraft {
   /** Sem nenhuma versão lançada: commit que conta como já lançado; null começa do primeiro. */
   start: string | null;
+  /** Outra branch cujos commits também entram na lista. */
+  source: GitSource | null;
   /** Merges abertos para escolher os commits dele um a um. */
   opened: string[];
   selected: string[];
@@ -61,6 +67,7 @@ export interface ReleaseDraft {
 /** O que se quer lançar; o main confere tudo de novo com o repositório. */
 export interface ReleaseRequest {
   start: string | null;
+  source: GitSource | null;
   opened: string[];
   selected: string[];
   version: string;
@@ -74,9 +81,11 @@ export interface ReleaseRequest {
 export interface ReleaseSeen {
   head: string;
   last: string | null;
+  /** Commit da branch trazida. */
+  source: string | null;
 }
 
-export type ReleaseStepKind = 'branch' | 'copy' | 'version' | 'tag' | 'push';
+export type ReleaseStepKind = 'branch' | 'merge' | 'copy' | 'version' | 'tag' | 'push';
 export type ReleaseStepState = 'pending' | 'running' | 'done' | 'failed' | 'conflict' | 'skipped';
 export interface ReleaseStep {
   id: string;
@@ -86,7 +95,7 @@ export interface ReleaseStep {
   /** Sai deste computador. */
   remote: boolean;
   state: ReleaseStepState;
-  /** Commit copiado por esta etapa. */
+  /** Commit copiado ou juntado por esta etapa. */
   hash?: string;
 }
 
@@ -102,6 +111,8 @@ export interface ReleaseRun {
   path: string;
   /** Commit de onde a release partiu. */
   base: string;
+  /** Branch juntada na atual por esta release. */
+  source: GitSource | null;
   files: string[];
   notes: string;
   steps: ReleaseStep[];
@@ -120,6 +131,19 @@ export interface ReleaseRunView extends ReleaseRun {
   finished: boolean;
   /** Estado da pasta da release parcial; null se ela não existe (mais). */
   folder: { head: string; dirty: number; extra: number } | null;
+  merge: ReleaseMerge | null;
+}
+
+/** O merge feito na branch atual, e o que cancelar faria com ele agora. */
+export interface ReleaseMerge {
+  head: string;
+  /** `abort`: está no meio; `reset`: a branch volta; `kept`: fica, porque algo já depende dele; `none`: não há o que desfazer. */
+  undo: 'abort' | 'reset' | 'kept' | 'none';
+}
+
+/** Branch que costuma ser lançada pela atual e tem commits que faltam nela. */
+export interface SourceHint extends GitSource {
+  commits: number;
 }
 
 export interface ReleaseView {
@@ -136,6 +160,11 @@ export interface ReleaseView {
   truncated: boolean;
   files: VersionFile[];
   remotes: string[];
+  /** Branches de onde dá para trazer commits. */
+  sources: GitSource[];
+  /** A escolhida, se ainda existe. */
+  source: GitSource | null;
+  hint: SourceHint | null;
   draft: ReleaseDraft | null;
   run: ReleaseRunView | null;
 }

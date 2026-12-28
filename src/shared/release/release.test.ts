@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { moveNote, noteText, nudgeNote, renderNotes, sectionOf, syncNotes } from './notes';
 import { choose, newDraft, relatedCommits, restoreDraft, selectionOf, selectionProblem, toggleMerge } from './selection';
 import { planSteps, type StepsInput } from './steps';
+import { releaseDraftSchema } from './schemas';
+import { integrationSources, sourcesOf } from './sources';
 import type { ReleaseCommit } from './types';
 import { compareVersions, defaultFiles, lastVersion, nextVersions, suggestVersion, tagFor, versionProblem } from './version';
 
@@ -45,6 +47,24 @@ describe('versão', () => {
     expect(defaultFiles(files)).toEqual(['a', 'c']);
     expect(defaultFiles(files.slice(0, 2))).toEqual(['b']);
     expect(defaultFiles([])).toEqual([]);
+  });
+});
+
+describe('outra branch', () => {
+  const refs = [['branch', 'main'], ['branch', 'develop'], ['branch', 'pix'], ['remote', 'origin/main'], ['remote', 'origin/develop'], ['tag', 'v1']].map(([kind, name]) => ({ kind: kind as 'branch', name: name!, hash: h(1) }));
+
+  it('oferece as outras branches e sugere a de integração só na principal', () => {
+    const sources = sourcesOf(refs, 'main');
+    expect(sources.map((s) => s.name)).toEqual(['develop', 'pix', 'origin/main', 'origin/develop']);
+    expect(integrationSources(sources, 'main', ['origin']).map((s) => s.name)).toEqual(['develop', 'origin/develop']);
+    expect(integrationSources(sources, 'pix', ['origin'])).toEqual([]);
+    expect(integrationSources([{ kind: 'branch', name: 'pix/develop' }], 'main', ['origin'])).toEqual([]);
+  });
+
+  it('montagem salva por uma versão anterior do app continua válida', () => {
+    const { source, ...old } = newDraft({ commits: [], remotes: [] });
+    expect(source).toBeNull();
+    expect(releaseDraftSchema.parse(old)).toEqual({ ...old, source: null });
   });
 });
 
@@ -136,7 +156,7 @@ describe('notas', () => {
 });
 
 describe('etapas', () => {
-  const base: StepsInput = { version: '1.4.1', tag: 'v1.4.1', partial: true, target: 'tag', remote: 'origin', branch: 'release/1.4.1', remoteBranch: 'release/1.4.1', path: 'C:\\loja-release-1.4.1', base: 'v1.4.0', copies: [commit(1, 'fix: a'), commit(2, 'Merge b', [], [])], files: ['package.json'] };
+  const base: StepsInput = { version: '1.4.1', tag: 'v1.4.1', partial: true, target: 'tag', remote: 'origin', branch: 'release/1.4.1', remoteBranch: 'release/1.4.1', path: 'C:\\loja-release-1.4.1', base: 'v1.4.0', copies: [commit(1, 'fix: a'), commit(2, 'Merge b', [], [])], merge: null, files: ['package.json'] };
 
   it('parcial com tag: tudo local antes, e só o envio sai do computador', () => {
     const steps = planSteps(base);

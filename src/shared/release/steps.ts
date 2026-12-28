@@ -1,4 +1,4 @@
-import { formatCommand } from '../git/actions';
+import { formatCommand, mergeMessage, type GitSource } from '../git/actions';
 import type { ReleaseCommit, ReleaseStep, ReleaseStepKind, ReleaseTarget } from './types';
 
 export const releaseBranch = (version: string): string => `release/${version}`;
@@ -7,6 +7,8 @@ export const versionMessage = (version: string): string => `Versão ${version}`;
 /** Argumentos de cada etapa: os mesmos na conferência e na execução. */
 export const releaseArgs = {
   branch: (branch: string, path: string, base: string) => ['worktree', 'add', '-b', branch, path, base],
+  // Sempre com commit de merge: a branch trazida continua sendo um item só no histórico.
+  merge: (source: GitSource, into: string, hash: string) => ['merge', '--no-ff', '-m', mergeMessage({ source, into }), hash],
   // As duas últimas opções guardam a cópia de um commit que não muda nada: a marca do `-x` diz que ele já foi.
   copy: (hash: string, merge: boolean) => ['cherry-pick', '-x', '--allow-empty', '--keep-redundant-commits', ...(merge ? ['-m', '1'] : []), hash],
   version: (version: string, files: readonly string[]) => ['commit', '-m', versionMessage(version), '--only', '--', ...files],
@@ -31,6 +33,8 @@ export interface StepsInput {
   base: string;
   /** Commits copiados, na ordem do histórico. */
   copies: readonly ReleaseCommit[];
+  /** Branch a juntar na atual; null se não há. */
+  merge: { source: GitSource; hash: string } | null;
   /** Arquivos que ainda não têm a versão. */
   files: readonly string[];
 }
@@ -43,6 +47,9 @@ export function planSteps(input: StepsInput): ReleaseStep[] {
   if (input.partial) {
     add('branch', 'branch', `Criar a branch ${branch} em uma pasta separada`, releaseArgs.branch(branch, input.path, input.base));
     for (const c of input.copies) add(`copy:${c.hash}`, 'copy', `Copiar “${c.subject}”`, releaseArgs.copy(c.hash.slice(0, 8), c.children !== null), c.hash);
+  } else if (input.merge) {
+    const { source, hash } = input.merge;
+    add('merge', 'merge', `Juntar ${source.name} em ${branch}`, releaseArgs.merge(source, branch, hash.slice(0, 8)), hash);
   }
   if (files.length > 0) add('version', 'version', `Gravar a versão ${version} em ${files.join(', ')}`, releaseArgs.version(version, files));
   if (input.target === 'tag') {

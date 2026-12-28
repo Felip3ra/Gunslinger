@@ -2441,6 +2441,30 @@ button.danger {
 .release-result li {
   padding: 2px 0;
 }
+/* De qual branch o commit vem. */
+.release-commit .release-from {
+  flex: none;
+  max-width: 160px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.release-commit .release-from.incoming {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent);
+}
+.release-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.release-hint > svg {
+  flex: none;
+  color: var(--accent);
+}
 .release-related li {
   display: flex;
   align-items: center;

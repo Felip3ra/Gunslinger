@@ -1,4 +1,4 @@
-import type { ReleaseCheck, ReleaseDraft, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
+import type { ReleaseCheck, ReleaseDraft, ReleaseMerge, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
 import type {
   ConfigSnapshot,
   CustomProfile,
@@ -28,7 +28,7 @@ import type {
 import type { SshAnswer, SshPromptEvent, SshSessionState, SshTarget } from './ssh';
 import type { ChmodScope, ConflictChoice, FileSide, ListResult, SftpConflict, SftpEditChange, SftpState, TransferItem } from './sftp';
 import type { TunnelState } from './tunnels';
-import type { GitAction, GitPreview } from './git/actions';
+import type { GitAction, GitPreview, GitSource } from './git/actions';
 import type { GitBlame, GitInquiryResult, GitQuery } from './git/inquiry';
 import type { MergeDraft, MergeReadResult, MergeSaveRequest, MergeSaveResult } from './git/merge';
 import type { CleanList, CloneRequest, GitSetupResult } from './git/repos';
@@ -152,7 +152,7 @@ export interface InvokeMap {
   'git:clone': { req: CloneRequest; res: GitSetupResult };
   'git:cancelClone': { req: void; res: void };
   /** `start`: sem versão anterior, o commit que conta como já lançado (null: o salvo na montagem). */
-  'release:view': { req: { cwd: string; start: string | null }; res: ReleaseViewResult };
+  'release:view': { req: { cwd: string; start: string | null; source?: GitSource | null }; res: ReleaseViewResult };
   /** null descarta a montagem. */
   'release:save': { req: { cwd: string; draft: ReleaseDraft | null }; res: void };
   'release:check': { req: { cwd: string; request: ReleaseRequest }; res: ReleaseCheck };
@@ -160,7 +160,7 @@ export interface InvokeMap {
   /** `publish`: também a tag e o envio da release parcial montada em `head`. */
   'release:resume': { req: { cwd: string; publish: boolean; head: string | null }; res: ReleaseResult };
   'release:stop': { req: { cwd: string }; res: void };
-  'release:cancel': { req: { cwd: string; seen: { head: string; dirty: number } | null }; res: ReleaseResult };
+  'release:cancel': { req: { cwd: string; seen: { head: string; dirty: number } | null; merge: ReleaseMerge | null }; res: ReleaseResult };
   'release:finish': { req: { cwd: string; removeFolder: boolean }; res: ReleaseResult };
   'release:saveNotes': { req: { cwd: string; version: string; text: string }; res: boolean };
   'complete:paths': { req: { cwd: string; prefix: string }; res: PathEntry[] };

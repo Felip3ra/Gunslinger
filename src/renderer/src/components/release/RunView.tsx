@@ -67,6 +67,11 @@ export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): 
               <TriangleAlert className="inline-icon" /> O ajuste feito nos conflitos existe só em {run.branch}: {run.adjusted.map((a) => a.replace('Copiar ', '')).join(', ')}. Confira se a sua branch também precisa dele.
             </p>
           )}
+          {run.source && (
+            <p>
+              {run.source.name} foi juntada em {run.branch}, mas não recebeu esse merge{run.steps.some((s) => s.kind === 'version') && ' nem o commit da versão'}. Para continuar nela com a versão nova, junte {run.branch} nela pelo painel Git.
+            </p>
+          )}
           <div className="release-tools">
             <button className="small" disabled={!run.notes} onClick={() => copyText(run.notes)}>
               Copiar notas

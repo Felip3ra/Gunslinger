@@ -15,7 +15,8 @@ export const gitHashSchema = z.string().regex(/^[0-9a-f]{40,64}$/, 'commit invá
 const branch = z.string().min(1).max(250);
 const remote = z.string().min(1).max(200);
 const message = z.string().min(1).max(100_000);
-const source = z.object({ kind: z.enum(['branch', 'remote']), name: branch });
+export const gitSourceSchema = z.object({ kind: z.enum(['branch', 'remote']), name: branch });
+const source = gitSourceSchema;
 /** Pasta do sistema, fora do repositório. */
 // eslint-disable-next-line no-control-regex
 const folder = z.string().min(1).max(4096).refine((p) => !/[\x00-\x1f]/.test(p), 'caminho inválido');

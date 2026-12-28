@@ -114,7 +114,7 @@ const OPS: Record<GitOngoing, string> = { merge: 'merge', rebase: 'rebase', cher
 /** Nome completo: uma tag com o mesmo nome não é confundida com a branch. */
 export const sourceRef = ({ kind, name }: GitSource): string => `refs/${kind === 'remote' ? 'remotes' : 'heads'}/${name}`;
 /** A mensagem que o Git escreveria com o nome curto. */
-const mergeMessage = ({ source, into }: Extract<GitAction, { type: 'merge' }>): string =>
+export const mergeMessage = ({ source, into }: { source: GitSource; into: string }): string =>
   `Merge ${source.kind === 'remote' ? 'remote-tracking ' : ''}branch '${source.name}'${into === 'main' || into === 'master' ? '' : ` into ${into}`}`;
 const PATHS_IN_DISPLAY = 3;
 /** Os bytes do trecho entram como estão, seja qual for a configuração de espaços do usuário. */

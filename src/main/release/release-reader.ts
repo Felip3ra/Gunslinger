@@ -1,9 +1,11 @@
 import { basename } from 'node:path';
+import { sourceRef, type GitSource } from '@shared/git/actions';
 import { parseRefs, REFS_FORMAT } from '@shared/git/log';
 import { parseStatus } from '@shared/git/status';
-import type { GitRepoStatus } from '@shared/git/types';
+import type { GitRef, GitRepoStatus } from '@shared/git/types';
 import { buildHistory, copiedFrom, HISTORY_FORMAT, parseHistory } from '@shared/release/history';
-import type { LastVersion, ReleaseCommit, VersionFile } from '@shared/release/types';
+import { integrationSources, sameSource, sourcesOf } from '@shared/release/sources';
+import type { LastVersion, ReleaseCommit, SourceHint, VersionFile } from '@shared/release/types';
 import { lastVersion } from '@shared/release/version';
 import type { GitRunner } from '../git/git-runner';
 import { readDeclared, VERSION_FILES } from './project-version';
@@ -24,7 +26,11 @@ export interface RepoData {
   truncated: boolean;
   files: VersionFile[];
   remotes: string[];
+  sources: GitSource[];
+  /** A branch trazida, se ela existe. */
+  source: (GitSource & { hash: string; upstream: string | null }) | null;
 }
+type History = Pick<RepoData, 'commits' | 'truncated'>;
 
 /** Leituras do repositório para montar uma release. */
 export class ReleaseReader {
@@ -51,33 +57,75 @@ export class ReleaseReader {
     return parseStatus(await this.text(cwd, ['status', '--porcelain=v2', '--branch', '-z']));
   }
 
-  async read(root: string, start: string | null): Promise<RepoData> {
+  async read(root: string, start: string | null, from: GitSource | null): Promise<RepoData> {
     const [status, refs, remotes, listed] = await Promise.all([
       this.status(root),
-      this.text(root, ['for-each-ref', `--format=${REFS_FORMAT}`, 'refs/tags']),
+      this.text(root, ['for-each-ref', `--format=${REFS_FORMAT}`, 'refs/tags', 'refs/heads', 'refs/remotes']),
       this.text(root, ['remote']),
       this.text(root, ['ls-files', '-z', '--', ...VERSION_FILES]),
     ]);
-    const tags = parseRefs(refs).filter((r) => r.kind === 'tag');
+    const all = parseRefs(refs);
+    const tags = all.filter((r) => r.kind === 'tag');
+    const sources = sourcesOf(all, status.branch);
+    const source = this.find(all, sources, from);
     const last = lastVersion(tags);
-    const history = status.head ? await this.history(root, status.head, last?.hash ?? null, last ? null : start) : { commits: [], truncated: false };
+    const since = last ? null : start;
+    const [own, brought] = await Promise.all([
+      status.head ? this.history(root, status.head, last?.hash ?? null, since) : { commits: [], truncated: false },
+      status.head && source ? this.incoming(root, status.head, source.hash, last?.hash ?? null, since) : { commits: [], truncated: false },
+    ]);
     const files: VersionFile[] = [];
     for (const path of listed.split('\0').filter(Boolean).slice(0, 200)) {
       const version = await readDeclared(root, path);
       if (version) files.push({ path, version });
     }
-    return { root, name: basename(root) || root, status, last, tags: tags.map((t) => t.name), ...history, files, remotes: remotes.split(/\r?\n/).filter(Boolean) };
+    return { root, name: basename(root) || root, status, last, tags: tags.map((t) => t.name), commits: [...own.commits, ...brought.commits], truncated: own.truncated || brought.truncated, files, remotes: remotes.split(/\r?\n/).filter(Boolean), sources, source };
   }
 
-  private async history(root: string, head: string, last: string | null, start: string | null): Promise<Pick<RepoData, 'commits' | 'truncated'>> {
-    const range = last ? ['--cherry-mark', '--right-only', `${last}...${head}`] : [start ? `${start}..${head}` : head];
-    const [output, other] = await Promise.all([
-      this.text(root, ['log', '-z', '--topo-order', '--name-only', '--no-renames', '--no-ext-diff', '--no-textconv', ...LOG, `--max-count=${MAX_COMMITS + 1}`, `--format=${HISTORY_FORMAT}`, ...range, '--']),
-      // O que só existe na última versão: as cópias de uma release parcial dizem de qual commit vieram.
-      last ? this.text(root, ['log', ...LOG, '--format=commit %H%n%B', `${head}..${last}`, '--']) : '',
+  private find(refs: readonly GitRef[], sources: readonly GitSource[], from: GitSource | null): RepoData['source'] {
+    if (!from || !sources.some((s) => sameSource(s, from))) return null;
+    const ref = refs.find((r) => r.kind === from.kind && r.name === from.name)!;
+    return { ...from, hash: ref.hash, upstream: ref.upstream ?? null };
+  }
+
+  /** A branch de integração com mais commits que faltam na principal. */
+  async hint(root: string, { status, sources, remotes }: Pick<RepoData, 'status' | 'sources' | 'remotes'>): Promise<SourceHint | null> {
+    const found = await Promise.all(
+      integrationSources(sources, status.branch, remotes).map(async (s) => ({ ...s, commits: Number(await this.text(root, ['rev-list', '--count', '--no-merges', '--cherry-pick', '--right-only', `${status.head}...${sourceRef(s)}`, '--'])) })),
+    );
+    // Empate fica com a local, que vem antes.
+    return found.filter((s) => s.commits > 0).sort((a, b) => b.commits - a.commits)[0] ?? null;
+  }
+
+  private log(root: string, range: string[]): Promise<string> {
+    return this.text(root, ['log', '-z', '--topo-order', '--name-only', '--no-renames', '--no-ext-diff', '--no-textconv', ...LOG, `--max-count=${MAX_COMMITS + 1}`, `--format=${HISTORY_FORMAT}`, ...range, '--']);
+  }
+
+  /** O que `other` já tem e `head` não: as cópias dizem de qual commit vieram. */
+  private async releasedIn(root: string, head: string, other: string[]): Promise<Set<string>> {
+    const output = await this.text(root, ['log', ...LOG, '--format=commit %H%n%B', ...other, `^${head}`, '--']);
+    return new Set([...copiedFrom(output), ...[...output.matchAll(/^commit ([0-9a-f]{40,64})$/gm)].map((m) => m[1]!)]);
+  }
+
+  /** Commits de outra branch que faltam na atual e na última versão, inclusive como cópia. */
+  private async incoming(root: string, head: string, source: string, last: string | null, start: string | null): Promise<History> {
+    const unreleased = (other: string): string[] => ['--cherry-mark', '--right-only', `${other}...${source}`];
+    const [missing, fresh, released] = await Promise.all([
+      this.log(root, unreleased(head)),
+      last || start ? this.log(root, last ? unreleased(last) : [`${start}..${source}`]) : null,
+      this.releasedIn(root, source, last ? [head, last] : [head]),
     ]);
+    const records = parseHistory(missing);
+    const since = fresh === null ? null : new Map(parseHistory(fresh).map((r) => [r.commit.hash, r.same]));
+    const wanted = records.slice(0, MAX_COMMITS).filter((r) => !since || since.has(r.commit.hash)).map((r) => ({ ...r, same: r.same || !!since?.get(r.commit.hash) }));
+    const commits = buildHistory(wanted, source, released).map((c) => ({ ...c, incoming: true }));
+    return { commits, truncated: records.length > MAX_COMMITS || (since?.size ?? 0) > MAX_COMMITS };
+  }
+
+  private async history(root: string, head: string, last: string | null, start: string | null): Promise<History> {
+    const range = last ? ['--cherry-mark', '--right-only', `${last}...${head}`] : [start ? `${start}..${head}` : head];
+    const [output, released] = await Promise.all([this.log(root, range), last ? this.releasedIn(root, head, [last]) : new Set<string>()]);
     const records = parseHistory(output);
-    const released = new Set([...copiedFrom(other), ...[...other.matchAll(/^commit ([0-9a-f]{40,64})$/gm)].map((m) => m[1]!)]);
     return { commits: buildHistory(records.slice(0, MAX_COMMITS), head, released), truncated: records.length > MAX_COMMITS };
   }
 
