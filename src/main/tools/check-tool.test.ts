@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fromProcessEnv } from '../env/env-utils';
 import { getPlatformAdapter } from '../platform';
@@ -17,6 +20,17 @@ describe.runIf(getPlatformAdapter().name === 'win32')('checkTool (máquina real)
     const status = await checkTool(platform, { ...env, Path: 'C:\nada', PATH: 'C:\nada' }, 'pnpm', process.cwd());
     expect(status.found).toBe(false);
   });
+
+  it('ferramenta lenta não é dada como ausente', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gs-lenta-'));
+    try {
+      for (const name of ['dotnet', 'pnpm']) writeFileSync(join(dir, `${name}.cmd`), '@ping -n 20 127.0.0.1 >nul\r\n');
+      const slow = { ...env, Path: `${dir};${process.env['SystemRoot']}\\System32`, PATH: `${dir};${process.env['SystemRoot']}\\System32` };
+      for (const tool of ['dotnet', 'dotnet-ef', 'pnpm'] as const) expect(await checkTool(platform, slow, tool, dir, 300)).toMatchObject({ found: true });
+    } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  }, 30_000);
 
   it('relata o .NET SDK desta máquina (informativo)', async () => {
     const [sdk, ef] = await Promise.all([checkTool(platform, env, 'dotnet', process.cwd()), checkTool(platform, env, 'dotnet-ef', process.cwd())]);

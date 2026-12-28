@@ -7,7 +7,7 @@ Terminal desktop para Windows, com versões para Linux e macOS (Electron + TypeS
 - `npm run dev`: app em modo dev (HMR no renderer). Requer Node 22.12+
 - `npm run build`: build de main, preload e renderer em `out/`
 - `npm test`: testes unitários (Vitest, `src/**/*.test.ts`)
-- `npm run test:e2e`: build + Playwright (`tests/e2e`), um worker
+- `npm run test:e2e`: build + Playwright (`tests/e2e`), um worker. `GS_WINDOW=1024x768` repete o tamanho de tela do CI
 - `npm run lint` / `npm run typecheck`
 - `npm run dist`: instalador NSIS em `dist/`
 - `npm run dist:linux` / `npm run dist:mac`: AppImage e .deb / .dmg. Só funcionam no próprio sistema (módulos nativos); no Windows, gere o Linux num contêiner (`mcr.microsoft.com/playwright:v1.48.2-jammy`) e o macOS pelo workflow de release.

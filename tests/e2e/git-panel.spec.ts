@@ -206,7 +206,7 @@ test('grafo: merge, mais de 200 commits, teclado, branch num commit antigo e lin
   await page.getByTestId('git-local').click();
   await page.getByRole('button', { name: 'Descartar a.txt' }).click();
   await page.getByRole('button', { name: 'Inserir na linha de comando' }).click();
-  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __gunslingerDebug: { bufferText(): string } }).__gunslingerDebug.bufferText())).toContain('restore -- a.txt');
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __gunslingerDebug: { bufferText(): string } }).__gunslingerDebug.bufferText().replace(/\n/g, ''))).toContain('restore -- a.txt');
   expect(readFileSync(join(repo, 'a.txt'), 'utf8')).toBe('mudou\n');
   await page.keyboard.press('Enter');
   await expect.poll(() => readFileSync(join(repo, 'a.txt'), 'utf8'), { timeout: 10_000 }).toBe('um\n');

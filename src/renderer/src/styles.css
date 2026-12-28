@@ -2224,6 +2224,13 @@ button.danger {
     /* Baixo demais para tudo: a área rola, em vez de espremer as listas. */
     grid-template-rows: minmax(115px, 2fr) minmax(430px, 4fr);
   }
+  /* Comparar, investigar e pull requests têm filtros acima da lista. */
+  .git-columns:has(> .git-inquiry):not(.wide) {
+    grid-template-rows: minmax(240px, 2fr) minmax(430px, 4fr);
+  }
+  .git-columns:has(> .git-inquiry):not(.wide):not(:has(.git-local)) {
+    grid-template-rows: minmax(240px, 1fr) minmax(200px, 1fr);
+  }
   .git-columns.branches-auto > .git-branches {
     display: none;
   }
