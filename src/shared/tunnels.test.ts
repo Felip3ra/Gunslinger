@@ -77,5 +77,8 @@ describe('mensagens', () => {
     expect(quitQuestion(0, none, { transfers: 2, edits: [] })).toEqual({ message: 'Sair mesmo assim?', detail: '2 transferências SFTP serão interrompidas.' });
     expect(quitQuestion(1, none, { transfers: 0, edits: ['a.json'] })?.detail).toBe('Os processos serão encerrados. Alterações não enviadas ao servidor serão perdidas: a.json.');
   });
+  it('pergunta ao sair com conflitos resolvidos e não concluídos', () => {
+    expect(quitQuestion(0, { tunnels: 0, connections: 0 }, undefined, 0, ['a.cs', 'b.cs'])?.detail).toBe('Conflitos resolvidos e ainda não concluídos serão perdidos: a.cs, b.cs.');
+  });
   it('bytes', () => expect([formatBytes(12), formatBytes(1536), formatBytes(5 * 1024 ** 2)]).toEqual(['12 B', '1,5 KB', '5 MB']));
 });

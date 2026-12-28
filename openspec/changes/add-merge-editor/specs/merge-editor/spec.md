@@ -5,7 +5,7 @@ Permite resolver conflitos do Git trecho por trecho dentro do app, vendo os dois
 ## ADDED Requirements
 
 ### Requirement: Abrir um arquivo em conflito
-O painel Git SHALL oferecer **Resolver** em cada arquivo de texto em conflito, em merge, rebase, cópia, reversão, stash e release parcial. O editor SHALL mostrar os dois lados e o resultado, com cada lado identificado pela branch ou pelo commit de onde vem. Para arquivos que não podem ser abertos (binário, submódulo, link simbólico, excluído de um lado, acima do limite), SHALL dizer o motivo e manter as ações atuais.
+O painel Git SHALL oferecer **Resolver** em cada arquivo de texto em conflito, em merge, rebase, cópia, reversão, stash e release parcial. O editor SHALL mostrar os dois lados e o resultado, com cada lado identificado pela branch ou pelo commit de onde vem. Para arquivos que não podem ser abertos (binário, submódulo, link simbólico, excluído de um lado, acima do limite, com fins de linha ou codificações misturados, convertido por filtro), SHALL dizer o motivo e manter as ações atuais.
 
 #### Scenario: Conflito em um merge
 - **GIVEN** um merge de `pix` em `main` com conflito em `Total.cs`
@@ -79,7 +79,7 @@ Se o arquivo na pasta já não for o que o Git deixou, o editor SHALL perguntar 
 - **THEN** o resultado mostra a parte resolvida, e só o outro conflito está pendente
 
 ### Requirement: Sair sem concluir
-Fechar o editor com escolhas feitas SHALL pedir confirmação ou manter o trabalho para quando ele for reaberto. Sair MUST NOT mudar o arquivo.
+Fechar o editor com escolhas feitas SHALL pedir confirmação ou manter o trabalho para quando ele for reaberto. Fechar o painel ou o app SHALL avisar quais arquivos têm trabalho não concluído. Sair MUST NOT mudar o arquivo.
 
 #### Scenario: Voltar ao grafo
 - **GIVEN** duas escolhas feitas

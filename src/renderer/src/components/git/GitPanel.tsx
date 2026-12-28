@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { GitAction } from '@shared/git/actions';
 import { LOCAL_ROW } from '@shared/git/graph';
 import { MIN_GIT_VERSION } from '@shared/git/types';
@@ -18,6 +18,9 @@ import { Details } from './Details';
 import { DiffView } from './DiffView';
 import { GitFormBar } from './GitForms';
 import { Inquiry } from './Inquiry';
+
+/** Traz o CodeMirror: só é carregado quando alguém abre um conflito. */
+const MergeEditor = lazy(() => import('./MergeEditor').then((m) => ({ default: m.MergeEditor })));
 
 /** Depois disso, uma operação de rede pode estar esperando uma senha que o painel não pede. */
 const HINT_AFTER_MS = 10_000;
@@ -306,14 +309,20 @@ export function GitPanel({ tab, active, highlight }: { tab: Tab; active: boolean
               Não foi possível atualizar: {panel.error}
             </div>
           )}
-          <div className={`git-columns branches-${branches}`}>
-            <BranchList tabKey={tab.key} />
-            {panel.view ? <Inquiry tabKey={tab.key} view={panel.view} /> : <CommitGraph tabKey={tab.key} />}
-            <div className="git-right">
-              <Details tabKey={tab.key} local={panel.selected === LOCAL_ROW} />
-              <DiffView tabKey={tab.key} />
+          {panel.view?.kind === 'merge' ? (
+            <Suspense fallback={<p className="git-empty">Abrindo o editor…</p>}>
+              <MergeEditor key={panel.view.path} tabKey={tab.key} path={panel.view.path} />
+            </Suspense>
+          ) : (
+            <div className={`git-columns branches-${branches}`}>
+              <BranchList tabKey={tab.key} />
+              {panel.view ? <Inquiry tabKey={tab.key} view={panel.view} /> : <CommitGraph tabKey={tab.key} />}
+              <div className="git-right">
+                <Details tabKey={tab.key} local={panel.selected === LOCAL_ROW} />
+                <DiffView tabKey={tab.key} />
+              </div>
             </div>
-          </div>
+          )}
           {panel.logOpen && <CommandLog panel={panel} />}
         </>
       )}

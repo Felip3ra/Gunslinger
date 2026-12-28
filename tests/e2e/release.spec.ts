@@ -163,8 +163,11 @@ test('conflito resolvido no painel Git, e cancelar apaga só o que a release cri
   const panel = page.locator('[data-testid="git-current"]:visible').filter({ hasText: 'release/1.4.1' });
   await expect(panel).toBeVisible();
   const folder = join(base, 'loja-release-1.4.1');
-  writeFileSync(join(folder, 'total.txt'), '1\n2!\n3\n');
-  git(folder, 'add', '-A');
+  await page.getByRole('button', { name: 'Resolver: total.txt', exact: true }).click();
+  await page.getByTestId('merge-bar').getByRole('button', { name: /^Aceitar [0-9a-f]{8} fix: dois$/ }).click();
+  await page.getByTestId('merge-finish').click();
+  await expect(page.getByTestId('merge-editor')).toHaveCount(0);
+  expect(readFileSync(join(folder, 'total.txt'), 'utf8')).toBe('1\ndois!\n3\n');
   await reopen(page);
   await expect(page.getByTestId('release-conflict')).toContainText('conflito resolvido');
   await button(page, 'Continuar').click();

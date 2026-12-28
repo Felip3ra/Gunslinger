@@ -56,6 +56,11 @@ export function Conflicts({ tabKey }: { tabKey: string }): JSX.Element | null {
             {file.path}
           </button>
           <div>
+            {file.sides?.ours && file.sides.theirs && (
+              <button className="primary small" title="Escolher trecho por trecho, vendo os dois lados e o resultado" aria-label={`Resolver: ${file.path}`} onClick={() => useStore.getState().updateGit(tabKey, { view: { kind: 'merge', path: file.path } })}>
+                Resolver
+              </button>
+            )}
             {side(file, 'ours')}
             {side(file, 'theirs')}
             <button className="small" title="Abrir no editor configurado" onClick={() => editFile(tabKey, file.path)}>

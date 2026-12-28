@@ -18,14 +18,14 @@ O Git guarda no índice as três versões de um arquivo em conflito: a base (1),
 ## Decisions
 
 ### 1. De onde vêm os trechos
-O main lê as três versões do índice e roda `git merge-file -p --diff3` em uma pasta temporária do app. A saída dá, em ordem, os trechos já juntados pelo Git e os conflitos com os três textos. É o mesmo algoritmo que o Git usou, então os conflitos são os que o Git acusou, sem uma implementação própria de merge.
+O main lê as três versões do índice e roda `git merge-file -p --diff3` em uma pasta temporária (no WSL, dentro da pasta `.git`, que o Git de lá enxerga). A saída dá, em ordem, os trechos já juntados pelo Git e os conflitos com os três textos. Usa o mesmo algoritmo de comparação do merge (`histogram`), sem uma implementação própria. O `merge-file` só o aceita a partir do Git 2.44; antes disso, em arquivos com muitas linhas repetidas, a divisão pode sair diferente e a janela pode perguntar se o arquivo já foi alterado (decisão 2).
 
-As marcas usam um rótulo aleatório por leitura. Sem isso, um arquivo que já contém `<<<<<<<` (um teste, uma documentação do Git) seria confundido com um conflito.
+As marcas têm um tamanho maior que qualquer linha parecida do arquivo. Sem isso, um arquivo que já contém `<<<<<<<` (um teste, uma documentação do Git) seria confundido com um conflito.
 
 Se não há base (o arquivo foi criado dos dois lados), ela é tratada como vazia.
 
 ### 2. Arquivo já mexido por fora
-Se o arquivo na pasta não é mais o que o Git deixou, alguém já começou a resolver. A janela pergunta: continuar do que está no arquivo (ele vira o resultado, e os trechos ainda com marcas continuam pendentes) ou recomeçar das duas versões. Escolher recomeçar ainda não grava nada.
+O arquivo é o que o Git deixou quando, trocando cada conflito por um dos lados, dá o mesmo texto que a leitura das versões, para os dois lados. Assim, o estilo das marcas (`merge`, `diff3`) não importa. Senão, alguém já começou a resolver. A janela pergunta: continuar do que está no arquivo (ele vira o resultado, e os trechos ainda com marcas continuam pendentes) ou recomeçar das duas versões. Escolher recomeçar ainda não grava nada.
 
 ### 3. Estado como dados
 `merge.ts` guarda, por conflito, a escolha: pendente, um lado, o outro, os dois (e a ordem), ignorado ou editado à mão. O texto do resultado sai dessa lista e das edições. O CodeMirror mostra e edita; as faixas dos conflitos acompanham as edições pelo mapeamento de posições dele.
@@ -41,7 +41,7 @@ Monaco é o editor do VS Code, mas pesa vários megabytes, precisa de workers e 
 O texto dos arquivos só entra como documento do editor, nunca como HTML.
 
 ### 6. Onde aparece
-Ocupa o painel Git, no lugar do grafo, como as visões de pesquisa e histórico de arquivo. Assim respeita divisões e abas. Em painel estreito, os dois lados viram um só com um seletor, e o resultado continua embaixo.
+Ocupa o painel Git inteiro, abaixo da barra: os dois lados não cabem só na coluna do grafo. Uma barra entre os lados e o resultado repete as ações para o conflito atual, para o teclado e o painel estreito. Assim respeita divisões e abas. Em painel estreito, os dois lados viram um só com um seletor, e o resultado continua embaixo.
 
 ### 7. Gravação
 Concluir manda o texto, o caminho e a identificação das versões lidas. Dentro da fila de escrita do repositório, o main confere se o arquivo continua em conflito, se as três versões e o arquivo na pasta são os mesmos, grava e roda `git add`. Se algo mudou, não grava e avisa.
@@ -49,7 +49,7 @@ Concluir manda o texto, o caminho e a identificação das versões lidas. Dentro
 O arquivo volta com a codificação, o BOM e o fim de linha que tinha. Se o texto novo tem um caractere que a codificação original não representa, a janela avisa e oferece gravar em UTF-8. A gravação segue o arquivo existente, sem trocar permissões nem um link simbólico por um arquivo comum.
 
 ### 8. O que não abre aqui
-Binário, submódulo, link simbólico, arquivo excluído de um lado, mais de 2 MB ou mais de 20 mil linhas. Nesses casos ficam os botões atuais, com o motivo.
+Binário, submódulo, link simbólico, arquivo excluído de um lado, mais de 2 MB ou mais de 20 mil linhas, fins de linha misturados ou diferentes entre os lados, codificações diferentes entre os lados e arquivos que o Git converte ao gravar (`filter`, `working-tree-encoding`). Nos últimos, não daria para devolver o arquivo sem mudar o resto dele. Nesses casos ficam os botões atuais, com o motivo.
 
 ### 9. Refazer (etapa 2)
 `git checkout --merge -- <arquivo>` recria o conflito de um arquivo já concluído enquanto a operação está aberta. Apaga a solução, então pergunta antes.

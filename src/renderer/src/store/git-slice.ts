@@ -41,7 +41,8 @@ export interface GitChoiceOption {
   };
 }
 /** O que aparece no lugar do grafo. */
-export type GitView = { kind: 'search' } | { kind: 'reflog' } | { kind: 'file' | 'blame'; path: string; hash: string | null };
+export type GitView = GitInquiryView | { kind: 'merge'; path: string };
+export type GitInquiryView = { kind: 'search' } | { kind: 'reflog' } | { kind: 'file' | 'blame'; path: string; hash: string | null };
 export interface GitRewrite {
   key: string;
   range: Extract<GitRange, { ok: true }>;
