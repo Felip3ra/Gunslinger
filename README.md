@@ -48,6 +48,11 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 
 - **Grafo:** commits de todas as branches, com as alterações locais no topo. Um clique só mostra: mensagem, arquivos e diff. Duplo clique na etiqueta de uma branch troca para ela; o botão direito (ou Enter) cria uma branch ou tag naquele commit, leva a branch atual até ele, reverte ou copia para a branch atual. Ctrl+clique e Shift+clique marcam vários commits.
 - **Alterações locais:** prepare arquivos pelos botões, com Espaço ou arrastando entre os grupos, escreva a mensagem e faça o commit (Ctrl+Enter). Os hooks sempre rodam. Cada trecho do diff também pode ser preparado (**+ trecho**) ou descartado (seta de desfazer) sozinho. **Corrigir o último** refaz o último commit com outra mensagem ou com o que faltou, e avisa se ele já estiver no remoto. Descartar pede confirmação; arquivos novos vão para a Lixeira.
+- **Linhas soltas:** no diff, clique no número de uma linha (Shift+clique para várias) e prepare, desfaça ou descarte só elas.
+- **Diff:** pode ficar lado a lado e esconder as mudanças de espaço. As palavras alteradas aparecem em destaque, e imagens mostram o antes e o depois.
+- **Ajuda no commit:** tipo (`feat`, `fix`…), coautor e modelos de mensagem, que ficam em **Configurações > Git**. Um arquivo novo pode ir para o `.gitignore` sozinho, pela extensão ou pela pasta.
+- **Comparar branches:** em **Mais** ou no botão direito de uma branch. Mostra os arquivos diferentes e os commits que só existem de cada lado.
+- **Pull requests:** em **Mais**, lista os abertos do GitHub ou do Azure DevOps, com a revisão e os testes, e abre um novo (também pelo botão direito da branch). Usa o [GitHub CLI](https://cli.github.com) (`gh`) ou o [Azure CLI](https://learn.microsoft.com/cli/azure) (`az`, com a extensão `azure-devops`), já conectado à sua conta. Aprovar e juntar continuam na página do serviço.
 - **Branches, tags e remotos:** o primeiro botão da barra mostra a lista. O botão direito renomeia, exclui, cria e envia tags; em **Remotos** você adiciona, renomeia, muda o endereço ou remove. Antes de excluir, o painel diz quantos commits só existem ali.
 - **Nome dos comandos:** os menus e as confirmações mostram, ao lado de cada opção, o comando do Git que ela usa (`reset --mixed`, `rebase -i`, `cherry-pick`…).
 - **Juntar branches:** arraste a etiqueta de uma branch sobre outra (ou use **Juntar com…** no botão direito). Soltar só abre a confirmação, com merge e rebase, qual branch muda e o desenho do antes e depois.
@@ -60,7 +65,7 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 - **Limpar arquivos:** em **Mais**, lista os arquivos novos e, se pedido, os ignorados, com o tamanho. Nada vem marcado, e o que você escolher vai para a Lixeira (no WSL, a exclusão é definitiva).
 - **Desfazer:** volta a última operação que mudou o histórico (merge, rebase, reset, revert, cópia, correção ou pull), enquanto a branch não mudar de novo e o painel estiver aberto. Não passa por cima de alterações locais, e o que nunca foi commitado e já foi descartado não volta.
 - **Stashes:** **Guardar…** tira as alterações da pasta; elas aparecem no grafo e na lista de branches, onde o botão direito retira, aplica ou exclui.
-- **Remoto:** Buscar, Pull e Push só acontecem quando você pede. Se as branches divergiram, o painel pergunta entre merge e rebase. Depois de reescrever commits já enviados, o Push oferece forçar: lista o que sai do remoto e não envia nada se alguém tiver enviado algo depois da última busca. Senhas ficam com o gerenciador de credenciais do Git; o painel não pede nem guarda.
+- **Remoto:** Pull e Push só acontecem quando você pede. A busca também, a não ser que você ligue a busca automática em **Configurações > Git**: ela só traz as novidades do remoto e avisa. Se as branches divergiram, o painel pergunta entre merge e rebase. Depois de reescrever commits já enviados, o Push oferece forçar: lista o que sai do remoto e não envia nada se alguém tiver enviado algo depois da última busca. Senhas ficam com o gerenciador de credenciais do Git; o painel não pede nem guarda.
 - **Linha de comando:** abre um terminal na raiz do repositório para qualquer outro comando do Git, e o grafo acompanha. O botão direito num botão do painel mostra o comando que ele executa e permite só escrevê-lo no prompt.
 - **Registro:** o que o painel executou, com a saída.
 
@@ -73,11 +78,13 @@ No painel Git, **Mais > Nova release…** (ou **Nova release do repositório atu
 1. **Commits:** os que ainda não foram lançados, todos marcados. Desmarcar algum faz uma **release parcial**: o código dela é o da última versão mais os commits marcados. Um merge vale por um item e pode ser aberto. O app avisa quando um commit marcado mexe nos mesmos arquivos de um que ficou de fora.
 2. **Versão:** sugerida pelos commits. Pode ser gravada em `package.json`, `package-lock.json`, `.csproj` e `Directory.Build.props`.
 3. **Notas:** arraste, reescreva ou tire itens. Os commits não mudam.
-4. **Conferir:** só preparar ou criar a tag, com ou sem envio a um remoto. As etapas aparecem com os comandos antes de qualquer mudança.
+4. **Conferir:** só preparar, criar a tag (com ou sem envio a um remoto) ou abrir um pull request. As etapas aparecem com os comandos antes de qualquer mudança.
 
 **Branch da release:** começa na que está aberta e pode ser qualquer outra branch local. Escolher outra não troca a sua: se a release precisar mudar arquivos dela (o merge ou o número da versão), isso é feito em uma pasta ao lado da sua, que você remove ao concluir.
 
 **Commits de outra branch:** em **Trazer commits de**, escolha por exemplo a `develop` para lançar pela `main` o que ainda não chegou nela. Na branch principal, o app avisa quando a `develop` (ou outra branch de integração conhecida) tem commits faltando. Com tudo marcado, a release começa juntando essa branch na da release com um merge; se você cancelar antes do envio, o merge é desfeito, a não ser que já haja outros commits depois dele. Com só alguns marcados, é uma release parcial, e nenhuma das duas branches muda.
+
+**Por pull request:** a versão é montada na branch `release/<versão>`, enviada e aberta como pull request para a branch que você escolher, com as notas na descrição. Depois do merge, volte à janela e continue: a tag é criada no commit que ficou na branch de destino, mesmo com squash. Se um envio direto for recusado porque a branch é protegida, a janela oferece esse caminho com o que já foi montado.
 
 A release parcial é montada na branch `release/<versão>`, em uma pasta ao lado da sua, então seu trabalho atual não muda. Ela para depois de montada, para você testar antes da tag. Conflitos são resolvidos no painel Git, e **Cancelar a release** apaga só o que ela criou. A montagem fica salva se você fechar o app.
 

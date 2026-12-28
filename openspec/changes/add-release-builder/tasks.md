@@ -46,11 +46,12 @@
 
 ## 5. Etapa 2: pull request e Azure DevOps
 
-- [ ] 5.1 Porta `ReleaseHost` e reconhecimento do remoto (GitHub e Azure DevOps, HTTPS e SSH), com testes
-- [ ] 5.2 Pull request com `gh` e `az`: destino, título e notas, sem aprovar nem completar; testes com ferramentas falsas
-- [ ] 5.3 Tag depois do merge, inclusive com squash, e volta à janela no mesmo ponto
-- [ ] 5.4 `az`: disponibilidade, login e extensão, com o que falta explicado na janela
-- [ ] 5.5 Interface e e2e; conferir com um projeto real do Azure DevOps, com autorização
+- [x] 5.1 Porta `PullHost` (`src/main/pulls`) e reconhecimento do remoto (GitHub e Azure DevOps, HTTPS e SSH), com testes
+- [x] 5.2 Pull request com `gh` e `az`: destino, título e notas, sem aprovar nem completar; testes com ferramentas falsas
+- [x] 5.3 Tag depois do merge, inclusive com squash, e volta à janela no mesmo ponto
+- [x] 5.4 `az`: disponibilidade, login e extensão, com o que falta explicado na janela
+- [x] 5.5 Interface e e2e com um `gh` falso; envio direto recusado passa a ir por pull request
+- [ ] 5.6 Conferir com um projeto real do Azure DevOps, com autorização
 
 ## 6. Etapa 3: workflows e pipelines
 

@@ -1,4 +1,4 @@
-import type { ReleaseCheck, ReleaseDraft, ReleaseMerge, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
+import type { ReleaseCheck, ReleaseDraft, ReleaseMerge, ReleasePullRequest, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
 import type {
   ConfigSnapshot,
   CustomProfile,
@@ -34,6 +34,7 @@ import type { MergeDraft, MergeReadResult, MergeSaveRequest, MergeSaveResult } f
 import type { CleanList, CloneRequest, GitSetupResult } from './git/repos';
 import type { GitRange } from './git/rewrite';
 import type { GitAuthor } from './git/message';
+import type { PullChecksResult, PullCreated, PullRequest, PullsView } from './pulls/types';
 import type { AutoFetchResult, GitCommitDetails, GitCompare, GitDiff, GitDiffTarget, GitOpenResult, GitRemote, GitRunResult, GitSnapshot } from './git/types';
 import type { PathEntry } from './autocomplete/suggest';
 import type { EnvironmentProfile } from './env-profiles';
@@ -139,6 +140,10 @@ export interface InvokeMap {
   /** Quem já fez commits no repositório (coautores possíveis). */
   'git:authors': { req: { panelId: string }; res: GitAuthor[] };
   'git:remotes': { req: { panelId: string }; res: GitRemote[] };
+  /** Pull requests abertos do remoto (null: o principal), pela ferramenta do serviço (`gh` ou `az`). */
+  'pulls:list': { req: { panelId: string; remote: string | null }; res: PullsView };
+  'pulls:checks': { req: { panelId: string; remote: string; id: number }; res: PullChecksResult };
+  'pulls:create': { req: { panelId: string; request: PullRequest }; res: PullCreated };
   /** O comando que `git:run` executaria e o que se perde com ele, para a confirmação. */
   'git:preview': { req: { panelId: string; action: GitAction }; res: GitPreview };
   /** Linha para escrever (sem executar) no prompt; null se não cabe numa linha com segurança. */
@@ -164,6 +169,8 @@ export interface InvokeMap {
   'release:start': { req: { cwd: string; request: ReleaseRequest; draft: ReleaseDraft; seen: ReleaseSeen }; res: ReleaseResult };
   /** `publish`: também a tag e o envio da release parcial montada em `head`. */
   'release:resume': { req: { cwd: string; publish: boolean; head: string | null }; res: ReleaseResult };
+  /** Troca o envio direto, recusado, por um pull request. */
+  'release:toPull': { req: { cwd: string; pull: ReleasePullRequest }; res: ReleaseResult };
   'release:stop': { req: { cwd: string }; res: void };
   'release:cancel': { req: { cwd: string; seen: { head: string; dirty: number } | null; merge: ReleaseMerge | null }; res: ReleaseResult };
   'release:finish': { req: { cwd: string; removeFolder: boolean }; res: ReleaseResult };

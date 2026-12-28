@@ -37,6 +37,8 @@ import { GitMerge } from './git/git-merge';
 import { MergeDrafts } from './git/merge-drafts';
 import { GitService } from './git/git-service';
 import { GitSetup } from './git/git-setup';
+import { PullService } from './pulls/pull-service';
+import { registerPullHandlers } from './ipc/handlers/pulls';
 import { registerGitHandlers } from './ipc/handlers/git';
 import { registerReleaseHandlers } from './ipc/handlers/release';
 import { ReleaseService } from './release/release-service';
@@ -343,8 +345,11 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
   void mergeDrafts.prune();
   const gitMerge = new GitMerge(gitRunner, (panelId) => gitPanels.location(panelId), (key, work) => gitPanels.exclusive(key, work), mergeDrafts);
   registerGitHandlers(ipc, { git: gitPanels, merge: gitMerge, setup: gitSetup, inquiry: new GitInquiry(gitRunner, (panelId) => gitPanels.location(panelId)) });
+  const pulls = new PullService(gitRunner, platform, () => env.current().env);
+  registerPullHandlers(ipc, { pulls, rootOf: (panelId) => gitPanels.location(panelId).toplevel });
   const releases = new ReleaseService({
     git: gitRunner,
+    pulls,
     store: new ReleaseStore(config.dir),
     dialogs,
     exclusive: (repoKey, job) => gitPanels.exclusive(repoKey, job),

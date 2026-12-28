@@ -1,8 +1,13 @@
-import { Circle, CircleAlert, CircleCheck, CircleMinus, CircleX, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { Circle, CircleAlert, CircleCheck, CircleMinus, CircleX, Clock, ExternalLink, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import type { ReleaseRunView, ReleaseStepState } from '@shared/release/types';
+import type { ReleasePullDraft, ReleaseRunView, ReleaseStepState } from '@shared/release/types';
+import { NO_PULL, pullOf } from '@shared/release/selection';
+import { titleProblem } from '@shared/pulls/draft';
 import { copyText } from '../../git';
-import { cancelRelease, finishRelease, openFolderTerminal, resolveConflict, resumeRelease, saveNotes, stopRelease } from '../../release';
+import { openPage } from '../../pulls';
+import { useStore } from '../../store';
+import { PullFields } from './PullFields';
+import { cancelRelease, finishRelease, openFolderTerminal, resolveConflict, resumeRelease, saveNotes, sendAsPull, stopRelease } from '../../release';
 
 const STATES: Record<ReleaseStepState, [JSX.Element, string]> = {
   pending: [<Circle />, 'não começou'],
@@ -11,15 +16,20 @@ const STATES: Record<ReleaseStepState, [JSX.Element, string]> = {
   failed: [<CircleX />, 'falhou'],
   conflict: [<CircleAlert />, 'em conflito'],
   skipped: [<CircleMinus />, 'pulada'],
+  waiting: [<Clock />, 'esperando o merge'],
 };
 
 export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): JSX.Element {
   const [remove, setRemove] = useState(true);
+  const branches = useStore((s) => s.release?.view?.remoteBranches[run.remote ?? '']) ?? [];
+  const [draft, setDraft] = useState<ReleasePullDraft | null>(null);
+  const asPull = draft && pullOf(draft, { version: run.version, notes: run.notes, branches, branch: run.branch });
+  const waiting = run.steps.some((s) => s.state === 'waiting');
   const { folder, conflict, failure, running, assembled, finished } = run;
   const testing = run.partial && assembled && !finished && !failure;
   const skipped = run.steps.filter((s) => s.state === 'skipped');
   const pushed = run.steps.some((s) => s.kind === 'push' && s.state === 'done');
-  const missing = (run.partial || run.apart) && !folder && run.steps[0]!.state === 'done';
+  const missing = (run.partial || run.apart) && !folder && !finished && !run.steps.some((s) => s.kind === 'send' && s.state === 'done') && run.steps.some((s) => s.kind === 'branch' && s.state === 'done');
   const locked = busy || running;
   return (
     <>
@@ -46,6 +56,34 @@ export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): 
           {failure}
         </pre>
       )}
+      {!running && run.protectedBranch && !run.pull && (
+        <section data-testid="release-as-pull">
+          {asPull ? <PullFields branches={branches} value={asPull} onChange={(patch) => setDraft({ ...draft, ...patch })} /> : <p>Dá para levar esta release por um pull request: a tag {run.tag} passa a ser criada só depois do merge.</p>}
+          <div className="release-tools">
+            <button className="primary" disabled={busy || (!!asPull && !!titleProblem(asPull.title))} onClick={() => (asPull ? void sendAsPull(asPull) : setDraft(NO_PULL))}>
+              {asPull ? 'Abrir o pull request' : 'Enviar por pull request…'}
+            </button>
+          </div>
+        </section>
+      )}
+      {run.pull?.url && !finished && (
+        <section data-testid="release-waiting">
+          <p>
+            <strong>
+              Pull request {run.pull.id}, de {run.branch} para {run.pull.base}.
+            </strong>{' '}
+            {waiting && `Ainda sem merge${run.pull.checks ? `; testes: ${run.pull.checks}` : ''}. Aprove e junte na página dele. Você pode fechar esta janela e voltar depois: a tag ${run.tag} é criada quando continuar.`}
+          </p>
+          <div className="release-tools">
+            <button className="small" onClick={() => openPage(run.pull!.url!)}>
+              <ExternalLink /> Abrir no navegador
+            </button>
+            <button className="small" onClick={() => copyText(run.pull!.url!)}>
+              Copiar endereço
+            </button>
+          </div>
+        </section>
+      )}
       {!running && missing && <p className="field-error">A pasta {run.path} não existe mais.</p>}
       {skipped.length > 0 && <p className="git-warning"><TriangleAlert className="inline-icon" /> Ficou de fora, porque a cópia foi pulada: {skipped.map((s) => s.label.replace('Copiar ', '')).join(', ')}. Confira as notas.</p>}
       {testing && (
@@ -67,7 +105,8 @@ export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): 
               <TriangleAlert className="inline-icon" /> O ajuste feito nos conflitos existe só em {run.branch}: {run.adjusted.map((a) => a.replace('Copiar ', '')).join(', ')}. Confira se a sua branch também precisa dele.
             </p>
           )}
-          {run.source && (
+          {run.pull?.from && <p>Os commits da versão também estão em {run.pull.from}, neste computador. Faça Pull nela pelo painel Git para acompanhar o merge.</p>}
+          {run.source && !run.pull && (
             <p>
               {run.source.name} foi juntada em {run.branch}, mas não recebeu esse merge{run.steps.some((s) => s.kind === 'version') && ' nem o commit da versão'}. Para continuar nela com a versão nova, junte {run.branch} nela pelo painel Git.
             </p>
@@ -110,12 +149,12 @@ export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): 
           </button>
         ) : testing ? (
           <button className="primary" disabled={locked || missing} data-testid="release-publish" onClick={() => void resumeRelease(run, true)}>
-            {run.remote ? `Criar ${run.tag} e enviar` : `Criar ${run.tag}`}
+            {run.pull ? 'Abrir o pull request' : run.remote ? `Criar ${run.tag} e enviar` : `Criar ${run.tag}`}
           </button>
         ) : (
           !running && (
             <button className={conflict?.files.length ? '' : 'primary'} disabled={locked || missing} onClick={() => void resumeRelease(run, assembled)}>
-              Continuar
+              {waiting ? 'Conferir o merge e continuar' : 'Continuar'}
             </button>
           )
         )}

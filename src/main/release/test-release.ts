@@ -3,15 +3,35 @@ import { expect } from 'vitest';
 import type { GitSource } from '@shared/git/actions';
 import { newDraft } from '@shared/release/selection';
 import type { ReleaseCheck, ReleaseCommit, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseView } from '@shared/release/types';
+import type { Pull, PullRequest } from '@shared/pulls/types';
 import { TestRepo } from '../git/test-repo';
 import { ReleaseService } from './release-service';
 import { ReleaseStore } from './release-store';
 
 export const subjects = (commits: readonly ReleaseCommit[]): string[] => commits.map((c) => c.subject);
 
+/** Só para testes: um pull request que recebe o merge quando o teste manda. */
+export class FakePulls {
+  opened: PullRequest[] = [];
+  down: string | null = null;
+  pull: Pull = { id: 7, title: '', url: 'https://github.com/ana/loja/pull/7', author: 'ana', source: '', target: '', fork: false, draft: false, created: 0, state: 'open', review: null, checks: [{ name: 'testes', state: 'running', url: null }], merged: null };
+  async open(_root: string, request: PullRequest): Promise<{ id: number; url: string }> {
+    this.opened.push(request);
+    return this.pull;
+  }
+  async view(): Promise<Pull> {
+    return this.pull;
+  }
+  async unavailable(): Promise<string | null> {
+    return this.down;
+  }
+}
+
 /** Só para testes: repositório com a versão 1.4.0 lançada e o serviço de release sobre ele. */
 export class ReleaseBench {
   service!: ReleaseService;
+  /** O serviço de pull requests, sem rede. */
+  readonly pulls = new FakePulls();
   /** Pasta da release parcial 1.4.1. */
   readonly folder: string;
 
@@ -34,6 +54,7 @@ export class ReleaseBench {
     this.service = new ReleaseService({
       git: repo.runner,
       store: new ReleaseStore(join(repo.base, 'dados')),
+      pulls: this.pulls,
       dialogs: { saveFile: async () => join(repo.base, 'notas.md') },
       exclusive: (key, job) => repo.service.exclusive(key, job),
       onProgress: () => undefined,
@@ -49,7 +70,7 @@ export class ReleaseBench {
   /** `pick` null: tudo. */
   request(v: ReleaseView, pick: string[] | null, over: Partial<ReleaseRequest> = {}): ReleaseRequest {
     const selected = v.commits.filter((c) => !pick || pick.includes(c.subject)).map((c) => c.hash);
-    return { branch: v.branch, start: null, source: v.source, opened: [], selected, version: '1.4.1', files: ['package.json'], notes: '### Correções\n\n- Frete', target: 'tag', remote: null, ...over };
+    return { branch: v.branch, start: null, source: v.source, opened: [], selected, version: '1.4.1', files: ['package.json'], notes: '### Correções\n\n- Frete', target: 'tag', remote: null, pull: null, ...over };
   }
 
   async start(pick: string[] | null, over: Partial<ReleaseRequest> = {}, source: GitSource | null = null, branch: string | null = null): Promise<{ check: ReleaseCheck; result: ReleaseResult }> {

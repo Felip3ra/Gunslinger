@@ -15,6 +15,7 @@ import { ActionButton } from './ActionButton';
 import { BisectBar } from './BisectBar';
 import { BranchList } from './BranchList';
 import { CommitGraph } from './CommitGraph';
+import { Pulls } from './Pulls';
 import { Compare, compareSides } from './Compare';
 import { Details } from './Details';
 import { DiffView } from './DiffView';
@@ -136,7 +137,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
       <button className="icon" title="Atualizar: ler o repositório de novo" aria-label="Atualizar" onClick={() => void refreshGit(tabKey)}>
         <RefreshCw />
       </button>
-      <button title="Investigar: pesquisar no histórico (git log) e ver o reflog" aria-label="Investigar" aria-pressed={!!panel.view && panel.view.kind !== 'merge' && panel.view.kind !== 'compare'} data-testid="git-inquire" onClick={() => update({ view: panel.view ? null : { kind: 'search' } })}>
+      <button title="Investigar: pesquisar no histórico (git log) e ver o reflog" aria-label="Investigar" aria-pressed={!!panel.view && panel.view.kind !== 'merge' && panel.view.kind !== 'compare' && panel.view.kind !== 'pulls'} data-testid="git-inquire" onClick={() => update({ view: panel.view ? null : { kind: 'search' } })}>
         <Search /> <span className="label">Investigar</span>
       </button>
       <button title="Registro: comandos que o painel executou" aria-label="Registro" aria-pressed={panel.logOpen} data-testid="git-log-toggle" onClick={() => update({ logOpen: !panel.logOpen })}>
@@ -146,7 +147,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
         <SquareTerminal /> <span className="label">Linha de comando</span>
       </button>
       <button
-        title="Mais: nova release, limpar arquivos, worktree, bisect e clonar"
+        title="Mais: pull requests, nova release, limpar arquivos, worktree, bisect e clonar"
         aria-label="Mais"
         aria-haspopup="menu"
         data-testid="git-more"
@@ -159,6 +160,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
       </button>
       {more && (
         <ContextMenu at={more} onClose={() => setMore(null)} testId="git-more-menu">
+          {item('Pull requests…', () => update({ view: { kind: 'pulls', create: null } }), status.remotes.length === 0)}
           {item('Nova release…', () => void openRelease(panel.root), busy || !status.head)}
           {item('Comparar branches…', () => update({ view: { kind: 'compare', ...compareSides(panel.snapshot!) } }), !status.head, 'diff')}
           {item('Limpar arquivos…', () => useStore.setState({ gitClean: { key: tabKey } }), busy)}
@@ -323,7 +325,7 @@ export function GitPanel({ tab, active, highlight }: { tab: Tab; active: boolean
           ) : (
             <div className={`git-columns branches-${branches} ${panel.wide ? 'wide' : ''}`}>
               <BranchList tabKey={tab.key} />
-              {panel.view?.kind === 'compare' ? <Compare tabKey={tab.key} view={panel.view} /> : panel.view ? <Inquiry tabKey={tab.key} view={panel.view} /> : <CommitGraph tabKey={tab.key} />}
+              {panel.view?.kind === 'compare' ? <Compare tabKey={tab.key} view={panel.view} /> : panel.view?.kind === 'pulls' ? <Pulls tabKey={tab.key} view={panel.view} /> : panel.view ? <Inquiry tabKey={tab.key} view={panel.view} /> : <CommitGraph tabKey={tab.key} />}
               <div className="git-right">
                 {panel.file?.kind !== 'compare' && <Details tabKey={tab.key} local={panel.selected === LOCAL_ROW} />}
                 <DiffView tabKey={tab.key} />

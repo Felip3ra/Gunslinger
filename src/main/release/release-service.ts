@@ -2,15 +2,18 @@ import { writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { maskCredentials, type GitSource } from '@shared/git/actions';
 import { parseWorktrees, worktreeFolder } from '@shared/git/repos';
+import { checksText, titleProblem } from '@shared/pulls/draft';
 import { copiedFrom } from '@shared/release/history';
 import { selectionOf, selectionProblem } from '@shared/release/selection';
-import { isFinal, planSteps, releaseArgs, releaseBranch } from '@shared/release/steps';
-import type { ReleaseCheck, ReleaseCommit, ReleaseDraft, ReleaseMerge, ReleaseRequest, ReleaseResult, ReleaseRun, ReleaseRunView, ReleaseSeen, ReleaseStep, ReleaseViewResult } from '@shared/release/types';
+import { isFinal, planSteps, pullSteps, releaseArgs, releaseBranch } from '@shared/release/steps';
+import type { ReleaseCheck, ReleaseCommit, ReleaseDraft, ReleaseMerge, ReleasePullRequest, ReleaseRequest, ReleaseResult, ReleaseRun, ReleaseRunView, ReleaseSeen, ReleaseStep, ReleaseViewResult } from '@shared/release/types';
 import { tagFor, versionProblem } from '@shared/release/version';
 import { fromGitPath, toGitPath, type GitRunner, type GitRunOptions, type RepoLocation } from '../git/git-runner';
 import { occupied } from '../git/git-setup';
 import { RepoState } from '../git/repo-state';
 import type { DialogPort } from '../ports';
+import { HostError } from '../pulls/host';
+import type { PullService } from '../pulls/pull-service';
 import { declaredVersion, writeVersion } from './project-version';
 import { ReleaseReader, type RepoData } from './release-reader';
 import type { ReleaseEntry, ReleaseStore } from './release-store';
@@ -25,6 +28,7 @@ export interface ReleaseServiceDeps {
   git: GitRunner;
   store: ReleaseStore;
   dialogs: Pick<DialogPort, 'saveFile'>;
+  pulls: Pick<PullService, 'open' | 'view' | 'unavailable'>;
   /** Espera as operações do painel Git neste repositório e segura as próximas. */
   exclusive: <T>(repoKey: string, job: () => Promise<T>) => Promise<T>;
   onProgress: (root: string, run: ReleaseRunView) => void;
@@ -44,16 +48,19 @@ interface Checked extends ReleaseCheck {
 class StepError extends Error {}
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+const PROTECTED = /TF402455|protected branch|GH006|GH013/i;
 /** O que fazer quando o remoto recusa. */
 function pushAdvice(output: string, branch: string): string {
   // GitHub e GitLab dizem "protected branch"; o Azure DevOps, TF402455.
-  if (/TF402455|protected branch|GH006|GH013/i.test(output)) return `${branch} é protegida no remoto e não aceita envio direto. Leve o commit por um pull request com merge (sem squash), faça Pull e continue.\n\n`;
+  if (PROTECTED.test(output)) return `${branch} é protegida no remoto e não aceita envio direto. Use “Enviar por pull request”.\n\n`;
   if (/\[rejected\]|non-fast-forward|fetch first/.test(output)) return 'O remoto tem commits que você ainda não tem. Faça Pull no painel Git e continue.\n\n';
   return '';
 }
 const isDone = (s: ReleaseStep): boolean => s.state === 'done' || s.state === 'skipped';
 /** Tem uma pasta só dela, criada pela primeira etapa. */
 const hasFolder = (run: ReleaseRun): boolean => run.partial || run.apart;
+/** A branch foi criada por esta release. */
+const ownBranch = (run: ReleaseRun): boolean => run.partial || run.pull !== null;
 const samePath = (a: string, b: string): boolean => relative(a, b) === '';
 
 /** Monta e executa a release: tudo é conferido de novo aqui, e só etapas mostradas antes são executadas. */
@@ -121,10 +128,15 @@ export class ReleaseService {
       const { status, chosen, source: found, ...rest } = data;
       // Uma sugestão que não deu para calcular não impede de montar.
       const hint = found || entry?.run ? null : await this.reader.hint(root, data).catch(() => null);
-      return { ok: true, view: { ...rest, source: found && { kind: found.kind, name: found.name }, hint, branch: chosen.branch, current: status.branch, head: chosen.head!, draft: entry?.draft ?? null, run: entry?.run ? await this.describe(key, entry.run) : null } };
+      return { ok: true, view: { ...rest, source: found && { kind: found.kind, name: found.name }, hint, branch: chosen.branch, upstream: chosen.upstream, remoteBranches: await this.remoteBranches(root, rest.remotes), current: status.branch, head: chosen.head!, draft: entry?.draft ?? null, run: entry?.run ? await this.describe(key, entry.run) : null } };
     } catch (err) {
       return { ok: false, message: err instanceof Error ? err.message : String(err) };
     }
+  }
+
+  private async remoteBranches(root: string, remotes: readonly string[]): Promise<Record<string, string[]>> {
+    const refs = (await this.deps.git.text(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes'])).stdout.split(/\r?\n/);
+    return Object.fromEntries(remotes.map((remote) => [remote, refs.flatMap((r) => (r.startsWith(`refs/remotes/${remote}/`) ? [r.slice(`refs/remotes/${remote}/`.length)] : [])).filter((b) => b !== 'HEAD')]));
   }
 
   private async describe(key: string, run: ReleaseRun): Promise<ReleaseRunView> {
@@ -136,13 +148,14 @@ export class ReleaseService {
       const status = await this.reader.status(run.path).catch(() => null);
       if (status?.head) {
         // Fora da parcial, os commits da pasta são da própria branch e continuam nela.
-        const count = run.partial ? Number(await this.reader.text(run.path, ['rev-list', '--count', `${run.base}..${status.head}`])) : 0;
-        const made = run.steps.filter((s) => s.state === 'done' && (s.kind === 'copy' || s.kind === 'version')).length;
+        const count = ownBranch(run) ? Number(await this.reader.text(run.path, ['rev-list', '--first-parent', '--count', `${run.base}..${status.head}`])) : 0;
+        const made = run.steps.filter((s) => s.state === 'done' && (s.kind === 'copy' || s.kind === 'version' || s.kind === 'merge')).length;
         folder = { head: status.head, dirty: status.files.length, extra: assembled ? Math.max(0, count - made) : 0 };
-        if (stopped && run.partial) conflict = { subject: stopped.label, files: status.files.filter((f) => f.group === 'conflict').map((f) => f.path) };
+        if (stopped && ownBranch(run)) conflict = { subject: stopped.label, files: status.files.filter((f) => f.group === 'conflict').map((f) => f.path) };
       }
     }
-    const merge = await this.mergeState(run);
+    // Cancelar apaga a branch criada para a release, e o merge vai junto.
+    const merge = ownBranch(run) ? null : await this.mergeState(run);
     if (stopped && merge) {
       const status = await this.reader.status(run.path).catch(() => null);
       if (status) conflict = { subject: stopped.label, files: status.files.filter((f) => f.group === 'conflict').map((f) => f.path) };
@@ -150,7 +163,8 @@ export class ReleaseService {
     const running = this.running.has(key);
     // O app fechou no meio de uma etapa: ela não está mais rodando.
     const steps = running ? run.steps : run.steps.map((s) => (s.state === 'running' ? { ...s, state: 'pending' as const } : s));
-    return { ...run, steps, running, failure: this.failures.get(key) ?? null, conflict, assembled, finished: run.steps.every(isDone), folder, merge };
+    const failure = this.failures.get(key) ?? null;
+    return { ...run, steps, running, failure, protectedBranch: !!failure && PROTECTED.test(failure), conflict, assembled, finished: run.steps.every(isDone), folder, merge };
   }
 
   /** Onde está o merge desta release, pelo repositório: ele pode ter sido concluído ou desfeito no painel Git. */
@@ -215,7 +229,10 @@ export class ReleaseService {
 
     const { version, target, remote } = request;
     const tag = tagFor(version, last);
-    const branch = partial ? releaseBranch(version) : (chosen.branch ?? '');
+    const pull = target === 'pull' ? request.pull : null;
+    need(target === 'pull' && !pull && 'Escolha a branch de destino do pull request.');
+    const created = partial || pull !== null;
+    const branch = created ? releaseBranch(version) : (chosen.branch ?? '');
     const first = data.commits[0]?.hash ?? '';
     const base = partial ? (last?.hash ?? request.start ?? first) : (chosen.head ?? '');
     // Sem versão anterior, a release parcial nasce no primeiro commit, que então não precisa ser copiado.
@@ -235,19 +252,19 @@ export class ReleaseService {
       }
     }
     // Só para a tag não é preciso abrir a branch.
-    const apart = !partial && !chosen.current && (merge !== null || files.length > 0);
+    const apart = !partial && (pull !== null || (!chosen.current && (merge !== null || files.length > 0)));
     const path = partial || apart ? worktreeFolder(root, releaseBranch(version)) : root;
     if ((partial || apart) && !badVersion) {
-      if (partial && (await this.reader.commitOf(root, `refs/heads/${branch}`))) problems.push(`A branch ${branch} já existe. Escolha outra versão ou exclua a branch.`);
+      if (created && (await this.reader.commitOf(root, `refs/heads/${branch}`))) problems.push(`A branch ${branch} já existe. Escolha outra versão ou exclua a branch.`);
       need(await occupied(path));
       need(toGitPath(location, path) === null && 'A pasta da release não fica visível para o Git do WSL.');
-      const open = apart && (await this.worktrees(location)).find((w) => w.branch === branch);
+      const open = apart && !created && (await this.worktrees(location)).find((w) => w.branch === branch);
       need(!!open && `${branch} está aberta em ${open.path}. Monte a release a partir dessa pasta, ou feche-a antes.`);
     } else if (!partial && chosen.current) {
       const dirty = files.filter((f) => status.files.some((s) => s.path === f));
       need(dirty.length > 0 && `${dirty.join(', ')}: há alterações não commitadas neste arquivo, que entrariam no commit da versão. Faça um commit ou guarde-as antes.`);
     }
-    if (merge && chosen.current && status.head) {
+    if (merge && !created && chosen.current && status.head) {
       const changed = new Set((await this.reader.text(root, ['diff', '--name-only', '--no-renames', '-z', `${status.head}...${merge.hash}`, '--'])).split('\0').filter(Boolean));
       const touched = [...new Set(status.files.flatMap((f) => (changed.has(f.path) ? [f.path] : [])))];
       need(touched.length > 0 && `${touched.slice(0, 5).join(', ')}${touched.length > 5 ? ` e mais ${touched.length - 5}` : ''}: há alterações locais em arquivos que o merge de ${merge.name} muda. Faça um commit ou guarde-as antes.`);
@@ -257,7 +274,17 @@ export class ReleaseService {
       const behind = await this.behind(root, { head: source.hash, upstream: source.upstream });
       if (behind > 0) warnings.push(`${source.name} está ${plural(behind, 'commit', 'commits')} atrás de ${source.upstream}. Eles ficam fora desta release.`);
     }
-    if (target === 'tag' && remote && !missing && !badVersion) {
+    if (pull) {
+      need(!remote && 'Escolha o remoto que recebe o pull request.');
+      need(titleProblem(pull.title));
+      if (remote && !missing) {
+        const there = await this.reader.commitOf(root, `refs/remotes/${remote}/${pull.base}`);
+        need(!there && `A branch ${pull.base} não existe em ${remote}. Use Buscar no painel Git ou escolha outro destino.`);
+        need(!!there && files.length === 0 && copies.length === 0 && !merge && !!chosen.head && (await this.behind(root, { head: `refs/remotes/${remote}/${pull.base}`, upstream: null, tip: chosen.head })) === 0 && `${remote}/${pull.base} já tem tudo desta release: não há o que levar por pull request.`);
+        need(await this.deps.pulls.unavailable(root, remote));
+      }
+    }
+    if (target !== 'prepare' && remote && !missing && !badVersion) {
       const r = await this.deps.git.text(root, ['ls-remote', '--tags', remote, `refs/tags/${tag}`], { write: true, timeoutMs: TAGS_TIMEOUT_MS });
       if (r.exitCode === 0) need(r.stdout.trim() !== '' && `A tag ${tag} já existe em ${remote}. Use Buscar no painel Git para trazê-la.`);
       else warnings.push(`Não foi possível consultar ${remote} agora. Se a tag ${tag} já existir lá, o envio será recusado.`);
@@ -269,14 +296,14 @@ export class ReleaseService {
     if (late) warnings.push(`${chosen.branch} está ${plural(late, 'commit', 'commits')} atrás de ${chosen.upstream}. ${target === 'tag' && remote ? 'O envio deve ser recusado: faça Pull antes.' : 'Eles ficam fora desta release.'}`);
     if (partial && files.length > 0) warnings.push(`O commit com a versão fica só em ${branch}; ${chosen.branch} continua com o número atual.`);
 
-    const steps = planSteps({ version, tag, partial, apart, target, remote, branch, remoteBranch: this.remoteBranch(chosen.upstream, remote, branch, partial), path, base: last?.tag ?? base.slice(0, 8), copies, merge: merge && { source: { kind: merge.kind, name: merge.name }, hash: merge.hash }, files });
+    const steps = planSteps({ pull: pull?.base ?? null, version, tag, partial, apart, target, remote, branch, remoteBranch: this.remoteBranch(chosen.upstream, remote, branch, partial), path, base: (partial && last?.tag) || base.slice(0, 8), copies, merge: merge && { source: { kind: merge.kind, name: merge.name }, hash: merge.hash }, files });
     if (steps.length === 0) problems.push(`Não há nada a preparar: a versão já é ${version}. Escolha criar a tag ou desmarque um commit.`);
     return { problems, warnings, steps, partial, path, seen: { head: chosen.head ?? '', last: last?.hash ?? null, source: source?.hash ?? null, apart }, data, branch, tag, copies, base, source: merge && { kind: merge.kind, name: merge.name } };
   }
 
   /** Commits do upstream que faltam na branch, como na última busca. */
-  private async behind(root: string, { head, upstream }: { head: string | null; upstream: string | null }): Promise<number> {
-    return head && upstream ? Number((await this.deps.git.text(root, ['rev-list', '--count', `${head}..refs/remotes/${upstream}`, '--'])).stdout.trim()) : 0;
+  private async behind(root: string, { head, upstream, tip = upstream && `refs/remotes/${upstream}` }: { head: string | null; upstream: string | null; tip?: string | null }): Promise<number> {
+    return head && tip ? Number((await this.deps.git.text(root, ['rev-list', '--count', `${head}..${tip}`, '--'])).stdout.trim()) : 0;
   }
 
   private remoteBranch(upstream: string | null, remote: string | null, branch: string, partial: boolean): string {
@@ -293,7 +320,7 @@ export class ReleaseService {
       if (checked.seen.head !== seen.head || checked.seen.last !== seen.last || checked.seen.source !== seen.source || checked.seen.apart !== seen.apart) return { changed: true, message: CHANGED };
       if (checked.problems.length > 0) return { changed: true, message: checked.problems.join('\n') };
       const { partial, steps, tag, branch, path, base, source, seen: { apart } } = checked;
-      const run: ReleaseRun = { version: request.version, tag, partial, apart, target: request.target, remote: request.target === 'tag' ? request.remote : null, branch, path, base, source, files: request.files, notes: request.notes, steps, commit: partial ? null : base, adjusted: [] };
+      const run: ReleaseRun = { version: request.version, tag, partial, apart, target: request.target, remote: request.target === 'prepare' ? null : request.remote, branch, path, base, source, files: request.files, notes: request.notes, pull: request.target === 'pull' && request.pull ? { ...request.pull, id: null, url: null, checks: null, from: null } : null, steps, commit: partial ? null : base, adjusted: [] };
       const next: ReleaseEntry = { root: location.toplevel, draft, run };
       await this.deps.store.set(key, next);
       return next;
@@ -311,11 +338,44 @@ export class ReleaseService {
     }, publish);
   }
 
+  /** O remoto não aceita envio direto: o que já foi montado passa a ir por um pull request, com a tag só depois do merge. */
+  async toPull(cwd: string, pull: ReleasePullRequest): Promise<ReleaseResult> {
+    const { key, location, entry } = await this.open(cwd);
+    const run = entry?.run;
+    const push = run?.steps.find((s) => s.kind === 'push');
+    if (!run || run.pull || !run.remote || !run.commit || !push || push.state === 'done' || !run.steps.every((s) => isFinal(s.kind) || isDone(s))) return { ok: false, changed: true, message: 'Esta release não está em um ponto que possa ir por pull request.' };
+    const problem = titleProblem(pull.title);
+    if (problem) return { ok: false, changed: false, message: problem };
+    return this.execute(key, location, async () => {
+      const root = location.toplevel;
+      const [commit, branch] = [run.commit!, releaseBranch(run.version)];
+      if (!(await this.reader.commitOf(root, `refs/remotes/${run.remote}/${pull.base}`))) return { changed: false, message: `A branch ${pull.base} não existe em ${run.remote}.` };
+      if (!run.partial) {
+        if (await this.reader.commitOf(root, `refs/heads/${branch}`)) return { changed: false, message: `A branch ${branch} já existe. Exclua-a no painel Git e tente de novo.` };
+        // Na pasta só dela, a branch nova é aberta ali; na do usuário, só é criada.
+        if (run.apart) await this.folder(run);
+        await this.must(run.path, run.apart ? ['switch', '--no-track', '-c', branch, commit] : ['branch', '--no-track', branch, commit]);
+      }
+      // Ela está no commit de antes do merge, e nunca saiu daqui.
+      if ((await this.reader.commitOf(root, `refs/tags/${run.tag}`)) === commit) await this.must(root, ['tag', '-d', run.tag]);
+      const made: ReleaseStep[] = run.partial ? [] : [{ id: 'branch', kind: 'branch', label: `Criar a branch ${branch} com o que foi montado`, command: `git branch ${branch} ${commit.slice(0, 8)}`, remote: false, state: 'done' }];
+      entry.run = {
+        ...run,
+        target: 'pull',
+        branch,
+        pull: { ...pull, id: null, url: null, checks: null, from: run.partial ? null : run.branch },
+        steps: [...run.steps.filter((s) => !isFinal(s.kind) && (run.partial || s.kind !== 'branch')), ...made, ...pullSteps({ remote: run.remote!, branch, tag: run.tag, base: pull.base })],
+      };
+      await this.deps.store.set(key, entry);
+      return entry;
+    }, true);
+  }
+
   stop(cwd: string): Promise<void> {
     return this.open(cwd).then(({ key }) => this.running.get(key)?.abort());
   }
 
-  private async execute(key: string, location: RepoLocation, prepare: () => Promise<ReleaseEntry | { changed: true; message: string }>, publish: boolean): Promise<ReleaseResult> {
+  private async execute(key: string, location: RepoLocation, prepare: () => Promise<ReleaseEntry | { changed: boolean; message: string }>, publish: boolean): Promise<ReleaseResult> {
     if (this.running.has(key)) return { ok: false, changed: false, message: 'A release já está em andamento.' };
     const abort = new AbortController();
     this.running.set(key, abort);
@@ -339,10 +399,10 @@ export class ReleaseService {
         try {
           step.state = await this.perform(location, run, step, before, abort.signal);
         } catch (err) {
-          return this.failed(key, step, save, err instanceof Error ? err.message : String(err), 'failed');
+          return this.failed(key, step, save, err instanceof HostError ? err.fullText : err instanceof Error ? err.message : String(err), 'failed');
         }
         await save();
-        if (step.state === 'conflict') return { ok: true };
+        if (step.state === 'conflict' || step.state === 'waiting') return { ok: true };
       }
       if (run.partial && !run.commit && run.steps.every(isDone)) {
         run.commit = await this.reader.commitOf(run.path, 'HEAD');
@@ -389,9 +449,15 @@ export class ReleaseService {
       case 'version':
         return this.writeVersion(run);
       case 'tag':
-        return this.makeTag(run);
+        return this.makeTag(location, run);
       case 'push':
-        return this.push(run, signal);
+        return run.pull ? this.sendTag(location, run, signal) : this.push(run, signal);
+      case 'send':
+        return this.send(location, run, signal);
+      case 'pull':
+        return this.openPull(location, run, signal);
+      case 'wait':
+        return this.merged(location, run);
     }
   }
 
@@ -407,7 +473,7 @@ export class ReleaseService {
     if (await this.worktree(location, run)) return 'done';
     const root = location.toplevel;
     const path = toGitPath(location, run.path)!;
-    if (run.apart) {
+    if (!ownBranch(run)) {
       await this.must(root, releaseArgs.open(run.branch, path));
       return 'done';
     }
@@ -510,16 +576,54 @@ export class ReleaseService {
     return 'done';
   }
 
-  private async makeTag(run: ReleaseRun): Promise<'done'> {
+  /** Leva a branch da release, com o que tiver sido corrigido nela. */
+  private async send(location: RepoLocation, run: ReleaseRun, signal: AbortSignal): Promise<'done'> {
+    const root = location.toplevel;
+    const commit = await this.reader.commitOf(root, `refs/heads/${run.branch}`);
+    if (!commit) throw new StepError(`A branch ${run.branch} não existe mais. Cancele esta release e monte de novo.`);
+    await this.must(root, releaseArgs.send(run.remote!, run.branch), { timeoutMs: NETWORK_TIMEOUT_MS, signal });
+    run.commit = commit;
+    return 'done';
+  }
+
+  private async openPull(location: RepoLocation, run: ReleaseRun, signal: AbortSignal): Promise<'done'> {
+    const pull = run.pull!;
+    const { id, url } = await this.deps.pulls.open(location.toplevel, { remote: run.remote!, sourceRemote: run.remote!, source: run.branch, target: pull.base, title: pull.title, body: pull.body, draft: false }, signal);
+    run.pull = { ...pull, id, url };
+    return 'done';
+  }
+
+  /** O commit da tag é o que ficou na branch de destino: com squash ou rebase, ele não é nenhum dos enviados. */
+  private async merged(location: RepoLocation, run: ReleaseRun): Promise<ReleaseStep['state']> {
+    const [pull, root, remote] = [run.pull!, location.toplevel, run.remote!];
+    const now = await this.deps.pulls.view(root, remote, pull.id!);
+    run.pull = { ...pull, checks: now.checks?.length ? checksText(now.checks) : null };
+    if (now.state === 'open') return 'waiting';
+    if (now.state === 'closed') throw new StepError('O pull request foi fechado sem merge. Reabra-o na página dele e continue, ou cancele a release.');
+    const ref = `refs/remotes/${remote}/${pull.base}`;
+    await this.must(root, ['fetch', '--no-tags', remote, `+refs/heads/${pull.base}:${ref}`], { timeoutMs: NETWORK_TIMEOUT_MS });
+    if (!now.merged || !(await this.reader.ok(root, ['merge-base', '--is-ancestor', now.merged, ref]))) throw new StepError(`O pull request recebeu o merge, mas o commit dele não está em ${remote}/${pull.base}. Confira a branch de destino e continue.`);
+    run.commit = now.merged;
+    return 'done';
+  }
+
+  private async sendTag(location: RepoLocation, run: ReleaseRun, signal: AbortSignal): Promise<'done'> {
+    await this.must(location.toplevel, releaseArgs.sendTag(run.remote!, run.tag), { timeoutMs: NETWORK_TIMEOUT_MS, signal });
+    return 'done';
+  }
+
+  private async makeTag(location: RepoLocation, run: ReleaseRun): Promise<'done'> {
+    // Com pull request, a pasta da release já pode ter sido removida.
+    const cwd = run.pull ? location.toplevel : run.path;
     if (run.partial && !run.commit) {
       await this.folder(run);
       run.commit = await this.reader.commitOf(run.path, 'HEAD');
     }
     const commit = run.commit!;
-    const existing = await this.reader.commitOf(run.path, `refs/tags/${run.tag}`);
+    const existing = await this.reader.commitOf(cwd, `refs/tags/${run.tag}`);
     if (existing === commit) return 'done';
     if (existing) throw new StepError(`A tag ${run.tag} já existe em outro commit (${existing.slice(0, 8)}) e não será trocada.`);
-    await this.must(run.path, releaseArgs.tag(run.tag, commit), { input: `${run.tag}\n${run.notes ? `\n${run.notes}\n` : ''}` });
+    await this.must(cwd, releaseArgs.tag(run.tag, commit), { input: `${run.tag}\n${run.notes ? `\n${run.notes}\n` : ''}` });
     return 'done';
   }
 
@@ -578,7 +682,7 @@ export class ReleaseService {
       // Depois do merge, que é desfeito dentro dela. Só a pasta que o Git conhece como sendo desta release.
       if (folder && (await this.worktree(location, run))) await this.must(root, ['worktree', 'remove', '--force', toGitPath(location, run.path)!]);
       if (done('tag') && run.commit && (await this.reader.commitOf(root, `refs/tags/${run.tag}`)) === run.commit) await this.must(root, ['tag', '-d', run.tag]);
-      if (run.partial && done('branch') && (await this.reader.commitOf(root, `refs/heads/${run.branch}`))) await this.must(root, ['branch', '-D', run.branch]);
+      if (ownBranch(run) && done('branch') && (await this.reader.commitOf(root, `refs/heads/${run.branch}`))) await this.must(root, ['branch', '-D', run.branch]);
       await this.deps.store.set(key, { ...entry, run: null });
       this.failures.delete(key);
       return { ok: true };

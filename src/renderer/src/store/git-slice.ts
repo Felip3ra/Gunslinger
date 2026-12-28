@@ -43,7 +43,12 @@ export interface GitChoiceOption {
   };
 }
 /** O que aparece no lugar do grafo. */
-export type GitView = GitInquiryView | { kind: 'merge'; path: string } | GitCompareView;
+export type GitView = GitInquiryView | { kind: 'merge'; path: string } | GitCompareView | GitPullsView;
+/** `create`: a branch de um pull request novo. */
+export interface GitPullsView {
+  kind: 'pulls';
+  create: string | null;
+}
 /** `ref` null: um commit; senão, onde a branch ou tag estiver. */
 export interface GitCompareSide {
   ref: Pick<GitRef, 'kind' | 'name'> | null;

@@ -230,6 +230,7 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
           {branch.kind !== 'tag' && !isCurrent && currentRef && item(`Juntar com ${currentRef.name}…`, () => askJoin(tabKey, branch, currentRef), busy || !!status.ongoing || bisecting, 'merge / rebase')}
           {!isCurrent && status.head && item(`Comparar com ${status.branch ?? 'o commit atual'}`, () => useStore.getState().updateGit(tabKey, { view: { kind: 'compare', from: currentRef ? sideOf(currentRef) : { ref: null, hash: status.head! }, to: sideOf(branch) } }), false, 'diff')}
           {branch.kind === 'tag' && status.remotes.map((remote) => item(`Enviar para ${remote}`, () => void runGit(tabKey, { type: 'pushTag', name: branch.name, remote }), busy, 'push'))}
+          {branch.kind === 'branch' && status.remotes.length > 0 && item('Abrir pull request…', () => useStore.getState().updateGit(tabKey, { view: { kind: 'pulls', create: branch.name } }), false)}
           {item('Criar branch aqui…', () => open({ kind: 'branch', start: branch.hash }), busy, 'branch')}
           {branch.kind !== 'tag' && item('Criar tag aqui…', () => open({ kind: 'tag', start: branch.hash }), busy, 'tag')}
           {branch.kind === 'branch' && !isCurrent && item('Abrir em outra pasta (worktree)…', () => open({ kind: 'worktree', branch: branch.name }), busy || worktrees.some((w) => w.branch === branch.name), 'worktree add')}

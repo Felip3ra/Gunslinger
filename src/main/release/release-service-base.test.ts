@@ -118,7 +118,7 @@ describe('branch escolhida para a release', () => {
     expect((await t.service.check(repo.dir, { ...wanted, branch: 'sumiu' })).problems).toContain('A branch sumiu não existe mais.');
     repo.git('checkout', '-q', '--', 'total.txt');
     repo.git('switch', '-q', 'main');
-    const draft = { branch: 'main', start: null, source: null, opened: [], selected: [], left: [], version: null, files: null, intro: '', notes: [], target: 'tag' as const, remote: null };
+    const draft = { branch: 'main', start: null, source: null, opened: [], selected: [], left: [], version: null, files: null, intro: '', notes: [], target: 'tag' as const, remote: null, pull: { base: null, title: null, body: null } };
     expect(await t.service.start(repo.dir, wanted, draft, seen)).toMatchObject({ ok: false, changed: true });
     repo.git('switch', '-q', 'develop');
     const other = join(repo.base, 'outra');

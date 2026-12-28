@@ -2964,3 +2964,73 @@ button.icon:focus-visible {
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
+.pulls,
+.pull-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pulls {
+  flex: 1;
+  min-height: 60px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pulls > li + li {
+  border-top: 1px solid var(--border);
+}
+.pull-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.pull-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pull-branches {
+  flex-basis: 100%;
+  padding-left: 22px;
+  color: var(--text-muted);
+}
+.pull-body {
+  padding: 0 8px 8px 30px;
+}
+.pull-checks li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.pull-check {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+.pull-check.pass {
+  color: var(--success);
+}
+.pull-check.fail {
+  color: var(--danger);
+}
+.pull-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0;
+}
+.pull-form > label:not(.pull-draft) {
+  display: grid;
+  gap: 4px;
+}
+.pull-form textarea {
+  resize: vertical;
+}

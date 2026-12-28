@@ -156,7 +156,7 @@ describe('notas', () => {
 });
 
 describe('etapas', () => {
-  const base: StepsInput = { version: '1.4.1', tag: 'v1.4.1', partial: true, apart: false, target: 'tag', remote: 'origin', branch: 'release/1.4.1', remoteBranch: 'release/1.4.1', path: 'C:\\loja-release-1.4.1', base: 'v1.4.0', copies: [commit(1, 'fix: a'), commit(2, 'Merge b', [], [])], merge: null, files: ['package.json'] };
+  const base: StepsInput = { version: '1.4.1', tag: 'v1.4.1', partial: true, apart: false, target: 'tag', remote: 'origin', branch: 'release/1.4.1', remoteBranch: 'release/1.4.1', path: 'C:\\loja-release-1.4.1', base: 'v1.4.0', copies: [commit(1, 'fix: a'), commit(2, 'Merge b', [], [])], merge: null, pull: null, files: ['package.json'] };
 
   it('parcial com tag: tudo local antes, e só o envio sai do computador', () => {
     const steps = planSteps(base);

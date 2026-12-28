@@ -8,6 +8,7 @@ export function registerReleaseHandlers(ipc: IpcRegistry, { release }: { release
   ipc.handle('release:check', ({ cwd, request }) => release.check(cwd, request));
   ipc.handle('release:start', ({ cwd, request, draft, seen }) => release.start(cwd, request, draft, seen));
   ipc.handle('release:resume', ({ cwd, publish, head }) => release.resume(cwd, publish, head));
+  ipc.handle('release:toPull', ({ cwd, pull }) => release.toPull(cwd, pull));
   ipc.handle('release:stop', ({ cwd }) => release.stop(cwd));
   ipc.handle('release:cancel', ({ cwd, seen, merge }) => release.cancel(cwd, seen, merge));
   ipc.handle('release:finish', ({ cwd, removeFolder }) => release.finish(cwd, removeFolder));
