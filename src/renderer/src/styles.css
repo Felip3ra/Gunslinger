@@ -1908,7 +1908,8 @@ button.danger {
 }
 .git-right > .git-local {
   flex: 3;
-  min-height: 250px;
+  /* Cabem os três grupos com poucos arquivos: arrastar entre eles não exige rolar. */
+  min-height: 280px;
 }
 .git-right > .git-diff {
   flex: 2;
@@ -2221,7 +2222,7 @@ button.danger {
   .git-columns.branches-off {
     grid-template-columns: minmax(0, 1fr);
     /* Baixo demais para tudo: a área rola, em vez de espremer as listas. */
-    grid-template-rows: minmax(130px, 2fr) minmax(400px, 4fr);
+    grid-template-rows: minmax(115px, 2fr) minmax(430px, 4fr);
   }
   .git-columns.branches-auto > .git-branches {
     display: none;

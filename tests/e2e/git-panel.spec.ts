@@ -71,6 +71,8 @@ test('arquivos: diff, preparar, arrastar, hook que recusa, commit e descarte', a
   commitAll(repo, 'segundo');
   app = await launch();
   const { page } = app;
+  // Tela de notebook: os grupos precisam caber juntos para arrastar entre eles.
+  await app.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 768));
   await openPanel(page);
 
   // Alterações feitas por fora aparecem sozinhas.
