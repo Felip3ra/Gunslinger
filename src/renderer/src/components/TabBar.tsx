@@ -1,3 +1,4 @@
+import { ChevronDown, Shield } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EMPTY, useStore } from '../store';
 import { panesOf } from '../layout/layout';
@@ -6,63 +7,32 @@ import { canElevate, openElevated } from '../elevation';
 import { menuAt, type MenuAt } from './ContextMenu';
 import { TabMenu } from './TabMenu';
 import { ProfileIcon } from './ProfileIcon';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 
-/** Largura mínima do menu (ver `.menu` no CSS), para ele não sair pela borda direita da janela. */
-const MENU_MIN_WIDTH = 220;
-
-function NewTabMenu({ anchor, onClose }: { anchor: { left: number; top: number }; onClose: () => void }): JSX.Element {
+function NewTabMenu(): JSX.Element {
   const allProfiles = useStore((s) => s.profiles);
   const profiles = useMemo(() => allProfiles.filter((p) => !p.hidden), [allProfiles]);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onDown = (e: MouseEvent): void => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
-
   return (
-    <div className="menu" ref={ref} role="menu" data-testid="new-tab-menu" style={{ left: anchor.left, top: anchor.top }}>
-      {profiles.map((p) => (
-        <div key={p.id} className="menu-row">
-          <button
-            role="menuitem"
-            className="menu-item"
-            disabled={!p.available}
-            title={p.available ? p.executable : 'Executável não encontrado'}
-            onClick={() => {
-              onClose();
-              void openTab({ profileId: p.id });
-            }}
-          >
-            <ProfileIcon icon={p.icon} color={p.color} data={p.iconData} />
-            <span>{p.name}</span>
-          </button>
-          {canElevate(p) && (
-            <button
-              role="menuitem"
-              className="menu-admin"
-              aria-label={`${p.name} como administrador`}
-              title="Abrir como administrador"
-              onClick={() => {
-                onClose();
-                void openElevated(p.id);
-              }}
-            >
-              🛡 Admin
-            </button>
-          )}
-        </div>
-      ))}
-    </div>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger className="newtab-button" aria-label="Escolher perfil" title="Escolher perfil" data-testid="new-tab-menu-button">
+        <ChevronDown size={14} aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent data-testid="new-tab-menu">
+        {profiles.map((p) => (
+          <div key={p.id} className="menu-row">
+            <DropdownMenuItem disabled={!p.available} title={p.available ? p.executable : 'Executável não encontrado'} onSelect={() => void openTab({ profileId: p.id })}>
+              <ProfileIcon icon={p.icon} color={p.color} data={p.iconData} />
+              <span>{p.name}</span>
+            </DropdownMenuItem>
+            {canElevate(p) && (
+              <DropdownMenuItem aria-label={`${p.name} como administrador`} title="Abrir como administrador" onSelect={() => void openElevated(p.id)}>
+                <Shield size={14} aria-hidden /> Admin
+              </DropdownMenuItem>
+            )}
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -76,20 +46,8 @@ export function TabBar(): JSX.Element {
   const hostList = useStore((s) => s.config?.hosts.hosts ?? EMPTY);
   const hostsById = useMemo(() => new Map(hostList.map((h) => [h.id, h])), [hostList]);
   const activate = useStore((s) => s.activate);
-  // Posição do menu de perfis: logo abaixo dos botões de nova aba (o menu é fixo na janela, porque
-  // dentro da barra ele seria cortado).
-  const [menuAnchor, setMenuAnchor] = useState<{ left: number; top: number } | null>(null);
   const [tabMenu, setTabMenu] = useState<{ groupId: string; at: MenuAt } | null>(null);
-  const newTabRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
-  const toggleMenu = (): void => {
-    const rect = newTabRef.current?.getBoundingClientRect();
-    setMenuAnchor((current) =>
-      current || !rect
-        ? null
-        : { left: Math.max(4, Math.min(rect.left, window.innerWidth - MENU_MIN_WIDTH - 8)), top: rect.bottom + 2 },
-    );
-  };
   // Com muitas abas a barra rola: a aba ativa (nova ou escolhida pelo teclado) é trazida para a área visível.
   useEffect(() => {
     tabsRef.current?.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -173,14 +131,11 @@ export function TabBar(): JSX.Element {
         );
       })}
       </div>
-      <div className="newtab" ref={newTabRef}>
+      <div className="newtab">
         <button className="newtab-button" aria-label="Nova aba" title="Nova aba" onClick={() => void openTab()}>
           +
         </button>
-        <button className="newtab-button" aria-label="Escolher perfil" title="Escolher perfil" data-testid="new-tab-menu-button" onClick={toggleMenu}>
-          ▾
-        </button>
-        {menuAnchor && <NewTabMenu anchor={menuAnchor} onClose={() => setMenuAnchor(null)} />}
+        <NewTabMenu />
       </div>
       {tabMenu && <TabMenu {...tabMenu} onClose={() => setTabMenu(null)} />}
       <button

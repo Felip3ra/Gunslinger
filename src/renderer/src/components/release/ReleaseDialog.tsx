@@ -10,6 +10,7 @@ import { FinishPage } from './FinishPage';
 import { NotesPage } from './NotesPage';
 import { RunView } from './RunView';
 import { VersionPage } from './VersionPage';
+import { Modal } from '../ui/modal';
 
 const TITLES: Record<ReleasePage, string> = { commits: 'Commits', version: 'Versão', notes: 'Notas', finish: 'Conferir' };
 
@@ -65,39 +66,33 @@ function Body({ window: w }: { window: ReleaseWindow }): JSX.Element {
   useBlockUnarmedKeys(true, armed);
   useEffect(() => {
     root.current?.focus();
-    const onKey = (e: KeyboardEvent): void => {
-      // Uma pergunta por cima fica com a tecla.
-      if (e.key !== 'Escape' || useStore.getState().dialog) return;
-      e.preventDefault();
-      e.stopPropagation();
-      closeRelease();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
   const { view, draft, error, notice } = w;
   return (
-    <div className="modal-backdrop">
-      <div ref={root} tabIndex={-1} className="modal release" role="dialog" aria-modal="true" aria-labelledby="release-title" data-testid="release">
-        <header className="release-header">
-          <h2 id="release-title">{view?.run ? `Release ${view.run.version}` : 'Nova release'}</h2>
-          {view && (
-            <small data-testid="release-from">
-              {view.name} · {view.branch ?? 'sem branch'} · {view.last ? `última versão ${view.last.tag}` : 'nenhuma versão lançada'}
-            </small>
-          )}
-          <button aria-label="Fechar" title="Fechar (a montagem fica salva)" onClick={closeRelease}>
-            ×
-          </button>
-        </header>
-        {notice && (
-          <p className="git-warning" role="alert" data-testid="release-notice">
-            {notice}
-          </p>
-        )}
-        {error ? <p role="alert">{error}</p> : !view || !draft ? <p role="status">Lendo o repositório…</p> : view.run ? <RunView run={view.run} busy={w.busy} /> : <Assemble window={w} />}
-      </div>
-    </div>
+    <Modal
+      ref={root}
+      testId="release"
+      size="large"
+      className="release"
+      title={view?.run ? `Release ${view.run.version}` : 'Nova release'}
+      subtitle={
+        view && (
+          <small data-testid="release-from">
+            {view.name} · {view.branch ?? 'sem branch'} · {view.last ? `última versão ${view.last.tag}` : 'nenhuma versão lançada'}
+          </small>
+        )
+      }
+      onClose={closeRelease}
+      closeLabel="Fechar"
+      closeTitle="Fechar (a montagem fica salva)"
+    >
+      {notice && (
+        <p className="git-warning" role="alert" data-testid="release-notice">
+          {notice}
+        </p>
+      )}
+      {error ? <p role="alert">{error}</p> : !view || !draft ? <p role="status">Lendo o repositório…</p> : view.run ? <RunView run={view.run} busy={w.busy} /> : <Assemble window={w} />}
+    </Modal>
   );
 }
 

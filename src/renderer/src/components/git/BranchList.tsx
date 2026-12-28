@@ -10,6 +10,7 @@ import type { GitForm } from '../../store/git-slice';
 import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { refDrag } from './ref-drag';
 import { StashMenu } from './StashMenu';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 
 /** Mostradas por grupo; com mais que isso, a busca é o caminho. */
 const MAX_ROWS = 200;
@@ -48,12 +49,10 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
     return menuAt(e.clientX || e.clientY ? e : { clientX: box.left + 12, clientY: box.bottom });
   };
   const item = (label: string, run: () => void, disabled = busy): JSX.Element => (
-    <button
+    <DropdownMenuItem
       key={label}
-      role="menuitem"
-      className="menu-item"
       disabled={disabled}
-      onClick={() => {
+      onSelect={() => {
         setMenu(null);
         setRemoteMenu(null);
         setTreeMenu(null);
@@ -62,7 +61,7 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
       }}
     >
       {label}
-    </button>
+    </DropdownMenuItem>
   );
   const branch = menu?.branch;
   const isCurrent = branch?.kind === 'branch' && branch.name === status.branch;

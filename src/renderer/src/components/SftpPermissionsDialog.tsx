@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { modeToOctal, modeToText, parseOctal, type ChmodScope } from '@shared/sftp';
 import { api } from '../api';
 import { refresh } from '../sftp';
 import { useStore } from '../store';
 import type { SftpPermissionsRequest } from '../store/sftp-slice';
+import { Modal } from './ui/modal';
 
 const WHO = [
   ['Dono', 6],
@@ -22,13 +23,6 @@ function PermissionsForm({ request }: { request: SftpPermissionsRequest }): JSX.
   const [error, setError] = useState<string | null>(null);
   const mode = parseOctal(octal);
   const close = (): void => useStore.setState({ sftpPermissions: null });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   const save = async (): Promise<void> => {
     const panelId = useStore.getState().sftpPanels[request.tabKey]?.panelId;
@@ -40,18 +34,7 @@ function PermissionsForm({ request }: { request: SftpPermissionsRequest }): JSX.
   };
 
   return (
-    <form
-      className="modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="sftp-permissions-title"
-      data-testid="sftp-permissions"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <h2 id="sftp-permissions-title">Permissões</h2>
+    <Modal testId="sftp-permissions" title="Permissões" onClose={close} onSubmit={() => void save()}>
       <p className="hint">{request.paths.length === 1 ? request.paths[0] : `${request.paths.length} itens`}</p>
       {WHO.map(([who, shift]) => (
         <div key={who} className="permission-row">
@@ -97,7 +80,7 @@ function PermissionsForm({ request }: { request: SftpPermissionsRequest }): JSX.
           Aplicar
         </button>
       </div>
-    </form>
+    </Modal>
   );
 }
 
@@ -105,8 +88,6 @@ export function SftpPermissionsDialog(): JSX.Element | null {
   const request = useStore((s) => s.sftpPermissions);
   if (!request) return null;
   return (
-    <div className="modal-backdrop">
-      <PermissionsForm request={request} />
-    </div>
+    <PermissionsForm request={request} />
   );
 }

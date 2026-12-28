@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { TestCaseResult } from '@shared/test-results';
 import { joinWindows } from '@shared/project-runnables';
 import { activeTab, useStore } from '../store';
 import { openFileLink } from '../terminal/file-links';
 import { cancelTests, runTests, testTargets } from '../tests';
+import { Modal } from './ui/modal';
 
 const STACK_LINK = /(?:in\s+)?((?:[A-Za-z]:[\\/]|\.{0,2}[\\/]?)[^\s:()]+\.\w+):(?:line\s+)?(\d+)(?::(\d+))?/;
 
@@ -62,15 +63,6 @@ export function TestsPanel(): JSX.Element | null {
   const [onlyFailures, setOnlyFailures] = useState(false);
   const [showOutput, setShowOutput] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !useStore.getState().dialog) useStore.setState({ testsOpen: false });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
-
   if (!open) return null;
   const close = (): void => useStore.setState({ testsOpen: false });
   const target = targets[selected];
@@ -79,67 +71,59 @@ export function TestsPanel(): JSX.Element | null {
   const failures = run?.result?.tests.filter((t) => t.outcome === 'failed').map((t) => t.filterName) ?? [];
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal settings" role="dialog" aria-modal="true" aria-label="Executor de testes" data-testid="tests-panel">
-        <header className="settings-header">
-          <h2>Executor de testes{project ? `: ${project.name}` : ''}</h2>
-          <button aria-label="Fechar executor de testes" onClick={close}>
-            ×
+    <Modal testId="tests-panel" size="panel" title={`Executor de testes${project ? `: ${project.name}` : ''}`} onClose={close} closeLabel="Fechar executor de testes">
+      {!project && <p className="empty">Abra um projeto para rodar os testes dele.</p>}
+      {project && targets.length === 0 && <p className="empty">Nenhum projeto de testes .NET nem pacote Node com Vitest/Jest encontrado.</p>}
+      {project && targets.length > 0 && (
+        <div className="tests-toolbar">
+          <select aria-label="Alvo de teste" value={selected} onChange={(e) => setSelected(Number(e.target.value))}>
+            {targets.map((t, i) => (
+              <option key={t.label} value={i}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          {run?.running ? (
+            <button onClick={() => void cancelTests()}>Cancelar</button>
+          ) : (
+            <>
+              <button className="primary" onClick={() => target && void runTests(project.id, target.target)}>
+                Rodar
+              </button>
+              <button disabled={failures.length === 0} onClick={() => run && void runTests(project.id, run.target, failures)}>
+                Rodar só as falhas
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {run && (
+        <section className="tests-result">
+          <p className="tests-summary" data-testid="tests-summary">
+            {run.running
+              ? 'Executando…'
+              : run.cancelled
+                ? 'Cancelado'
+                : run.result
+                  ? `${run.result.failed} com falha, ${run.result.passed} aprovado(s), ${run.result.skipped} ignorado(s)`
+                  : (run.error ?? '')}
+          </p>
+          {run.result && (
+            <label className="checkline">
+              <input type="checkbox" checked={onlyFailures} onChange={(e) => setOnlyFailures(e.target.checked)} /> Só falhas
+            </label>
+          )}
+          <ul className="test-list">
+            {tests.map((t) => (
+              <TestRow key={t.name} test={t} baseDir={baseDir} onRunOnly={() => project && void runTests(project.id, run.target, [t.filterName])} />
+            ))}
+          </ul>
+          <button className="link small" onClick={() => setShowOutput(!showOutput)}>
+            {showOutput ? 'Ocultar saída' : 'Mostrar saída'}
           </button>
-        </header>
-        {!project && <p className="empty">Abra um projeto para rodar os testes dele.</p>}
-        {project && targets.length === 0 && <p className="empty">Nenhum projeto de testes .NET nem pacote Node com Vitest/Jest encontrado.</p>}
-        {project && targets.length > 0 && (
-          <div className="tests-toolbar">
-            <select aria-label="Alvo de teste" value={selected} onChange={(e) => setSelected(Number(e.target.value))}>
-              {targets.map((t, i) => (
-                <option key={t.label} value={i}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-            {run?.running ? (
-              <button onClick={() => void cancelTests()}>Cancelar</button>
-            ) : (
-              <>
-                <button className="primary" onClick={() => target && void runTests(project.id, target.target)}>
-                  Rodar
-                </button>
-                <button disabled={failures.length === 0} onClick={() => run && void runTests(project.id, run.target, failures)}>
-                  Rodar só as falhas
-                </button>
-              </>
-            )}
-          </div>
-        )}
-        {run && (
-          <section className="tests-result">
-            <p className="tests-summary" data-testid="tests-summary">
-              {run.running
-                ? 'Executando…'
-                : run.cancelled
-                  ? 'Cancelado'
-                  : run.result
-                    ? `${run.result.failed} com falha, ${run.result.passed} aprovado(s), ${run.result.skipped} ignorado(s)`
-                    : (run.error ?? '')}
-            </p>
-            {run.result && (
-              <label className="checkline">
-                <input type="checkbox" checked={onlyFailures} onChange={(e) => setOnlyFailures(e.target.checked)} /> Só falhas
-              </label>
-            )}
-            <ul className="test-list">
-              {tests.map((t) => (
-                <TestRow key={t.name} test={t} baseDir={baseDir} onRunOnly={() => project && void runTests(project.id, run.target, [t.filterName])} />
-              ))}
-            </ul>
-            <button className="link small" onClick={() => setShowOutput(!showOutput)}>
-              {showOutput ? 'Ocultar saída' : 'Mostrar saída'}
-            </button>
-            {showOutput && <pre className="dialog-detail tests-output">{run.output}</pre>}
-          </section>
-        )}
-      </div>
-    </div>
+          {showOutput && <pre className="dialog-detail tests-output">{run.output}</pre>}
+        </section>
+      )}
+    </Modal>
   );
 }

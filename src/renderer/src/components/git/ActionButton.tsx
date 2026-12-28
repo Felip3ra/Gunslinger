@@ -4,6 +4,7 @@ import { api } from '../../api';
 import { copyText, insertCommand } from '../../git';
 import { useStore } from '../../store';
 import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 
 interface Props {
   tabKey: string;
@@ -56,26 +57,22 @@ export function ActionButton({ tabKey, action, onRun, disabled, title, className
           {menu.insert && <small className="git-menu-command">Na linha de comando, o Git pergunta trecho por trecho: {menu.insert}</small>}
           {menu.command && (
             <>
-              <button
-                role="menuitem"
-                className="menu-item"
-                onClick={() => {
+              <DropdownMenuItem
+                onSelect={() => {
                   setMenu(null);
                   void insertCommand(tabKey, menu.action);
                 }}
               >
                 Inserir na linha de comando
-              </button>
-              <button
-                role="menuitem"
-                className="menu-item"
-                onClick={() => {
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
                   setMenu(null);
                   copyText(menu.command!);
                 }}
               >
                 Copiar comando
-              </button>
+              </DropdownMenuItem>
             </>
           )}
         </ContextMenu>

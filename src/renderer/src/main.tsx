@@ -1,10 +1,12 @@
 import '@xterm/xterm/css/xterm.css';
 import '@fontsource-variable/geist';
 import './styles.css';
+import './tailwind.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { compileRules } from '@shared/log-highlight';
 import { App } from './App';
+import { setFocusFallback } from './components/ui/focus-return';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { installErrorReporting, reportError } from './report-error';
 import { installGlobalShortcuts } from './actions';
@@ -134,6 +136,10 @@ async function bootstrap(): Promise<void> {
     else if (s.projectAnalyses !== prev.projectAnalyses && s.activeKey) autocomplete.onOutput(s.activeKey);
   });
   installGlobalShortcuts();
+  setFocusFallback(() => {
+    const key = useStore.getState().activeKey;
+    if (key) terminals.focus(key);
+  });
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

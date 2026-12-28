@@ -17,6 +17,7 @@ import { openGitForActive, openSftpTab, openSshTab, openTab } from '../tabs';
 import { describeTunnel } from '@shared/tunnels';
 import { isTunnelOn, toggleTunnel } from '../tunnels';
 import { terminals } from '../terminal/terminal-registry';
+import { PaletteDialog, PaletteInput } from './ui/palette-dialog';
 
 type Kind = 'Comando' | 'Script' | 'Projeto' | 'Ação' | 'Perfil' | 'Host';
 
@@ -283,60 +284,50 @@ function OpenPalette(): JSX.Element {
   };
 
   return (
-    <div
-      className="modal-backdrop palette-backdrop"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
-    >
-      <div className="palette" role="dialog" aria-label="Paleta de comandos" data-testid="palette">
-        <input
-          ref={inputRef}
-          className="palette-input"
-          placeholder="Buscar comandos, scripts, projetos e ações"
-          aria-label="Buscar na paleta"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              e.stopPropagation();
-              close();
-            } else if (e.key === 'ArrowDown') {
-              e.preventDefault();
-              setSelected((s) => Math.min(s + 1, results.length - 1));
-            } else if (e.key === 'ArrowUp') {
-              e.preventDefault();
-              setSelected((s) => Math.max(s - 1, 0));
-            } else if (e.key === 'Enter') {
-              e.preventDefault();
-              activate(selected, e.shiftKey ? 'insert' : 'execute');
-            }
-          }}
-        />
-        <div className="palette-list" role="listbox" ref={listRef}>
-          {results.length === 0 && <p className="empty">Nenhum resultado</p>}
-          {results.map((r, i) => (
-            <div
-              key={r.item.id}
-              role="option"
-              aria-selected={i === selected}
-              aria-disabled={!!r.item.disabled}
-              className={`palette-item ${i === selected ? 'selected' : ''} ${r.item.disabled ? 'disabled' : ''}`}
-              data-testid="palette-item"
-              title={r.item.disabled ?? r.item.detail}
-              onMouseEnter={() => setSelected(i)}
-              onClick={() => activate(i, 'execute')}
-            >
-              <span className="palette-kind">{r.item.kind}</span>
-              <span className="palette-title">
-                <Highlighted text={r.item.title} indexes={r.titleIndexes} />
-                {r.item.disabled && <em className="hint"> — {r.item.disabled}</em>}
-              </span>
-              <span className="palette-secondary">{r.item.secondary || r.item.detail}</span>
-              {r.item.shortcut && <kbd>{r.item.shortcut}</kbd>}
-            </div>
-          ))}
-        </div>
+    <PaletteDialog label="Paleta de comandos" testId="palette" onClose={close}>
+      <PaletteInput
+        ref={inputRef}
+        placeholder="Buscar comandos, scripts, projetos e ações"
+        aria-label="Buscar na paleta"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setSelected((s) => Math.min(s + 1, results.length - 1));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setSelected((s) => Math.max(s - 1, 0));
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            activate(selected, e.shiftKey ? 'insert' : 'execute');
+          }
+        }}
+      />
+      <div className="palette-list" role="listbox" ref={listRef}>
+        {results.length === 0 && <p className="empty">Nenhum resultado</p>}
+        {results.map((r, i) => (
+          <div
+            key={r.item.id}
+            role="option"
+            aria-selected={i === selected}
+            aria-disabled={!!r.item.disabled}
+            className={`palette-item ${i === selected ? 'selected' : ''} ${r.item.disabled ? 'disabled' : ''}`}
+            data-testid="palette-item"
+            title={r.item.disabled ?? r.item.detail}
+            onMouseEnter={() => setSelected(i)}
+            onClick={() => activate(i, 'execute')}
+          >
+            <span className="palette-kind">{r.item.kind}</span>
+            <span className="palette-title">
+              <Highlighted text={r.item.title} indexes={r.titleIndexes} />
+              {r.item.disabled && <em className="hint"> — {r.item.disabled}</em>}
+            </span>
+            <span className="palette-secondary">{r.item.secondary || r.item.detail}</span>
+            {r.item.shortcut && <kbd>{r.item.shortcut}</kbd>}
+          </div>
+        ))}
       </div>
-    </div>
+    </PaletteDialog>
   );
 }

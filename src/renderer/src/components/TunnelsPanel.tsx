@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
 import type { Host, TunnelRule } from '@shared/model';
 import { describeTunnel, formatBytes, isLoopback, TUNNEL_KIND_LABELS, type TunnelStatus } from '@shared/tunnels';
 import { EMPTY, useStore } from '../store';
 import { newTunnel } from '../store/tunnels-slice';
 import { deleteTunnel, isTunnelOn, toggleTunnel } from '../tunnels';
+import { Modal } from './ui/modal';
 
 const STATUS_LABELS: Record<TunnelStatus, string> = { stopped: 'Parado', connecting: 'Conectando…', active: 'Ativo', error: 'Erro' };
 
@@ -73,34 +73,17 @@ export function HostTunnels({ host }: { host: Pick<Host, 'id' | 'name'> }): JSX.
 export function TunnelsPanel(): JSX.Element | null {
   const open = useStore((s) => s.overlay === 'tunnels');
   const hosts = useStore((s) => s.config?.hosts.hosts ?? EMPTY);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent): void => {
-      const s = useStore.getState();
-      if (e.key === 'Escape' && !s.dialog && !s.tunnelDialog && s.sshPrompts.length === 0) useStore.setState({ overlay: null });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
   if (!open) return null;
   return (
-    <div className="modal-backdrop">
-      <div className="modal settings" role="dialog" aria-modal="true" aria-label="Túneis SSH" data-testid="tunnels-panel">
-        <header className="settings-header">
-          <h2>Túneis SSH</h2>
-          <button aria-label="Fechar túneis" onClick={() => useStore.setState({ overlay: null })}>
-            ×
-          </button>
-        </header>
-        <p className="hint">Um túnel ligado mantém a conexão com o host mesmo sem aba aberta. Nada é religado sozinho ao reabrir o app.</p>
-        {hosts.length === 0 && <p className="empty">Cadastre um host SSH no painel lateral para criar túneis.</p>}
-        {hosts.map((h) => (
-          <section key={h.id}>
-            <h3>{h.name}</h3>
-            <HostTunnels host={h} />
-          </section>
-        ))}
-      </div>
-    </div>
+    <Modal testId="tunnels-panel" size="panel" title="Túneis SSH" onClose={() => useStore.setState({ overlay: null })} closeLabel="Fechar túneis">
+      <p className="hint">Um túnel ligado mantém a conexão com o host mesmo sem aba aberta. Nada é religado sozinho ao reabrir o app.</p>
+      {hosts.length === 0 && <p className="empty">Cadastre um host SSH no painel lateral para criar túneis.</p>}
+      {hosts.map((h) => (
+        <section key={h.id}>
+          <h3>{h.name}</h3>
+          <HostTunnels host={h} />
+        </section>
+      ))}
+    </Modal>
   );
 }

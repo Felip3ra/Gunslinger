@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Workspace, WorkspaceLayout, WorkspacePane } from '@shared/model';
 import { isPluginItem } from '@shared/plugins';
 import { panesOfLayout } from '@shared/workspaces';
 import { api } from '../api';
 import { confirmDialog, EMPTY, useStore } from '../store';
 import { captureOpenTabs, openWorkspace, saveWorkspace } from '../workspaces';
+import { Modal } from './ui/modal';
 
 const close = (): void => useStore.setState({ workspacesDialog: null });
 
@@ -22,14 +23,11 @@ function SaveForm(): JSX.Element {
   const [name, setName] = useState('');
   const tabs = useStore((s) => s.groups.length);
   return (
-    <form
-      className="modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Salvar workspace"
-      data-testid="workspace-save"
-      onSubmit={async (e) => {
-        e.preventDefault();
+    <Modal
+      testId="workspace-save"
+      title="Salvar abas como workspace"
+      onClose={close}
+      onSubmit={async () => {
         if (!name.trim()) return;
         if (await saveWorkspace({ id: crypto.randomUUID(), name: name.trim(), tabs: captureOpenTabs() })) {
           useStore.getState().pushNotice('info', `Workspace "${name.trim()}" salvo com ${tabs} aba(s).`);
@@ -37,7 +35,6 @@ function SaveForm(): JSX.Element {
         }
       }}
     >
-      <h2>Salvar abas como workspace</h2>
       <label className="field">
         <span>Nome</span>
         <input
@@ -59,7 +56,7 @@ function SaveForm(): JSX.Element {
           Salvar
         </button>
       </div>
-    </form>
+    </Modal>
   );
 }
 
@@ -68,19 +65,16 @@ function Editor({ initial }: { initial: Workspace }): JSX.Element {
   const profiles = useStore((s) => s.profiles);
   const hosts = useStore((s) => s.config?.hosts.hosts ?? EMPTY);
   return (
-    <form
-      className="modal wide"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Editar workspace"
-      data-testid="workspace-editor"
-      onSubmit={async (e) => {
-        e.preventDefault();
+    <Modal
+      testId="workspace-editor"
+      size="wide"
+      title="Editar workspace"
+      onClose={close}
+      onSubmit={async () => {
         if (await saveWorkspace({ ...draft, name: draft.name.trim() || initial.name }))
           useStore.setState({ workspacesDialog: 'list' });
       }}
     >
-      <h2>Editar workspace</h2>
       <label className="field">
         <span>Nome</span>
         <input
@@ -178,7 +172,7 @@ function Editor({ initial }: { initial: Workspace }): JSX.Element {
           Salvar
         </button>
       </div>
-    </form>
+    </Modal>
   );
 }
 
@@ -187,14 +181,7 @@ function List(): JSX.Element {
   const fromPlugins = useStore((s) => s.plugins?.contributions.workspaces ?? EMPTY);
   const workspaces = useMemo(() => [...own, ...fromPlugins], [own, fromPlugins]);
   return (
-    <div
-      className="modal wide"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Workspaces"
-      data-testid="workspaces-list"
-    >
-      <h2>Workspaces</h2>
+    <Modal testId="workspaces-list" size="wide" title="Workspaces" onClose={close}>
       {workspaces.length === 0 && (
         <p className="empty">Nenhum workspace salvo. Monte as abas e use "Salvar abas atuais".</p>
       )}
@@ -242,30 +229,13 @@ function List(): JSX.Element {
           Salvar abas atuais
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 
 export function WorkspacesDialog(): JSX.Element | null {
   const dialog = useStore((s) => s.workspacesDialog);
-  useEffect(() => {
-    if (!dialog) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !useStore.getState().dialog) close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [dialog]);
   if (!dialog) return null;
-  return (
-    <div className="modal-backdrop">
-      {dialog === 'list' ? (
-        <List />
-      ) : dialog === 'save' ? (
-        <SaveForm />
-      ) : (
-        <Editor key={dialog.id} initial={dialog} />
-      )}
-    </div>
-  );
+  if (dialog === 'list') return <List />;
+  return dialog === 'save' ? <SaveForm /> : <Editor key={dialog.id} initial={dialog} />;
 }

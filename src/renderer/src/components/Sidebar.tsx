@@ -9,6 +9,8 @@ import { confirmDialog, useStore, EMPTY } from '../store';
 import { matchesFilter } from '@shared/text';
 import { ContextMenu, menuAt, type MenuAt } from './ContextMenu';
 import { HostsSection } from './HostsSection';
+import { DropdownMenuItem } from './ui/dropdown-menu';
+import { Modal } from './ui/modal';
 
 export function newCommand(partial: Partial<SavedCommand> = {}): SavedCommand {
   return {
@@ -62,16 +64,14 @@ export function CommandRow({
     >
       {menu && (
         <ContextMenu at={menu} onClose={() => setMenu(null)} testId="command-menu">
-          <button
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
+          <DropdownMenuItem
+            onSelect={() => {
               setMenu(null);
               useStore.setState({ runIn: command });
             }}
           >
             Executar em…
-          </button>
+          </DropdownMenuItem>
         </ContextMenu>
       )}
       <div className="command-main">
@@ -265,35 +265,33 @@ export function Sidebar({ projectSection }: { projectSection?: ReactNode }): JSX
         </Group>
       ))}
       {renaming && (
-        <div className="modal-backdrop">
-          <form
-            className="modal"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const result = await api.invoke('commands:renameCategory', renaming);
-              if (!result.ok) useStore.getState().pushNotice('error', result.error);
-              setRenaming(null);
-            }}
-          >
-            <h2>Renomear categoria</h2>
-            <label className="field">
-              <span>Novo nome</span>
-              <input
-                autoFocus
-                value={renaming.to}
-                onChange={(e) => setRenaming({ ...renaming, to: e.target.value })}
-              />
-            </label>
-            <div className="modal-actions">
-              <button type="button" onClick={() => setRenaming(null)}>
-                Cancelar
-              </button>
-              <button type="submit" className="primary" disabled={!renaming.to.trim()}>
-                Renomear
-              </button>
-            </div>
-          </form>
-        </div>
+        <Modal
+          title="Renomear categoria"
+          testId="rename-category"
+          onClose={() => setRenaming(null)}
+          onSubmit={async () => {
+            const result = await api.invoke('commands:renameCategory', renaming);
+            if (!result.ok) useStore.getState().pushNotice('error', result.error);
+            setRenaming(null);
+          }}
+        >
+          <label className="field">
+            <span>Novo nome</span>
+            <input
+              autoFocus
+              value={renaming.to}
+              onChange={(e) => setRenaming({ ...renaming, to: e.target.value })}
+            />
+          </label>
+          <div className="modal-actions">
+            <button type="button" onClick={() => setRenaming(null)}>
+              Cancelar
+            </button>
+            <button type="submit" className="primary" disabled={!renaming.to.trim()}>
+              Renomear
+            </button>
+          </div>
+        </Modal>
       )}
       <div className="sidebar-resizer" onMouseDown={startResize} />
     </aside>

@@ -1,0 +1,24 @@
+/*
+ * Tailwind só para os componentes do shadcn (components/ui): sem o reset e lendo classes só dali, para uma
+ * palavra qualquer do resto do código não virar uma classe. Sem camadas: vale sobre as regras de elemento
+ * do styles.css, que vem antes.
+ */
+@import 'tailwindcss/theme' theme(reference);
+@import 'tailwindcss/utilities' source('./components/ui');
+
+/* Nomes do shadcn sobre as cores das configurações. "accent" no shadcn é o realce de item, não o destaque. */
+@theme reference {
+  --spacing: 4px;
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-base: 15px;
+}
+@theme inline reference {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-popover: var(--bg-elevated);
+  --color-accent: var(--bg-hover);
+  --color-muted-foreground: var(--text-muted);
+  --color-primary: var(--accent);
+  --color-border: var(--border);
+}

@@ -17,5 +17,14 @@ O `settings.json` é criado com as cores padrão por extenso, então trocar só 
 ### 5. Terminal
 As cores do terminal são outra configuração e não mudam. A margem do painel usa o fundo do terminal, para não aparecer uma moldura de outra cor.
 
+### 6. Tailwind isolado (etapa 2)
+Entra sem o reset e gera classes só do que está em `components/ui`; o resto do app continua com `styles.css`. Assim, uma palavra comum do código (`table`, `filter`) não vira uma classe que muda uma tela antiga. As utilidades ficam fora de camadas e depois do `styles.css`, para valer sobre as regras de elemento.
+
+### 7. `Modal` e `ContextMenu` como únicas portas
+Foco preso, Esc só na janela de cima e devolução do foco ficam em `components/ui`, e não em cada janela. A devolução é própria: o Radix volta para quem abriu, que pode ser um item de menu que já não existe; nesse caso o foco vai para antes do menu ou para o terminal.
+
+### 8. O que não veio do shadcn
+A paleta usa a janela do shadcn com a busca que já existia (o `cmdk` traria outra ordenação), e as listas de escolha dos formulários continuam nativas.
+
 ## Risks
 - Seletores de estado (`.on`, `.selected`) sobre botões sem fundo: conferidos por captura de tela das telas principais.

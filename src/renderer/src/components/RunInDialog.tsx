@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatTarget } from '@shared/ssh-hosts';
 import { EMPTY, activeTab, useStore } from '../store';
 import { panesOf } from '../layout/layout';
@@ -7,6 +7,7 @@ import { initialValues, planMultiTarget, type MultiTarget } from '../run-plan';
 import { runInTargets } from '../run-command';
 import { profileName } from '../tabs';
 import { useArmedAfterKeyup, useBlockUnarmedKeys } from './use-armed';
+import { Modal } from './ui/modal';
 
 const idOf = (t: MultiTarget): string => (t.kind === 'pane' ? t.key : `host:${t.hostId}`);
 
@@ -22,13 +23,6 @@ function RunInForm({ command }: { command: RunnableCommand }): JSX.Element {
   const armed = useArmedAfterKeyup(true);
   useBlockUnarmedKeys(true, armed);
   const close = (): void => useStore.setState({ runIn: null });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   /** Terminais vivos, por aba da barra. */
   const byTab = useMemo(
@@ -63,20 +57,17 @@ function RunInForm({ command }: { command: RunnableCommand }): JSX.Element {
   };
 
   return (
-    <form
-      className="modal wide"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="run-in-title"
-      data-testid="run-in-dialog"
-      onSubmit={(e) => {
-        e.preventDefault();
+    <Modal
+      testId="run-in-dialog"
+      size="wide"
+      title={<>Executar em… {command.title}</>}
+      onClose={close}
+      onSubmit={() => {
         if (!ready) return;
         close();
         void runInTargets(command, plan.items);
       }}
     >
-      <h2 id="run-in-title">Executar em… {command.title}</h2>
       <div className="run-in-targets">
         {byTab.map((panes, i) => panes.length > 0 && (
           <fieldset key={groups[i]!.id}>
@@ -137,7 +128,7 @@ function RunInForm({ command }: { command: RunnableCommand }): JSX.Element {
           Executar em {targets.length} {targets.length === 1 ? 'alvo' : 'alvos'}
         </button>
       </div>
-    </form>
+    </Modal>
   );
 }
 
@@ -146,8 +137,6 @@ export function RunInDialog(): JSX.Element | null {
   const command = useStore((s) => s.runIn);
   if (!command) return null;
   return (
-    <div className="modal-backdrop">
-      <RunInForm key={command.id} command={command} />
-    </div>
+    <RunInForm key={command.id} command={command} />
   );
 }

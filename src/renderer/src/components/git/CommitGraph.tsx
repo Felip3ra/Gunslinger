@@ -10,6 +10,7 @@ import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { refDrag } from './ref-drag';
 import { StashMenu } from './StashMenu';
 import { useVirtualRows } from './use-virtual';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 
 const ROW = 26;
 const LANE = 14;
@@ -155,19 +156,17 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
   const many = targets.length > 1 ? ` ${targets.length} commits` : '';
   const switchable = menu ? (refsOf.get(menu.commit.hash) ?? []).filter((r) => r.kind !== 'tag' && !(r.kind === 'branch' && r.name === status.branch)) : [];
   const item = (label: string, run: () => void, disabled = false): JSX.Element => (
-    <button
+    <DropdownMenuItem
       key={label}
-      role="menuitem"
-      className="menu-item"
       disabled={disabled}
-      onClick={() => {
+      onSelect={() => {
         setMenu(null);
         ref.current?.focus();
         run();
       }}
     >
       {label}
-    </button>
+    </DropdownMenuItem>
   );
 
   return (

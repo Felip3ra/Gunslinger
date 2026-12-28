@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { isValidHostAddress, tunnelKinds, type TunnelKind, type TunnelRule } from '@shared/model';
 import { formatEndpoint, isLoopback, TUNNEL_KIND_LABELS, tunnelProblem } from '@shared/tunnels';
 import { api } from '../api';
 import { confirmDialog, EMPTY, useStore } from '../store';
+import { Modal } from './ui/modal';
 
 const HINTS: Record<TunnelKind, string> = {
   local: 'Uma porta desta máquina leva a um serviço que o servidor alcança (ssh -L).',
@@ -31,17 +32,6 @@ function TunnelForm({ initial }: { initial: TunnelRule }): JSX.Element {
     setDraft({ ...draft, ...partial });
     setError(null);
   };
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !useStore.getState().dialog) {
-        e.stopPropagation();
-        close();
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
 
   const save = async (): Promise<void> => {
     const { targetHost, targetPort, ...base } = draft;
@@ -76,18 +66,7 @@ function TunnelForm({ initial }: { initial: TunnelRule }): JSX.Element {
 
   const remote = draft.kind === 'remote';
   return (
-    <form
-      className="modal wide"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tunnel-form-title"
-      data-testid="tunnel-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <h2 id="tunnel-form-title">{initial.id ? 'Editar túnel' : 'Novo túnel'}</h2>
+    <Modal testId="tunnel-form" size="wide" title={initial.id ? 'Editar túnel' : 'Novo túnel'} onClose={close} onSubmit={() => void save()}>
       <div className="field-row">
         <label className="field">
           <span>Nome *</span>
@@ -149,7 +128,7 @@ function TunnelForm({ initial }: { initial: TunnelRule }): JSX.Element {
           Salvar
         </button>
       </div>
-    </form>
+    </Modal>
   );
 }
 
@@ -157,8 +136,6 @@ export function TunnelDialog(): JSX.Element | null {
   const rule = useStore((s) => s.tunnelDialog);
   if (!rule) return null;
   return (
-    <div className="modal-backdrop">
-      <TunnelForm key={rule.id || 'novo'} initial={rule} />
-    </div>
+    <TunnelForm key={rule.id || 'novo'} initial={rule} />
   );
 }

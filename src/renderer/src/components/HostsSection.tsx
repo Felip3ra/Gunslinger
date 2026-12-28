@@ -8,6 +8,7 @@ import { askDialog, confirmDialog, useStore, EMPTY } from '../store';
 import { newHost, newHostGroup } from '../store/hosts-slice';
 import { ContextMenu, menuAt, type MenuAt } from './ContextMenu';
 import { openSftpTab, openSshTab } from '../tabs';
+import { DropdownMenuItem } from './ui/dropdown-menu';
 
 function notify(result: { ok: true } | { ok: false; error: string }): void {
   if (!result.ok) useStore.getState().pushNotice('error', result.error);
@@ -70,26 +71,22 @@ function HostRow({ host }: { host: Host }): JSX.Element {
     >
       {menu && (
         <ContextMenu at={menu} onClose={() => setMenu(null)} testId="host-menu">
-          <button
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
+          <DropdownMenuItem
+            onSelect={() => {
               setMenu(null);
               connect(host);
             }}
           >
             Conectar
-          </button>
-          <button
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
               setMenu(null);
               void openSftpTab({ kind: 'host', hostId: host.id });
             }}
           >
             Abrir SFTP
-          </button>
+          </DropdownMenuItem>
         </ContextMenu>
       )}
       <div className="command-main">

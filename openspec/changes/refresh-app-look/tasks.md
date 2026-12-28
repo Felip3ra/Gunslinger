@@ -5,8 +5,8 @@
 - [x] 1.4 Comparação das telas principais e testes de interface
 
 ## 2. Etapa 2: janelas
-- [ ] 2.1 Tailwind e shadcn no renderer, sem alterar a CSP
-- [ ] 2.2 Diálogos, configurações, paleta, menus e avisos
+- [x] 2.1 Tailwind e shadcn no renderer, sem alterar a CSP
+- [x] 2.2 Diálogos, configurações, paleta, menus e avisos
 
 ## 3. Etapa 3: telas
 - [ ] 3.1 Barra lateral, abas e barra de status

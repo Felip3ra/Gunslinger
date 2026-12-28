@@ -7,6 +7,7 @@ import { useStore } from '../../store';
 import type { GitInquiryView } from '../../store/git-slice';
 import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { useVirtualRows } from './use-virtual';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 
 const ROW = 26;
 const BLAME_ROW = 20;
@@ -61,17 +62,15 @@ function FoundList({ tabKey, query }: { tabKey: string; query: GitQuery }): JSX.
     void selectRow(tabKey, f.hash, f.path);
   };
   const item = (label: string, run: () => void, disabled = false): JSX.Element => (
-    <button
-      role="menuitem"
-      className="menu-item"
+    <DropdownMenuItem
       disabled={disabled}
-      onClick={() => {
+      onSelect={() => {
         setMenu(null);
         run();
       }}
     >
       {label}
-    </button>
+    </DropdownMenuItem>
   );
   const form = (kind: 'branch' | 'tag', start: string): void => useStore.getState().updateGit(tabKey, { form: { kind, start } });
   return (

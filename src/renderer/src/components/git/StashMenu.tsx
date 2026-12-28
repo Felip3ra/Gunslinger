@@ -3,21 +3,20 @@ import { insertCommand, runGit } from '../../git';
 import { dropStash } from '../../git-history';
 import { useStore } from '../../store';
 import { ContextMenu, type MenuAt } from '../ContextMenu';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 
 export function StashMenu({ tabKey, stash, at, onClose }: { tabKey: string; stash: GitStash; at: MenuAt; onClose: () => void }): JSX.Element {
   const busy = useStore((s) => !!s.gitPanels[tabKey]!.running);
   const item = (label: string, run: () => void): JSX.Element => (
-    <button
-      role="menuitem"
-      className="menu-item"
+    <DropdownMenuItem
       disabled={busy}
-      onClick={() => {
+      onSelect={() => {
         onClose();
         run();
       }}
     >
       {label}
-    </button>
+    </DropdownMenuItem>
   );
   return (
     <ContextMenu at={at} onClose={onClose} testId="git-stash-menu">

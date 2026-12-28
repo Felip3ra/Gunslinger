@@ -18,6 +18,7 @@ import { Details } from './Details';
 import { DiffView } from './DiffView';
 import { GitFormBar } from './GitForms';
 import { Inquiry } from './Inquiry';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 
 /** Traz o CodeMirror: só é carregado quando alguém abre um conflito. */
 const MergeEditor = lazy(() => import('./MergeEditor').then((m) => ({ default: m.MergeEditor })));
@@ -83,17 +84,15 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
   const update = (patch: Partial<Panel>): void => useStore.getState().updateGit(tabKey, patch);
   const [more, setMore] = useState<MenuAt | null>(null);
   const item = (label: string, run: () => void, disabled: boolean): JSX.Element => (
-    <button
-      role="menuitem"
-      className="menu-item"
+    <DropdownMenuItem
       disabled={disabled}
-      onClick={() => {
+      onSelect={() => {
         setMore(null);
         run();
       }}
     >
       {label}
-    </button>
+    </DropdownMenuItem>
   );
   const noRemote = status.remotes.length === 0 ? 'Nenhum remoto configurado neste repositório' : null;
   const pullReason = noRemote ?? (!status.branch ? 'Não há branch atual' : !status.upstream ? 'Esta branch ainda não acompanha um remoto' : null);
