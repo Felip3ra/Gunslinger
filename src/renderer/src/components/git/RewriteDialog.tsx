@@ -103,7 +103,7 @@ function Body({ rewrite: { key, range } }: { rewrite: GitRewrite }): JSX.Element
     drop: cards.filter((c) => c.dropped).flatMap((c) => c.commits),
   };
   return (
-    <Modal ref={root} testId="git-rewrite" size="large" className="git-rewrite" title={<>Reorganizar commits de {branch}</>} onClose={dismiss}>
+    <Modal ref={root} testId="git-rewrite" size="large" className="git-rewrite" title={<>Reorganizar commits de {branch} <code className="git-command">rebase -i</code></>} onClose={dismiss}>
       <p>
         Arraste um cartão para entre outros dois para mudar a ordem, ou sobre outro para juntar os dois. Nada muda até você confirmar.
         <small> Teclado: Alt+↑ e Alt+↓ movem, J junta ao de baixo, Enter muda a mensagem, Delete remove.</small>

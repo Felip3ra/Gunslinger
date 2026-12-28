@@ -63,6 +63,7 @@ export function askReset(key: string, commit: GitCommit): void {
   const option = (mode: 'mixed' | 'soft' | 'hard', label: string, result: string): GitChoiceOption => ({
     id: mode,
     label,
+    command: `reset --${mode}`,
     confirm: mode === 'hard' ? 'Descartar e levar' : 'Levar a branch',
     steps: [{ type: 'reset', mode, branch, head, hash: commit.hash }],
     describe: ({ leaving, pushed, losing }) => {

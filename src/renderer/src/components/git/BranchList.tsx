@@ -10,6 +10,7 @@ import { openGitTab, openTab } from '../../tabs';
 import type { GitForm } from '../../store/git-slice';
 import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { refDrag } from './ref-drag';
+import { CommandLabel } from './CommandLabel';
 import { StashMenu } from './StashMenu';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
 
@@ -50,7 +51,7 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
     const box = e.currentTarget.getBoundingClientRect();
     return menuAt(e.clientX || e.clientY ? e : { clientX: box.left + 12, clientY: box.bottom });
   };
-  const item = (label: string, run: () => void, disabled = busy): JSX.Element => (
+  const item = (label: string, run: () => void, disabled = busy, command?: string): JSX.Element => (
     <DropdownMenuItem
       key={label}
       disabled={disabled}
@@ -62,7 +63,7 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
         run();
       }}
     >
-      {label}
+      <CommandLabel label={label} command={command} />
     </DropdownMenuItem>
   );
   const branch = menu?.branch;
@@ -221,17 +222,17 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
         <ContextMenu at={menu.at} onClose={() => setMenu(null)} testId="git-branch-menu">
           {branch.kind !== 'tag' && !isCurrent && (
             <>
-              {item(`Trocar para ${branch.name}`, () => void switchTo(tabKey, branch))}
+              {item(`Trocar para ${branch.name}`, () => void switchTo(tabKey, branch), busy, 'switch')}
               {item('Inserir troca na linha de comando', () => void insertCommand(tabKey, switchAction(branch)), false)}
             </>
           )}
-          {branch.kind !== 'tag' && !isCurrent && currentRef && item(`Juntar com ${currentRef.name}…`, () => askJoin(tabKey, branch, currentRef), busy || !!status.ongoing || bisecting)}
-          {branch.kind === 'tag' && status.remotes.map((remote) => item(`Enviar para ${remote}`, () => void runGit(tabKey, { type: 'pushTag', name: branch.name, remote })))}
-          {item('Criar branch aqui…', () => open({ kind: 'branch', start: branch.hash }))}
-          {branch.kind !== 'tag' && item('Criar tag aqui…', () => open({ kind: 'tag', start: branch.hash }))}
-          {branch.kind === 'branch' && !isCurrent && item('Abrir em outra pasta (worktree)…', () => open({ kind: 'worktree', branch: branch.name }), busy || worktrees.some((w) => w.branch === branch.name))}
-          {branch.kind === 'branch' && item('Renomear…', () => open({ kind: 'renameBranch', from: branch.name, upstream: branch.upstream ?? null }))}
-          {!isCurrent && item(branch.kind === 'remote' ? 'Excluir no remoto…' : 'Excluir…', () => void deleteRef(tabKey, branch))}
+          {branch.kind !== 'tag' && !isCurrent && currentRef && item(`Juntar com ${currentRef.name}…`, () => askJoin(tabKey, branch, currentRef), busy || !!status.ongoing || bisecting, 'merge / rebase')}
+          {branch.kind === 'tag' && status.remotes.map((remote) => item(`Enviar para ${remote}`, () => void runGit(tabKey, { type: 'pushTag', name: branch.name, remote }), busy, 'push'))}
+          {item('Criar branch aqui…', () => open({ kind: 'branch', start: branch.hash }), busy, 'branch')}
+          {branch.kind !== 'tag' && item('Criar tag aqui…', () => open({ kind: 'tag', start: branch.hash }), busy, 'tag')}
+          {branch.kind === 'branch' && !isCurrent && item('Abrir em outra pasta (worktree)…', () => open({ kind: 'worktree', branch: branch.name }), busy || worktrees.some((w) => w.branch === branch.name), 'worktree add')}
+          {branch.kind === 'branch' && item('Renomear…', () => open({ kind: 'renameBranch', from: branch.name, upstream: branch.upstream ?? null }), busy, 'branch -m')}
+          {!isCurrent && item(branch.kind === 'remote' ? 'Excluir no remoto…' : 'Excluir…', () => void deleteRef(tabKey, branch), busy, branch.kind === 'remote' ? 'push --delete' : branch.kind === 'tag' ? 'tag -d' : 'branch -D')}
         </ContextMenu>
       )}
       {stashMenu && <StashMenu tabKey={tabKey} {...stashMenu} onClose={() => setStashMenu(null)} />}
@@ -239,20 +240,20 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
         <ContextMenu at={treeMenu.at} onClose={() => setTreeMenu(null)} testId="git-worktree-menu">
           {item('Abrir painel Git', () => void openGitTab(treeMenu.tree.path), treeMenu.tree.current || treeMenu.tree.missing)}
           {item('Abrir terminal', () => void openTab({ cwd: treeMenu.tree.path }), treeMenu.tree.missing)}
-          {item('Remover…', () => void removeWorktree(tabKey, treeMenu.tree), busy || treeMenu.tree.main || treeMenu.tree.current || treeMenu.tree.locked)}
+          {item('Remover…', () => void removeWorktree(tabKey, treeMenu.tree), busy || treeMenu.tree.main || treeMenu.tree.current || treeMenu.tree.locked, 'worktree remove')}
         </ContextMenu>
       )}
       {moduleMenu && (
         <ContextMenu at={moduleMenu.at} onClose={() => setModuleMenu(null)} testId="git-submodule-menu">
           {item('Abrir painel Git', () => void openGitTab(root.includes('\\') ? `${root}\\${moduleMenu.module.path.replace(/\//g, '\\')}` : `${root}/${moduleMenu.module.path}`), moduleMenu.module.state === 'new')}
-          {item(moduleMenu.module.state === 'new' ? 'Baixar' : 'Atualizar para o commit registrado', () => void updateSubmodules(tabKey, [moduleMenu.module]))}
+          {item(moduleMenu.module.state === 'new' ? 'Baixar' : 'Atualizar para o commit registrado', () => void updateSubmodules(tabKey, [moduleMenu.module]), busy, 'submodule update')}
         </ContextMenu>
       )}
       {remoteMenu && (
         <ContextMenu at={remoteMenu.at} onClose={() => setRemoteMenu(null)} testId="git-remote-menu">
-          {item('Alterar endereço…', () => open({ kind: 'remote', name: remoteMenu.name }))}
-          {item('Renomear…', () => open({ kind: 'renameRemote', from: remoteMenu.name }))}
-          {item('Remover…', () => void removeRemote(tabKey, remoteMenu.name))}
+          {item('Alterar endereço…', () => open({ kind: 'remote', name: remoteMenu.name }), busy, 'remote set-url')}
+          {item('Renomear…', () => open({ kind: 'renameRemote', from: remoteMenu.name }), busy, 'remote rename')}
+          {item('Remover…', () => void removeRemote(tabKey, remoteMenu.name), busy, 'remote remove')}
         </ContextMenu>
       )}
     </nav>

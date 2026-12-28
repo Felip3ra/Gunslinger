@@ -45,10 +45,10 @@ function CommitBox({ tabKey }: { tabKey: string }): JSX.Element {
         {committing && <button onClick={() => cancelGit(tabKey)}>Cancelar</button>}
         {reason && <small>{reason}</small>}
         <span className="spacer" />
-        <button className="small" disabled={!!running || status.files.length === 0 || !status.head} title="Guardar as alterações em um stash" data-testid="git-stash-button" onClick={() => useStore.getState().updateGit(tabKey, { form: { kind: 'stash' } })}>
+        <button className="small" disabled={!!running || status.files.length === 0 || !status.head} title="Guardar as alterações em um stash (git stash push)" data-testid="git-stash-button" onClick={() => useStore.getState().updateGit(tabKey, { form: { kind: 'stash' } })}>
           Guardar…
         </button>
-        <label className="git-amend" title="Muda a mensagem do último commit ou acrescenta a ele o que está preparado">
+        <label className="git-amend" title="Muda a mensagem do último commit ou acrescenta a ele o que está preparado (git commit --amend)">
           <input type="checkbox" checked={!!amend} disabled={!!running || !status.head || !!status.ongoing} onChange={(e) => void setAmend(tabKey, e.target.checked)} /> Corrigir o último
         </label>
       </div>

@@ -2130,6 +2130,18 @@ button.danger {
 .git-branch.drop-target {
   outline: 2px solid var(--accent);
 }
+/* Nome do comando ao lado do que ele faz. */
+.git-command {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: normal;
+  white-space: nowrap;
+}
+[role='menuitem'] > .git-command {
+  margin-left: auto;
+  padding-left: 20px;
+}
 .git-choice fieldset {
   display: grid;
   gap: 6px;
