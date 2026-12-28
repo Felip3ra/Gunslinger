@@ -50,6 +50,8 @@ test('digita, interrompe e cola em todos os painéis; painel retirado fica de fo
     await page.keyboard.insertText('rem á');
     await expect.poll(() => count(page, 'rem á')).toBe(3);
     await page.keyboard.press('Escape');
+    // Espera a linha sumir: colada ao Esc, a próxima tecla poderia virar Alt+tecla.
+    await expect.poll(() => count(page, 'rem á')).toBe(0);
 
     await page.keyboard.type('ping -n 60 127.0.0.1');
     await page.keyboard.press('Enter');

@@ -110,7 +110,8 @@ test('EF: nova migration usa as variáveis do projeto na pré-visualização', a
       'dotnet ef migrations add AddPedidos --project "src/Loja.Infra/Loja.Infra.csproj" --startup-project "src/Loja.Api/Loja.Api.csproj"',
     );
     await dialog.getByRole('button', { name: 'Inserir' }).click();
-    await expect.poll(() => bufferText(page)).toContain('dotnet ef migrations add AddPedidos --project');
+    // Com um caminho longo no prompt, o comando quebra de linha em qualquer ponto.
+    await expect.poll(async () => (await bufferText(page)).replace(/\n/g, '')).toContain('dotnet ef migrations add AddPedidos --project');
 
     // Remover pede confirmação com pré-visualização, mesmo sem variáveis próprias.
     await page.keyboard.press('Control+C');

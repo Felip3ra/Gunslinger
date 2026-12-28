@@ -64,8 +64,11 @@ test('Git Bash: continuação inline, lista do projeto, branches, caminhos e var
   const list = page.getByTestId('suggestion-list');
   const clear = async (): Promise<void> => {
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Control+C');
-    await expect.poll(() => lastLine(page)).toMatch(/\$$/);
+    // Colado ao Esc, o terminal pode ler Alt+Ctrl+C: repete até o prompt voltar limpo.
+    await expect(async () => {
+      await page.keyboard.press('Control+C');
+      await expect.poll(() => lastLine(page), { timeout: 1000 }).toMatch(/\$$/);
+    }).toPass({ timeout: 10_000 });
   };
   try {
     await ready(page, /\$\s*$/);

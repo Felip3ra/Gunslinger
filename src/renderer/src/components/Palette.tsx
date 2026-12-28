@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { prepareItems, rankItems, type SearchItem } from '@shared/fuzzy';
 import type { ActionId } from '@shared/model';
 import { disabledEfRunnables, projectRunnables } from '@shared/project-runnables';
@@ -238,7 +238,11 @@ function Highlighted({ text, indexes }: { text: string; indexes: number[] }): JS
 }
 
 export function Palette(): JSX.Element | null {
-  const open = useStore((s) => s.overlay === 'palette');
+  return useStore((s) => s.overlay === 'palette') ? <OpenPalette /> : null;
+}
+
+/** Montada a cada abertura: se só limpasse o campo, quem digita rápido escreveria junto da busca anterior. */
+function OpenPalette(): JSX.Element {
   const recents = useStore((s) => s.ui?.recents ?? EMPTY);
   const items = useItems();
   const [query, setQuery] = useState('');
@@ -256,19 +260,11 @@ export function Palette(): JSX.Element | null {
       .map((p) => ({ item: p.item, score: 0, titleIndexes: [] as number[] }));
   }, [query, prepared, recents]);
 
-  useEffect(() => {
-    if (open) {
-      setQuery('');
-      setSelected(0);
-      inputRef.current?.focus();
-    }
-  }, [open]);
+  useLayoutEffect(() => inputRef.current?.focus(), []);
   useEffect(() => setSelected(0), [query]);
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
-
-  if (!open) return null;
 
   const close = (): void => {
     useStore.setState({ overlay: null });
