@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { startTestServer } from '../../src/main/ssh/testing/ssh-test-server';
@@ -484,6 +484,62 @@ test('gera logo, imagem de compartilhamento e prints do site', async () => {
   } finally {
     await close();
     unlinkSync(LINK); // só a junção; a pasta de demonstração fica
+    if (createdSrc) rmdirSync(SRC);
+  }
+});
+
+test('print do painel Git', async () => {
+  const userData = createDemo();
+  if (existsSync(LINK)) throw new Error(`${LINK} já existe; remova antes de capturar.`);
+  const createdSrc = !existsSync(SRC);
+  // Uma cópia, não a junção: o Git mostraria o caminho real, com o nome do usuário.
+  cpSync(ROOT, LINK, { recursive: true });
+  let hour = 0;
+  const git = (author: string, ...args: string[]): void => {
+    const date = new Date(Date.UTC(2026, 10, 9, 12 + hour++)).toISOString();
+    execFileSync('git', ['-c', `user.name=${author}`, '-c', 'user.email=demo@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: LINK, stdio: 'ignore', env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
+  };
+  const commit = (author: string, message: string, name: string, text: string): void => {
+    file(join(LINK, 'src', 'Loja.Api', name), text);
+    git(author, 'add', '-A');
+    git(author, 'commit', '-m', message);
+  };
+  const { app, page, close } = await (async () => {
+    git('Ana', 'commit', '--amend', '--no-edit', '--reset-author');
+    git('Ana', 'branch', '-M', 'main');
+    commit('Ana', 'Calcula o total do pedido', 'Total.cs', 'public static class Total\n{\n    public static decimal De(Pedido p) => p.Itens.Sum(i => i.Preco);\n}\n');
+    git('Bruno', 'switch', '-c', 'feature/cupons');
+    commit('Bruno', 'Cria a entidade Cupom', 'Cupom.cs', 'public record Cupom(string Codigo, decimal Desconto);\n');
+    commit('Bruno', 'Valida a data do cupom', 'CupomValido.cs', 'public static class CupomValido { }\n');
+    git('Ana', 'switch', 'main');
+    commit('Ana', 'Corrige o arredondamento do frete', 'Frete.cs', 'public static class Frete { }\n');
+    git('Ana', 'tag', 'v1.4.0');
+    git('Ana', 'merge', '--no-ff', '-m', "Merge branch 'feature/cupons'", 'feature/cupons');
+    git('Carla', 'switch', '-c', 'feature/pix');
+    commit('Carla', 'Pagamento por Pix', 'Pix.cs', 'public class Pix { }\n');
+    git('Ana', 'switch', 'main');
+    commit('Ana', 'Total com desconto do cupom', 'Total.cs', 'public static class Total\n{\n    public static decimal De(Pedido p, Cupom? cupom)\n    {\n        var total = p.Itens.Sum(i => i.Preco * i.Quantidade);\n        return total - (cupom?.Desconto ?? 0);\n    }\n}\n');
+    file(join(LINK, 'web', 'cupons.ts'), 'export {};\n');
+    return launchApp({ userData });
+  })();
+  try {
+    await app.evaluate(({ BrowserWindow }, { w, h }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.unmaximize();
+      win.setContentSize(w, h);
+      win.center();
+    }, { w: WIDTH, h: HEIGHT });
+    await expect.poll(() => bufferText(page)).toMatch(/>\s*$/);
+    await type(page, `cd /d ${LINK}`);
+    await expect(page.getByTestId('status-git')).toContainText('main', { timeout: 15_000 });
+    await palette(page, 'Painel Git em uma aba nova');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('git-commit').filter({ hasText: 'Total com desconto do cupom' }).click();
+    await expect(page.getByTestId('diff-add').first()).toBeVisible();
+    await shot(app, page, 'painel-git');
+  } finally {
+    await close();
+    rmSync(LINK, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     if (createdSrc) rmdirSync(SRC);
   }
 });
