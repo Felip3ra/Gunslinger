@@ -24,6 +24,9 @@ export async function launchApp(
   const app = await electron.launch({ args: ['out/main/index.js', ...(options.args ?? [])], env });
   const page = await app.firstWindow();
   await page.waitForSelector('[data-testid="app-root"]');
+  // GS_WINDOW=1024x768 repete o tamanho de tela do CI.
+  const size = process.env['GS_WINDOW']?.split('x').map(Number);
+  if (size) await app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0]!.setSize(w!, h!), size);
   return {
     app,
     page,

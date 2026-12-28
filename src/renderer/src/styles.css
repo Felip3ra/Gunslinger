@@ -1738,6 +1738,12 @@ button.danger {
 .git-columns.branches-off > .git-branches {
   display: none;
 }
+.git-columns.wide {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.git-columns.wide > :not(.git-right) {
+  display: none;
+}
 .git-branches {
   display: flex;
   flex-direction: column;
@@ -1902,11 +1908,15 @@ button.danger {
 }
 .git-right > .git-local {
   flex: 3;
-  min-height: 250px;
+  /* Cabem os três grupos com poucos arquivos: arrastar entre eles não exige rolar. */
+  min-height: 280px;
 }
 .git-right > .git-diff {
   flex: 2;
   min-height: 110px;
+}
+.wide > .git-right > .git-diff {
+  flex: 6;
 }
 .git-file {
   padding-left: 8px;
@@ -1996,11 +2006,138 @@ button.danger {
   white-space: pre;
   user-select: text;
 }
-.git-line.add {
+.git-line.add,
+.git-half.add {
   background: color-mix(in srgb, var(--success) 18%, transparent);
 }
-.git-line.del {
+.git-line.del,
+.git-half.del {
   background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+.git-line mark {
+  border-radius: 2px;
+  color: inherit;
+  background: color-mix(in srgb, var(--success) 45%, transparent);
+}
+.del mark {
+  background: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.git-gutter {
+  display: flex;
+  flex: none;
+}
+.git-gutter.pickable {
+  cursor: pointer;
+}
+.git-gutter.pickable:hover {
+  background: var(--bg-hover);
+}
+.picked > .git-gutter,
+.picked > .git-gutter:hover {
+  background: var(--accent);
+}
+.picked > .git-gutter > span {
+  color: var(--accent-text);
+}
+.git-diff-lines:focus-visible .cursor {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+/* Lado a lado: as metades ficam presas à área visível; `--shift` anda só com o texto. */
+.git-sides {
+  position: sticky;
+  left: 0;
+  overflow: hidden;
+}
+.git-diff-lines.side-by-side {
+  container-type: inline-size;
+}
+.git-sides {
+  width: 100cqw;
+}
+.git-half {
+  display: flex;
+  flex: 1 1 50%;
+  min-width: 0;
+  overflow: hidden;
+}
+.git-half + .git-half {
+  border-left: 1px solid var(--border);
+}
+.git-half.none {
+  background: var(--bg-elevated);
+}
+.git-half > .git-gutter {
+  z-index: 1;
+}
+.git-half > .git-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  clip-path: inset(0);
+  text-indent: var(--shift, 0);
+}
+.git-message-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.git-message-help select {
+  width: auto;
+  max-width: 150px;
+  height: 24px;
+  padding-block: 0;
+  font-size: 12px;
+}
+.git-template {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.git-picked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.git-picked .git-hunk-actions {
+  position: static;
+  margin: 0;
+  background: none;
+}
+.git-diff-options {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.git-images {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.git-images figure {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  gap: 4px;
+  font-size: 12px;
+}
+.git-images img {
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  /* Xadrez: mostra onde a imagem é transparente. */
+  background: repeating-conic-gradient(#8884 0 25%, #4444 0 50%) 0 0 / 16px 16px;
 }
 .git-line.hunk,
 .git-line.note {
@@ -2085,7 +2222,14 @@ button.danger {
   .git-columns.branches-off {
     grid-template-columns: minmax(0, 1fr);
     /* Baixo demais para tudo: a área rola, em vez de espremer as listas. */
-    grid-template-rows: minmax(130px, 2fr) minmax(400px, 4fr);
+    grid-template-rows: minmax(115px, 2fr) minmax(430px, 4fr);
+  }
+  /* Comparar, investigar e pull requests têm filtros acima da lista. */
+  .git-columns:has(> .git-inquiry):not(.wide) {
+    grid-template-rows: minmax(240px, 2fr) minmax(430px, 4fr);
+  }
+  .git-columns:has(> .git-inquiry):not(.wide):not(:has(.git-local)) {
+    grid-template-rows: minmax(240px, 1fr) minmax(200px, 1fr);
   }
   .git-columns.branches-auto > .git-branches {
     display: none;
@@ -2111,6 +2255,8 @@ button.danger {
 }
 
 .git-ongoing-head,
+.git-conflict-all,
+.merge-assist,
 .git-conflict > div {
   display: flex;
   flex-wrap: wrap;
@@ -2120,6 +2266,10 @@ button.danger {
 .git-conflict {
   margin-top: 6px;
 }
+.git-conflict-all {
+  margin-top: 6px;
+}
+.git-conflict-all .small,
 .git-conflict .small {
   max-width: 220px;
   overflow: hidden;
@@ -2823,7 +2973,78 @@ button.icon:focus-visible {
   padding-left: 28px;
 }
 .git-toolbar > button[aria-pressed='true'],
-.git-inquiry > header > button[aria-pressed='true'] {
+.git-inquiry > header > button[aria-pressed='true'],
+.git-diff-options > button[aria-pressed='true'] {
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.pulls,
+.pull-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pulls {
+  flex: 1;
+  min-height: 60px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pulls > li + li {
+  border-top: 1px solid var(--border);
+}
+.pull-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.pull-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pull-branches {
+  flex-basis: 100%;
+  padding-left: 22px;
+  color: var(--text-muted);
+}
+.pull-body {
+  padding: 0 8px 8px 30px;
+}
+.pull-checks li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.pull-check {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+.pull-check.pass {
+  color: var(--success);
+}
+.pull-check.fail {
+  color: var(--danger);
+}
+.pull-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0;
+}
+.pull-form > label:not(.pull-draft) {
+  display: grid;
+  gap: 4px;
+}
+.pull-form textarea {
+  resize: vertical;
 }

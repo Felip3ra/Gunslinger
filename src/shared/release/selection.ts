@@ -1,4 +1,4 @@
-import type { ReleaseCommit, ReleaseDraft, ReleaseView } from './types';
+import type { ReleaseCommit, ReleaseDraft, ReleaseView, ReleasePullDraft, ReleasePullRequest } from './types';
 
 /** O que pode ser marcado: um merge vale por um item até ser aberto; aberto, valem os commits dele. */
 export function unitsOf(commits: readonly ReleaseCommit[], opened: readonly string[]): ReleaseCommit[] {
@@ -57,7 +57,17 @@ export function relatedCommits(commits: readonly ReleaseCommit[], opened: readon
   return found;
 }
 
+export const NO_PULL: ReleasePullDraft = { base: null, title: null, body: null };
+
+/** Para onde e com que texto a release vai, enquanto a pessoa não mudar. */
+export function pullOf(draft: ReleasePullDraft, { version, notes, branches, branch }: { version: string; notes: string; branches: readonly string[]; branch: string | null }): ReleasePullRequest {
+  // A principal; quem lança de outra branch quer chegar nela.
+  const base = ['main', 'master'].find((b) => branches.includes(b)) ?? branches.find((b) => b === branch) ?? branches[0] ?? '';
+  return { base: draft.base !== null && branches.includes(draft.base) ? draft.base : base, title: draft.title ?? `Versão ${version}`, body: draft.body ?? notes };
+}
+
 export const newDraft = (view: Pick<ReleaseView, 'commits' | 'remotes'>): ReleaseDraft => ({
+  branch: null,
   start: null,
   source: null,
   opened: [],
@@ -69,6 +79,7 @@ export const newDraft = (view: Pick<ReleaseView, 'commits' | 'remotes'>): Releas
   notes: [],
   target: 'prepare',
   remote: view.remotes.includes('origin') ? 'origin' : (view.remotes[0] ?? null),
+  pull: NO_PULL,
 });
 
 /** Leva a montagem salva para o histórico atual; `gone` conta os commits marcados que sumiram. */

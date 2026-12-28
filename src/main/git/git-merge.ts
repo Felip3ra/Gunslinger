@@ -6,6 +6,7 @@ import { formatCommand, planAction } from '@shared/git/actions';
 import { isUntouched, markerSize, MERGE_MAX_BYTES, MERGE_MAX_LINES, parseMergeFile, parseWorking, type MergeDraft, type MergeFormat, type MergePart, type MergeReadResult, type MergeSaveRequest, type MergeSaveResult, type MergeSources } from '@shared/git/merge';
 import type { ToolBytesResult } from '../tools/run-tool';
 import type { MergeDrafts } from './merge-drafts';
+import type { MergeMemory } from './merge-memory';
 import type { GitRunner, RepoLocation } from './git-runner';
 
 const TIMEOUT_MS = 60_000;
@@ -76,6 +77,7 @@ export class GitMerge {
     private readonly locate: (panelId: string) => RepoLocation,
     private readonly exclusive: <T>(repoKey: string, work: () => Promise<T>) => Promise<T>,
     private readonly drafts: MergeDrafts,
+    private readonly memory: MergeMemory,
   ) {}
 
   /** Guarda o trabalho não concluído; null apaga. */
@@ -129,6 +131,7 @@ export class GitMerge {
         current: untouched ? null : current,
         format: { eol, bom, encoding },
         markerSize: found.markerSize,
+        remembered: await this.memory.find(location.commonDir, [...fresh, ...current].filter((p) => typeof p !== 'string')),
         draft: await this.drafts.get(location.key, path),
       };
     } catch (err) {
@@ -137,7 +140,7 @@ export class GitMerge {
     }
   }
 
-  save(panelId: string, { path, id, text, format }: MergeSaveRequest): Promise<MergeSaveResult> {
+  save(panelId: string, { path, id, text, format, solutions = [] }: MergeSaveRequest): Promise<MergeSaveResult> {
     const location = this.locate(panelId);
     return this.exclusive(location.key, async () => {
       const found = await this.find(location, path).catch((err: unknown) => (err instanceof Refusal ? null : Promise.reject(err)));
@@ -155,6 +158,7 @@ export class GitMerge {
       const r = await this.git.run(location.toplevel, plan.args, { write: true, timeoutMs: TIMEOUT_MS, ...(plan.input !== undefined ? { input: plan.input } : {}) });
       if (r.exitCode === 0) {
         await this.drafts.set(location.key, path, null).catch(() => undefined);
+        await this.memory.learn(location.commonDir, solutions).catch(() => undefined);
         return { ok: true, command: formatCommand(plan.display) };
       }
       // Sem a marca, o arquivo volta ao que era: a pessoa tenta de novo a partir daqui.

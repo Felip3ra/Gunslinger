@@ -1,4 +1,5 @@
 import type { EditorState } from '@codemirror/state';
+import type { MergeSolution } from '@shared/git/assist';
 import { hasMarkers, type MergeDraft, type MergePart, type MergeReadResult } from '@shared/git/merge';
 import { LOCAL_ROW } from '@shared/git/graph';
 import { api } from './api';
@@ -18,6 +19,8 @@ export interface MergeSession {
   touched: boolean;
 }
 
+/** Um trecho maior que isso não é lembrado. */
+const REMEMBER_MAX = 200_000;
 /** Uma gravação a cada pausa na digitação, e não a cada tecla. */
 const SAVE_AFTER_MS = 300;
 const sessions = new Map<string, Map<string, MergeSession>>();
@@ -85,11 +88,11 @@ export async function readMerge(key: string, path: string): Promise<MergeReadRes
 }
 
 /** Grava e volta à lista de conflitos. Devolve o motivo se não deu certo; null também quando a pessoa desiste. */
-export async function saveMerge(key: string, path: string, { read }: MergeSession, text: string): Promise<{ stale: boolean; message: string } | null> {
+export async function saveMerge(key: string, path: string, { read }: MergeSession, text: string, solutions: MergeSolution[]): Promise<{ stale: boolean; message: string } | null> {
   const panelId = useStore.getState().gitPanels[key]?.panelId;
   if (!panelId) return null;
   if (hasMarkers(text, read.sources, read.markerSize) && !(await confirmDialog('Ainda há marcadores de conflito', 'O resultado tem linhas como <<<<<<< ou >>>>>>>. Concluir assim mesmo?', 'Concluir assim mesmo'))) return null;
-  const request = { panelId, path, id: read.id, text, format: read.format };
+  const request = { panelId, path, id: read.id, text, format: read.format, solutions: solutions.filter((s) => !hasMarkers(s.text, read.sources, read.markerSize) && [s.ours, s.base, s.theirs, s.text].every((t) => t.length <= REMEMBER_MAX)).slice(0, 1000) };
   try {
     let r = await api.invoke('git:mergeSave', request);
     if (!r.ok && r.reason === 'encoding') {

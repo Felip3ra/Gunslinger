@@ -1,4 +1,4 @@
-import type { ReleaseCheck, ReleaseDraft, ReleaseMerge, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
+import type { ReleaseCheck, ReleaseDraft, ReleaseMerge, ReleasePullRequest, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
 import type {
   ConfigSnapshot,
   CustomProfile,
@@ -33,7 +33,9 @@ import type { GitBlame, GitInquiryResult, GitQuery } from './git/inquiry';
 import type { MergeDraft, MergeReadResult, MergeSaveRequest, MergeSaveResult } from './git/merge';
 import type { CleanList, CloneRequest, GitSetupResult } from './git/repos';
 import type { GitRange } from './git/rewrite';
-import type { GitCommitDetails, GitDiff, GitDiffTarget, GitOpenResult, GitRemote, GitRunResult, GitSnapshot } from './git/types';
+import type { GitAuthor } from './git/message';
+import type { PullChecksResult, PullCreated, PullRequest, PullsView } from './pulls/types';
+import type { AutoFetchResult, GitCommitDetails, GitCompare, GitDiff, GitDiffTarget, GitOpenResult, GitRemote, GitRunResult, GitSnapshot } from './git/types';
 import type { PathEntry } from './autocomplete/suggest';
 import type { EnvironmentProfile } from './env-profiles';
 import type { ElevationInfo } from './elevation';
@@ -127,13 +129,21 @@ export interface InvokeMap {
   /** `limit`: quantos commits, do mais novo para o mais antigo. */
   'git:snapshot': { req: { panelId: string; scope: 'all' | 'head'; limit: number }; res: GitSnapshot };
   'git:details': { req: { panelId: string; hash: string }; res: GitCommitDetails };
-  'git:diff': { req: { panelId: string; target: GitDiffTarget; force: boolean }; res: GitDiff };
+  'git:diff': { req: { panelId: string; target: GitDiffTarget; force: boolean; ignoreSpace: boolean }; res: GitDiff };
   /** Pesquisa, histórico de arquivo e reflog. */
   'git:query': { req: { panelId: string; query: GitQuery }; res: GitInquiryResult };
   'git:blame': { req: { panelId: string; path: string; hash: string | null }; res: GitBlame };
   /** Commits do escolhido até o atual, para reorganizar. */
+  /** `direct`: compara os dois como estão, e não desde que se separaram. */
+  'git:compare': { req: { panelId: string; from: string; to: string; direct: boolean }; res: GitCompare };
   'git:range': { req: { panelId: string; hash: string }; res: GitRange };
+  /** Quem já fez commits no repositório (coautores possíveis). */
+  'git:authors': { req: { panelId: string }; res: GitAuthor[] };
   'git:remotes': { req: { panelId: string }; res: GitRemote[] };
+  /** Pull requests abertos do remoto (null: o principal), pela ferramenta do serviço (`gh` ou `az`). */
+  'pulls:list': { req: { panelId: string; remote: string | null }; res: PullsView };
+  'pulls:checks': { req: { panelId: string; remote: string; id: number }; res: PullChecksResult };
+  'pulls:create': { req: { panelId: string; request: PullRequest }; res: PullCreated };
   /** O comando que `git:run` executaria e o que se perde com ele, para a confirmação. */
   'git:preview': { req: { panelId: string; action: GitAction }; res: GitPreview };
   /** Linha para escrever (sem executar) no prompt; null se não cabe numa linha com segurança. */
@@ -152,13 +162,15 @@ export interface InvokeMap {
   'git:clone': { req: CloneRequest; res: GitSetupResult };
   'git:cancelClone': { req: void; res: void };
   /** `start`: sem versão anterior, o commit que conta como já lançado (null: o salvo na montagem). */
-  'release:view': { req: { cwd: string; start: string | null; source?: GitSource | null }; res: ReleaseViewResult };
+  'release:view': { req: { cwd: string; start: string | null; source?: GitSource | null; branch?: string | null }; res: ReleaseViewResult };
   /** null descarta a montagem. */
   'release:save': { req: { cwd: string; draft: ReleaseDraft | null }; res: void };
   'release:check': { req: { cwd: string; request: ReleaseRequest }; res: ReleaseCheck };
   'release:start': { req: { cwd: string; request: ReleaseRequest; draft: ReleaseDraft; seen: ReleaseSeen }; res: ReleaseResult };
   /** `publish`: também a tag e o envio da release parcial montada em `head`. */
   'release:resume': { req: { cwd: string; publish: boolean; head: string | null }; res: ReleaseResult };
+  /** Troca o envio direto, recusado, por um pull request. */
+  'release:toPull': { req: { cwd: string; pull: ReleasePullRequest }; res: ReleaseResult };
   'release:stop': { req: { cwd: string }; res: void };
   'release:cancel': { req: { cwd: string; seen: { head: string; dirty: number } | null; merge: ReleaseMerge | null }; res: ReleaseResult };
   'release:finish': { req: { cwd: string; removeFolder: boolean }; res: ReleaseResult };
@@ -300,6 +312,7 @@ export interface EventMap {
   'sftp:editChanged': SftpEditChange;
   /** O repositório mudou (pelo app ou por fora): o painel relê. */
   'git:changed': { panelId: string };
+  'git:fetched': { panelId: string; result: AutoFetchResult };
   'git:cloneProgress': { line: string };
   'release:progress': { root: string; run: ReleaseRunView };
 }

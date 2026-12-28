@@ -30,6 +30,12 @@
 - [x] 3a.3 Campo, sugestão e origem de cada commit na janela, com e2e
 - [x] 3a.4 README e manual do site (quando a versão sair)
 
+## 3b. Branch da release
+
+- [x] 3b.1 Leitura e montagem a partir de uma branch que não está aberta, em pasta separada, com testes de conflito, cancelar, envio e branch aberta em outra pasta
+- [x] 3b.2 Campo "Branch da release" na janela, com e2e
+- [ ] 3b.3 Manual do site (quando a versão sair)
+
 ## 4. Etapa 2: GitHub
 
 - [ ] 4.1 `gh`: disponibilidade, login e repositório do remoto (HTTPS e SSH), com testes por um `gh` falso
@@ -40,11 +46,12 @@
 
 ## 5. Etapa 2: pull request e Azure DevOps
 
-- [ ] 5.1 Porta `ReleaseHost` e reconhecimento do remoto (GitHub e Azure DevOps, HTTPS e SSH), com testes
-- [ ] 5.2 Pull request com `gh` e `az`: destino, título e notas, sem aprovar nem completar; testes com ferramentas falsas
-- [ ] 5.3 Tag depois do merge, inclusive com squash, e volta à janela no mesmo ponto
-- [ ] 5.4 `az`: disponibilidade, login e extensão, com o que falta explicado na janela
-- [ ] 5.5 Interface e e2e; conferir com um projeto real do Azure DevOps, com autorização
+- [x] 5.1 Porta `PullHost` (`src/main/pulls`) e reconhecimento do remoto (GitHub e Azure DevOps, HTTPS e SSH), com testes
+- [x] 5.2 Pull request com `gh` e `az`: destino, título e notas, sem aprovar nem completar; testes com ferramentas falsas
+- [x] 5.3 Tag depois do merge, inclusive com squash, e volta à janela no mesmo ponto
+- [x] 5.4 `az`: disponibilidade, login e extensão, com o que falta explicado na janela
+- [x] 5.5 Interface e e2e com um `gh` falso; envio direto recusado passa a ir por pull request
+- [ ] 5.6 Conferir com um projeto real do Azure DevOps, com autorização
 
 ## 6. Etapa 3: workflows e pipelines
 

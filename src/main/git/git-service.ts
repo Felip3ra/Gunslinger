@@ -1,16 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { branchNameProblem, formatCommand, insertableCommand, isHunkAction, maskCredentials, planAction, remoteNameProblem, remoteUrlProblem, sourceRef, type GitAction, type GitHunkAction, type GitPlan, type GitPreview } from '@shared/git/actions';
 import { DIFF_MAX_BYTES, DIFF_MAX_LINES, parseDiff } from '@shared/git/diff';
+import { addIgnore, ignoreLine } from '@shared/git/ignore';
+import { parseAuthors, type GitAuthor } from '@shared/git/message';
 import { DETAILS_FORMAT, LOG_FORMAT, parseLog, parseRefs, parseStashes, REFS_FORMAT, STASH_FORMAT } from '@shared/git/log';
 import { hunkPatch, splitPatch } from '@shared/git/patch';
 import { bisectCulprit, parseSubmodules, parseWorktrees, type CleanList, type GitBisect, type GitSubmodule, type GitWorktree } from '@shared/git/repos';
 import { REWRITE_DIR, rewriteTodo } from '@shared/git/rewrite';
 import { parseNameStatus, parseStatus } from '@shared/git/status';
 import { MIN_GIT_VERSION } from '@shared/git/types';
-import type { GitCommitDetails, GitDiff, GitDiffTarget, GitFailure, GitFile, GitFileGroup, GitOpenResult, GitRemote, GitRepoStatus, GitRunResult, GitSnapshot, GitStash, GitUndo } from '@shared/git/types';
+import type { AutoFetchResult, GitCommitDetails, GitDiff, GitDiffTarget, GitFailure, GitFile, GitFileGroup, GitOpenResult, GitRemote, GitRepoStatus, GitRunResult, GitSnapshot, GitStash, GitUndo } from '@shared/git/types';
 import type { ShellType } from '@shared/model';
 import type { DesktopPort } from '../ports';
 import type { ToolBytesResult } from '../tools/run-tool';
@@ -18,10 +20,14 @@ import { decode } from './decode';
 import { cleanList, listCleanable } from './git-clean';
 import { occupied } from './git-setup';
 import { fromGitPath, toGitPath, versionAtLeast, WSL_UNC, type GitRunner, type RepoLocation } from './git-runner';
+import { forecastConflicts } from './merge-forecast';
 import { RepoState } from './repo-state';
 import type { RepoWatcher } from './repo-watcher';
 
 const MAX_FILES = 5000;
+/** Coautores: até onde olhar no histórico e quantos oferecer. */
+const AUTHOR_COMMITS = 3000;
+const MAX_AUTHORS = 50;
 /** Conflitos já resolvidos oferecidos para refazer. */
 const MAX_RESOLVED = 100;
 /** Rede: servidores lentos. Commit: hooks podem rodar testes. */
@@ -63,6 +69,9 @@ function undoOf(action: GitAction, ongoing: GitRepoStatus['ongoing']): Pick<GitU
   }
 }
 
+/** O que o app sabe mostrar. SVG é texto e aparece como diff. */
+const IMAGES: Partial<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', ico: 'image/x-icon', avif: 'image/avif' };
+const MAX_IMAGE = 5 * 1024 * 1024;
 const HASH = /^[0-9a-f]{40,64}$/;
 /** Ver um diff não executa programas configurados no repositório. */
 const DIFF_FLAGS = [
@@ -84,6 +93,9 @@ interface Repo {
   state: RepoState;
   /** A última operação que mudou o histórico; só vale se a branch ainda estiver em `head`. */
   undo: GitUndo | null;
+  /** Busca automática em andamento e quando foi a última tentativa. */
+  background: AbortController | null;
+  tried: number;
 }
 
 interface Panel {
@@ -98,6 +110,9 @@ export interface GitServiceDeps {
   watcher: RepoWatcher;
   desktop: Pick<DesktopPort, 'trashItem'>;
   onChanged: (panelId: string) => void;
+  /** Intervalo da busca automática; 0 desliga. */
+  autoFetchMinutes?: () => number;
+  onFetched?: (panelId: string, result: AutoFetchResult) => void;
 }
 
 /** O Git e o sistema podem escrever a mesma pasta com maiúsculas ou barras diferentes. */
@@ -120,12 +135,13 @@ export class GitService {
     const { location } = found;
     let repo = this.repos.get(location.key);
     if (!repo) {
-      repo = { location, queue: Promise.resolve(), state: new RepoState(location.gitDir), undo: null };
+      repo = { location, queue: Promise.resolve(), state: new RepoState(location.gitDir), undo: null, background: null, tried: 0 };
       this.repos.set(location.key, repo);
     }
     const panelId = randomUUID();
     const unwatch = this.deps.watcher.subscribe(location, () => this.deps.onChanged(panelId));
     this.panels.set(panelId, { repo, unwatch, running: null });
+    void this.autoFetch();
     return { ok: true, panelId, root: location.toplevel, name: basename(location.toplevel) || location.toplevel, wslDistro: WSL_UNC.exec(location.toplevel)?.[1] ?? null };
   }
 
@@ -135,7 +151,9 @@ export class GitService {
     panel.running?.abort();
     panel.unwatch();
     this.panels.delete(panelId);
-    if (![...this.panels.values()].some((p) => p.repo === panel.repo)) this.repos.delete(panel.repo.location.key);
+    if ([...this.panels.values()].some((p) => p.repo === panel.repo)) return;
+    panel.repo.background?.abort();
+    this.repos.delete(panel.repo.location.key);
   }
 
   /** Operações que seriam interrompidas ao fechar o app. */
@@ -356,26 +374,33 @@ export class GitService {
     return { ...(stash ? { stash } : {}), hash: id, parents: parentList, author, email, date: Number(date), message: message.trim(), files: all.slice(0, MAX_FILES), truncated: all.length > MAX_FILES };
   }
 
-  /** `force`: mostra mesmo um diff grande. */
-  async diff(panelId: string, target: GitDiffTarget, force: boolean): Promise<GitDiff> {
+  /** `force`: mostra mesmo um diff grande. `ignoreSpace`: sem as mudanças que são só de espaços. */
+  async diff(panelId: string, target: GitDiffTarget, force: boolean, ignoreSpace = false): Promise<GitDiff> {
     const { repo } = this.panel(panelId);
+    const flags = [...DIFF_FLAGS, ...(ignoreSpace ? ['--ignore-all-space'] : [])];
+    let oldPath: string | undefined;
     let r: ToolBytesResult;
-    if (target.kind === 'commit') {
+    if (target.kind === 'compare') {
+      ({ oldPath } = target);
+      r = await this.read(repo, ['--literal-pathspecs', 'diff', ...flags, '--find-renames', target.from, target.to, '--', ...(target.oldPath ? [target.oldPath] : []), target.path]);
+    } else if (target.kind === 'commit') {
       if (!HASH.test(target.hash)) return { kind: 'error', message: 'Commit inválido.' };
       const file = (await this.details(panelId, target.hash)).files.find((f) => f.path === target.path);
       if (!file) return { kind: 'error', message: 'O arquivo não faz parte deste commit.' };
+      ({ oldPath } = file);
       // Os dois nomes: só com o novo, uma renomeação pareceria um arquivo inteiro acrescentado.
-      r = await this.read(repo, ['--literal-pathspecs', 'show', '-m', '--first-parent', '-p', ...DIFF_FLAGS, '--no-show-signature', '--format=format:', target.hash, '--', ...(file.oldPath ? [file.oldPath] : []), file.path]);
+      r = await this.read(repo, ['--literal-pathspecs', 'show', '-m', '--first-parent', '-p', ...flags, '--no-show-signature', '--format=format:', target.hash, '--', ...(file.oldPath ? [file.oldPath] : []), file.path]);
     } else {
       const file = (await this.status(repo)).files.find((f) => f.path === target.path && f.group === target.group);
       if (!file) return { kind: 'error', message: 'O arquivo não tem mais essa alteração.' };
+      ({ oldPath } = file);
       if (file.group === 'untracked') {
         if (file.path.endsWith('/')) return { kind: 'error', message: 'Esta pasta é outro repositório Git.' };
-        r = await this.read(repo, ['diff', ...DIFF_FLAGS, '--no-index', '--', '/dev/null', file.path]);
+        r = await this.read(repo, ['diff', ...flags, '--no-index', '--', '/dev/null', file.path]);
         // `--no-index` sai com 1 quando há diferença.
         if (r.exitCode === 1) r = { ...r, exitCode: 0 };
       } else {
-        r = await this.localDiff(repo, file);
+        r = await this.localDiff(repo, file, flags);
       }
     }
     if (r.exitCode === null && !r.timedOut && !r.cancelled && r.stdout.length > DIFF_MAX_BYTES) return { kind: 'tooLarge', bytes: r.stdout.length, lines: 0, forced: true };
@@ -384,13 +409,52 @@ export class GitService {
     for (const b of r.stdout) if (b === 10) lines++;
     if (!force && (r.stdout.length > DIFF_MAX_BYTES || lines > DIFF_MAX_LINES)) return { kind: 'tooLarge', bytes: r.stdout.length, lines, forced: false };
     const diff = parseDiff(decode(r.stdout));
+    if (diff.kind === 'binary') {
+      const images = await this.images(repo, target, oldPath ?? target.path);
+      return images ? { ...diff, images } : diff;
+    }
     const byHunk = target.kind === 'local' && (target.group === 'staged' || target.group === 'unstaged');
-    return diff.kind === 'text' && byHunk && splitPatch(r.stdout.toString('latin1')) ? { ...diff, id: diffId(r.stdout) } : diff;
+    // Sem os espaços, os trechos não são os do arquivo.
+    return diff.kind === 'text' && byHunk && !ignoreSpace && splitPatch(r.stdout.toString('latin1')) ? { ...diff, id: diffId(r.stdout) } : diff;
+  }
+
+  /** Os dois lados de uma imagem; null se o arquivo não é uma ou se é grande demais. */
+  private async images(repo: Repo, target: GitDiffTarget, oldPath: string): Promise<{ before: string | null; after: string | null } | null> {
+    const mime = IMAGES[/\.([^./]+)$/.exec(target.path)?.[1]?.toLowerCase() ?? ''];
+    if (!mime) return null;
+    const url = (bytes: Buffer | null): string | null => bytes && `data:${mime};base64,${bytes.toString('base64')}`;
+    const blob = async (object: string): Promise<Buffer | null> => {
+      const size = await this.read(repo, ['cat-file', '-s', object]);
+      if (size.exitCode !== 0) return null;
+      if (Number(size.stdout.toString('utf8')) > MAX_IMAGE) throw new Error('grande');
+      return (await this.read(repo, ['cat-file', 'blob', object])).stdout;
+    };
+    const file = async (): Promise<Buffer | null> => {
+      const path = join(repo.location.toplevel, target.path);
+      const info = await stat(path).catch(() => null);
+      if (!info?.isFile()) return null;
+      if (info.size > MAX_IMAGE) throw new Error('grande');
+      return readFile(path);
+    };
+    try {
+      const [before, after] = await Promise.all(
+        target.kind === 'commit'
+          ? [blob(`${target.hash}^:${oldPath}`), blob(`${target.hash}:${target.path}`)]
+          : target.kind === 'compare'
+            ? [blob(`${target.from}:${oldPath}`), blob(`${target.to}:${target.path}`)]
+            : target.group === 'staged'
+            ? [blob(`HEAD:${oldPath}`), blob(`:${target.path}`)]
+            : [target.group === 'untracked' ? null : target.group === 'conflict' ? blob(`HEAD:${target.path}`) : blob(`:${target.path}`), file()],
+      );
+      return before || after ? { before: url(before), after: url(after) } : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Num conflito, contra o commit atual: o formato combinado do Git não tem trechos comuns. */
-  private localDiff(repo: Repo, file: Pick<GitFile, 'path' | 'oldPath' | 'group'>): Promise<ToolBytesResult> {
-    return this.read(repo, ['--literal-pathspecs', 'diff', ...DIFF_FLAGS, ...(file.group === 'staged' ? ['--cached'] : file.group === 'conflict' ? ['HEAD'] : []), '--', ...(file.oldPath ? [file.oldPath] : []), file.path]);
+  private localDiff(repo: Repo, file: Pick<GitFile, 'path' | 'oldPath' | 'group'>, flags = DIFF_FLAGS): Promise<ToolBytesResult> {
+    return this.read(repo, ['--literal-pathspecs', 'diff', ...flags, ...(file.group === 'staged' ? ['--cached'] : file.group === 'conflict' ? ['HEAD'] : []), '--', ...(file.oldPath ? [file.oldPath] : []), file.path]);
   }
 
   async remotes(panelId: string): Promise<GitRemote[]> {
@@ -410,16 +474,22 @@ export class GitService {
   async preview(panelId: string, action: GitAction): Promise<GitPreview> {
     const { repo } = this.panel(panelId);
     const wsl = repo.location.remote;
-    if ((action.type === 'trash' || action.type === 'clean') && !wsl) return { command: null, permanent: false };
+    if (action.type === 'ignore' || ((action.type === 'trash' || action.type === 'clean') && !wsl)) return { command: null, permanent: false };
     const plan = await this.planFor(repo, action, null);
     const preview: GitPreview = { command: [plan, ...(plan.then ? [plan.then] : [])].map((p) => formatCommand(p.display)).join('\n'), permanent: action.type === 'discard' || action.type === 'discardHunk' || action.type === 'trash' || action.type === 'clean' };
     if (plan.insert) preview.insert = formatCommand(plan.insert);
     if (action.type === 'deleteBranch' || action.type === 'deleteRemoteBranch' || action.type === 'deleteTag') preview.lost = await this.lostCommits(repo, action);
     if (action.type === 'amend') preview.pushed = (await this.read(repo, ['for-each-ref', '--count=1', `--contains=${action.head}`, '--format=x', 'refs/remotes'])).stdout.length > 0;
     if (action.type === 'merge') preview.compare = { own: await this.count(repo, action.intoHash, action.hash), other: await this.count(repo, action.hash, action.intoHash) };
+    if (action.type === 'merge') preview.conflicts = await this.forecast(repo, preview.compare!, action.intoHash, action.hash);
+    if (action.type === 'pull' && action.mode !== 'ff') {
+      const { head, upstream } = await this.status(repo);
+      preview.conflicts = head && upstream ? await forecastConflicts(this.deps.git, repo.location.toplevel, head, `refs/remotes/${upstream}`) : null;
+    }
     if (action.type === 'rebase') {
       const own = await this.count(repo, action.branchHash, action.hash);
       preview.compare = { own, other: await this.count(repo, action.hash, action.branchHash) };
+      preview.conflicts = await this.forecast(repo, preview.compare, action.hash, action.branchHash);
       preview.pushed = (await this.count(repo, action.branchHash, action.hash, '--remotes')) < own;
       preview.merges = own > 0 ? await this.count(repo, '--merges', action.branchHash, action.hash) : 0;
     }
@@ -443,6 +513,11 @@ export class GitService {
     }
     if (action.type === 'markResolved') preview.markers = await this.withMarkers(repo, action.paths);
     return preview;
+  }
+
+  /** Quando um dos lados só avança, não há o que conflitar. */
+  private async forecast(repo: Repo, { own, other }: NonNullable<GitPreview['compare']>, ours: string, theirs: string): Promise<string[] | null> {
+    return own === 0 || other === 0 ? [] : forecastConflicts(this.deps.git, repo.location.toplevel, ours, theirs);
   }
 
   /** Commits alcançados pela primeira revisão e por nenhuma das outras (`--merges` antes dela conta só merges). */
@@ -500,7 +575,7 @@ export class GitService {
   /** Linha para escrever no prompt de um terminal, ou null se não der para representá-la com segurança. */
   async insertable(panelId: string, action: GitAction, shell: ShellType): Promise<string | null> {
     const { repo } = this.panel(panelId);
-    if ((action.type === 'trash' || action.type === 'clean') && !repo.location.remote) return null;
+    if (action.type === 'ignore' || ((action.type === 'trash' || action.type === 'clean') && !repo.location.remote)) return null;
     return insertableCommand(await this.planFor(repo, action, (await this.status(repo)).branch), shell);
   }
 
@@ -510,6 +585,7 @@ export class GitService {
     const abort = new AbortController();
     panel.running = abort;
     const { repo } = panel;
+    repo.background?.abort();
     const job = repo.queue.then(() => this.execute(repo, action, abort.signal));
     repo.queue = job.catch(() => undefined);
     try {
@@ -535,6 +611,8 @@ export class GitService {
 
     if ((action.type === 'trash' || action.type === 'clean') && !repo.location.remote) return this.trash(repo, action.paths, signal);
 
+    if (action.type === 'ignore') return this.ignore(repo, action);
+
     const plan = await this.planFor(repo, action, status.branch);
     // Lido antes: concluir a operação apaga estes dados.
     const undo = undoOf(action, status.ongoing);
@@ -545,7 +623,7 @@ export class GitService {
       plan.input = patch;
     }
     if (action.type === 'rewrite') await this.writeRewrite(repo, action);
-    let command = `${formatCommand(plan.display)}${isHunkAction(action) ? ` (trecho ${action.hunk + 1} de ${action.path})` : ''}`;
+    let command = `${formatCommand(plan.display)}${isHunkAction(action) ? ` (${action.lines ? `${action.lines.length} linha(s) do ` : ''}trecho ${action.hunk + 1} de ${action.path})` : ''}`;
     const step = ({ args, input, env }: Pick<GitPlan, 'args' | 'input' | 'env'>): Promise<ToolBytesResult> =>
       this.deps.git.run(repo.location.toplevel, args, { write: true, timeoutMs: TIMEOUTS[plan.kind], signal, ...(input !== undefined ? { input } : {}), ...(env ? { extraEnv: env } : {}) });
     let r = await step(plan);
@@ -578,6 +656,60 @@ export class GitService {
     return { ok: false, command, output: output || this.message(r, 'O Git falhou sem explicar o motivo.'), failure: await this.failureOf(repo, action, lock, output, status), exitCode: r.exitCode };
   }
 
+  private async ignore(repo: Repo, { path, rule }: Extract<GitAction, { type: 'ignore' }>): Promise<GitRunResult> {
+    const line = ignoreLine(path, rule);
+    if (!line) return this.refused('invalid', 'Este arquivo não pode ser ignorado dessa forma.');
+    const target = join(repo.location.toplevel, '.gitignore');
+    const info = await lstat(target).catch(() => null);
+    // O Git não segue um atalho, e a escrita iria parar em outro lugar.
+    if (info && !info.isFile()) return this.refused('invalid', 'O .gitignore deste repositório não é um arquivo comum.');
+    // latin1: os bytes que já estão lá voltam iguais, seja qual for a codificação.
+    const next = addIgnore(info ? await readFile(target, 'latin1') : '', Buffer.from(line).toString('latin1'));
+    if (next !== null) await writeFile(target, next, 'latin1');
+    const check = await this.read(repo, ['check-ignore', '-q', '--', path]);
+    return check.exitCode === 0
+      ? { ok: true, command: `.gitignore: ${line}`, output: '', exitCode: 0 }
+      : this.refused('git', `${line} está no .gitignore, mas outra regra do projeto mantém ${path} na lista.`);
+  }
+
+  /** Quem já fez commits aqui, para citar como coautor. */
+  async authors(panelId: string): Promise<GitAuthor[]> {
+    const { repo } = this.panel(panelId);
+    const [log, own] = await Promise.all([this.read(repo, ['log', '--branches', '--remotes', '--no-show-signature', '--no-color', '--encoding=UTF-8', `--max-count=${AUTHOR_COMMITS}`, '--format=%aN%x00%aE', '--']), this.read(repo, ['config', 'user.email'])]);
+    return parseAuthors(log.stdout.toString('utf8'), own.stdout.toString('utf8').trim() || null).slice(0, MAX_AUTHORS);
+  }
+
+  /**
+   * Busca automática: cada repositório com painel aberto cuja última busca (a nossa ou a de qualquer outro
+   * programa) já passou do intervalo. Nunca pede senha e cede a vez assim que a pessoa pede uma operação.
+   */
+  async autoFetch(): Promise<void> {
+    const minutes = this.deps.autoFetchMinutes?.() ?? 0;
+    if (minutes > 0) await Promise.all([...this.repos.values()].map((repo) => this.fetchQuietly(repo, minutes * 60_000)));
+  }
+
+  private async fetchQuietly(repo: Repo, interval: number): Promise<void> {
+    const panels = [...this.panels].filter(([, p]) => p.repo === repo);
+    if (repo.background || panels.some(([, p]) => p.running) || repo.state.ongoing()) return;
+    const fetched = (await stat(join(repo.location.gitDir, 'FETCH_HEAD')).catch(() => null))?.mtimeMs ?? 0;
+    if (Date.now() - Math.max(fetched, repo.tried) < interval || repo.background) return;
+    repo.tried = Date.now();
+    const abort = new AbortController();
+    repo.background = abort;
+    const job = repo.queue.then(async () => {
+      const before = await this.status(repo);
+      if (before.remotes.length === 0 || abort.signal.aborted) return;
+      const r = await this.deps.git.run(repo.location.toplevel, ['-c', 'credential.interactive=false', 'fetch', '--all', '--quiet'], { write: true, timeoutMs: 120_000, signal: abort.signal, extraEnv: { GCM_INTERACTIVE: 'never', SSH_ASKPASS_REQUIRE: 'never' } });
+      if (r.cancelled) return void (repo.tried = 0);
+      const after = await this.status(repo);
+      const news = (after.behind ?? 0) - (before.behind ?? 0);
+      const result: AutoFetchResult = { at: Date.now(), error: r.exitCode === 0 ? null : maskCredentials(r.timedOut ? 'O remoto não respondeu a tempo.' : r.stderr.trim() || 'O Git não respondeu.'), news: news > 0 && after.upstream ? { count: news, upstream: after.upstream } : null };
+      for (const [id, p] of this.panels) if (p.repo === repo) this.deps.onFetched?.(id, result);
+    });
+    repo.queue = job.catch(() => undefined);
+    await job.catch(() => undefined).finally(() => (repo.background = null));
+  }
+
   private async writeRewrite(repo: Repo, action: Extract<GitAction, { type: 'rewrite' }>): Promise<void> {
     const dir = join(repo.location.gitDir, REWRITE_DIR);
     await rm(dir, { recursive: true, force: true });
@@ -592,7 +724,7 @@ export class GitService {
     if (!file) return null;
     const r = await this.localDiff(repo, file);
     if (r.exitCode !== 0 || diffId(r.stdout) !== action.diffId) return null;
-    const patch = hunkPatch(r.stdout.toString('latin1'), action.hunk, action.type !== 'stageHunk');
+    const patch = hunkPatch(r.stdout.toString('latin1'), action.hunk, action.type !== 'stageHunk', action.lines);
     return patch === null ? null : Buffer.from(patch, 'latin1');
   }
 
@@ -621,6 +753,8 @@ export class GitService {
         if (action.paths.every((p) => known.has(p) && (action.type !== 'trash' || !p.endsWith('/')))) return null;
         return this.refused('stale', 'Os arquivos mudaram desde que a lista foi mostrada. Confira e tente de novo.');
       }
+      case 'ignore':
+        return status.files.some((f) => f.group === 'untracked' && f.path === action.path) ? null : this.refused('stale', 'O arquivo não está mais entre os novos. Confira e tente de novo.');
       case 'commit':
         if (!action.message.trim()) return this.refused('invalid', 'Escreva a mensagem do commit.');
         if (status.files.some((f) => f.group === 'conflict')) return this.refused('invalid', 'Resolva os conflitos antes do commit.');
@@ -694,6 +828,8 @@ export class GitService {
         const file = status.files.find((f) => f.path === action.path && f.group === 'conflict');
         return file?.sides && file.sides[action.side] !== action.remove ? null : this.refused('stale', 'O conflito mudou desde que a lista foi mostrada. Confira e tente de novo.');
       }
+      case 'takeSides':
+        return action.paths.every((p) => status.files.some((f) => f.path === p && f.group === 'conflict' && f.sides?.[action.side])) ? null : this.refused('stale', 'Os conflitos mudaram desde que a lista foi mostrada. Confira e tente de novo.');
       case 'redoConflict':
         return (await this.resolved(repo, status)).includes(action.path) ? null : this.refused('stale', 'O conflito deste arquivo não pode mais ser refeito.');
       case 'markResolved':

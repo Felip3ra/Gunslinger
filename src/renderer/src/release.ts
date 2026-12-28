@@ -1,7 +1,7 @@
 import { renderNotes, syncNotes } from '@shared/release/notes';
 import type { GitSource } from '@shared/git/actions';
-import { choose, newDraft, restoreDraft, selectionOf, unitsOf, type Selection } from '@shared/release/selection';
-import type { NoteItem, ReleaseCheck, ReleaseDraft, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseView } from '@shared/release/types';
+import { choose, newDraft, pullOf, restoreDraft, selectionOf, unitsOf, type Selection } from '@shared/release/selection';
+import type { NoteItem, ReleaseCheck, ReleaseDraft, ReleasePullRequest, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseView } from '@shared/release/types';
 import { defaultFiles, suggestVersion } from '@shared/release/version';
 import { api } from './api';
 import { errorText } from './git';
@@ -36,10 +36,15 @@ export function assemblyOf(view: ReleaseView, draft: ReleaseDraft): Assembly {
   return { selection, suggested, version: draft.version ?? suggested, files: (draft.files ?? defaultFiles(view.files)).filter((f) => known.has(f)), notes, text: renderNotes(draft.intro, notes, selection.included) };
 }
 
+export const pullOfDraft = (view: ReleaseView, draft: ReleaseDraft): ReleasePullRequest => {
+  const { version, text } = assemblyOf(view, draft);
+  return pullOf(draft.pull, { version, notes: text, branches: view.remoteBranches[draft.remote ?? ''] ?? [], branch: view.branch });
+};
+
 function requestOf(view: ReleaseView, draft: ReleaseDraft): ReleaseRequest {
   const { version, files, text } = assemblyOf(view, draft);
   const { source, opened, selected, target, remote } = draft;
-  return { start: view.last ? null : draft.start, source, opened, selected, version, files, notes: text, target, remote };
+  return { branch: view.branch, start: view.last ? null : draft.start, source, opened, selected, version, files, notes: text, target, remote, pull: target === 'pull' ? pullOfDraft(view, draft) : null };
 }
 
 // ---------- abrir, salvar e fechar ----------
@@ -61,7 +66,7 @@ export async function reload(start: string | null = null, notice: string | null 
   const cwd = win()?.cwd;
   if (!cwd) return;
   update({ busy: true });
-  const r = await api.invoke('release:view', { cwd, start: start ?? win()!.draft?.start ?? null, source: win()!.draft?.source }).catch((err) => ({ ok: false as const, message: errorText(err) }));
+  const r = await api.invoke('release:view', { cwd, start: start ?? win()!.draft?.start ?? null, source: win()!.draft?.source, branch: win()!.draft?.branch }).catch((err) => ({ ok: false as const, message: errorText(err) }));
   if (mine !== opening || !win()) return;
   if (!r.ok) return update({ busy: false, error: r.message });
   const { view } = r;
@@ -70,9 +75,10 @@ export async function reload(start: string | null = null, notice: string | null 
   if (view.run && saved) return update({ busy: false, error: null, view, draft: saved, notice });
   // Outro ponto de partida é outra lista: a seleção recomeça.
   const restored = saved && !(start && saved.start !== start) ? restoreDraft(saved, view) : { draft: { ...newDraft(view), start }, gone: 0 };
+  const gonePlace = saved?.branch && saved.branch !== view.branch ? `A branch ${saved.branch} não existe mais. A release voltou para ${view.branch}, que está aberta.` : null;
   const lost = saved?.source && !view.source ? `A branch ${saved.source.name} não está mais disponível, e os commits dela saíram da lista.` : null;
   const gone = restored.gone === 0 ? null : `${restored.gone === 1 ? 'Um commit marcado não está' : `${restored.gone} commits marcados não estão`} mais na lista e ${restored.gone === 1 ? 'saiu' : 'saíram'} da release.`;
-  update({ busy: false, error: null, view, draft: { ...restored.draft, source: view.source }, notice: notice ?? lost ?? gone });
+  update({ busy: false, error: null, view, draft: { ...restored.draft, source: view.source, branch: gonePlace ? null : restored.draft.branch }, notice: notice ?? gonePlace ?? lost ?? gone });
 }
 
 export function closeRelease(): void {
@@ -93,6 +99,20 @@ export function changeDraft(next: ReleaseDraft): void {
   update({ draft: next, notice: null });
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, SAVE_DELAY_MS);
+}
+
+/** Troca a branch que será lançada. É outra lista: a seleção recomeça; versão, notas escritas e destino ficam. */
+export async function releaseFrom(branch: string): Promise<void> {
+  const w = win();
+  if (!w?.draft || w.busy) return;
+  update({ draft: { ...w.draft, branch, source: null, start: null, opened: [], selected: [], left: [] } });
+  await reload();
+  const now = win();
+  if (now?.draft && !now.error) {
+    const { notice } = now;
+    changeDraft(now.draft);
+    update({ notice });
+  }
 }
 
 /** Traz para a lista, já marcados, os commits que só existem em outra branch; null tira os que vieram. */
@@ -156,6 +176,11 @@ export async function resumeRelease(run: ReleaseRunView, publish: boolean): Prom
   if (w && !w.busy) await perform(() => api.invoke('release:resume', { cwd: w.cwd, publish, head: run.folder?.head ?? null }));
 }
 
+export async function sendAsPull(pull: ReleasePullRequest): Promise<void> {
+  const w = win();
+  if (w && !w.busy) await perform(() => api.invoke('release:toPull', { cwd: w.cwd, pull }));
+}
+
 /** Executa e mostra o resultado; com a janela fechada, avisa. */
 async function perform(work: () => Promise<ReleaseResult>): Promise<void> {
   const mine = opening;
@@ -171,7 +196,7 @@ export const stopRelease = (): void => void api.invoke('release:stop', { cwd: wi
 
 /** Uma aba na pasta a mantém em uso: no Windows, a remoção pararia no meio. */
 function folderInUse(run: ReleaseRunView): boolean {
-  const used = run.partial && useStore.getState().tabs.some((t) => (t.kind === 'local' || t.kind === 'git') && t.cwd && inside(t.cwd, run.path));
+  const used = (run.partial || run.apart) && useStore.getState().tabs.some((t) => (t.kind === 'local' || t.kind === 'git') && t.cwd && inside(t.cwd, run.path));
   if (used) update({ notice: 'Feche as abas abertas na pasta da release antes de removê-la.' });
   return used;
 }
@@ -184,13 +209,19 @@ export async function cancelRelease(run: ReleaseRunView): Promise<void> {
   const joined = run.source?.name;
   const undone = merge?.undo === 'abort' || merge?.undo === 'reset';
   const work = folder ? [folder.extra > 0 && `${folder.extra} commit(s) feito(s) nela`, folder.dirty > 0 && `${folder.dirty} arquivo(s) com alterações`].filter(Boolean).join(' e ') : '';
+  const own = run.partial || !!run.pull;
+  const from = run.pull?.from;
+  const kept = !own && (merge ? merge.undo === 'kept' : done('merge'));
   const message = [
-    run.partial ? (done('branch') ? `A pasta ${run.path} e a branch ${run.branch} serão apagadas.${work ? ` Isso inclui ${work}, que se perdem.` : ''}` : 'Nada foi criado ainda.') : '',
+    own ? (done('branch') ? `${folder ? `A pasta ${run.path} e a branch ${run.branch} serão apagadas` : `A branch ${run.branch} será apagada`} deste computador.${work ? ` Isso inclui ${work}, que se perdem.` : ''}` : 'Nada foi criado ainda.') : '',
+    from ? `O que a release fez em ${from} continua lá.` : '',
+    done('send') ? `Em ${run.remote}, a branch ${run.branch}${run.pull?.id ? ` e o pull request ${run.pull.id} continuam` : ' continua'}: feche ou exclua na página do repositório.` : '',
+    run.apart && !own && folder ? `A pasta ${run.path} será apagada; a branch ${run.branch} continua.${folder.dirty > 0 && merge?.undo !== 'abort' ? ` Isso inclui ${work}, que se perdem.` : ''}` : '',
     done('tag') ? `A tag ${run.tag} também sai; ela não foi enviada.` : '',
     merge?.undo === 'abort' ? `O merge de ${joined} é cancelado, com o que já foi resolvido nos conflitos, e ${run.branch} volta para antes dele.` : '',
     merge?.undo === 'reset' ? `${run.branch} volta para antes do merge de ${joined}${done('version') ? `, sem o commit “Versão ${run.version}”` : ''}.` : '',
-    merge?.undo === 'kept' ? `O merge de ${joined} continua em ${run.branch}, porque há outros commits depois dele ou ele já está em um remoto.` : '',
-    !run.partial && !undone && done('version') ? `O commit “Versão ${run.version}” continua em ${run.branch}; para tirá-lo, use o painel Git.` : '',
+    kept ? `O merge de ${joined} continua em ${run.branch}, porque há outros commits depois dele ou ele já está em um remoto.` : '',
+    !own && !undone && done('version') ? `O commit “Versão ${run.version}” continua em ${run.branch}; para tirá-lo, use o painel Git.` : '',
     undone ? 'Suas alterações locais ficam como estão, e a montagem continua salva.' : 'Sua branch e seus arquivos ficam como estão, e a montagem continua salva.',
   ].filter(Boolean).join(' ');
   if (!(await confirmDialog('Cancelar a release', message, 'Cancelar a release'))) return;

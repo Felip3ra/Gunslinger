@@ -1,10 +1,11 @@
-import { History as HistoryIcon, Info, Keyboard, Layers, Palette, Puzzle, Server, SquareTerminal, Variable, type LucideIcon } from 'lucide-react';
+import { GitBranch, History as HistoryIcon, Info, Keyboard, Layers, Palette, Puzzle, Server, SquareTerminal, Variable, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useStore } from '../store';
 import { About } from './settings/About';
 import { Appearance } from './settings/Appearance';
 import { Environments } from './settings/Environments';
+import { GitSettings } from './settings/GitSettings';
 import { History } from './settings/History';
 import { Plugins } from './settings/Plugins';
 import { Profiles } from './settings/Profiles';
@@ -17,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 export type SettingsSection =
   | 'aparencia'
   | 'terminal'
+  | 'git'
   | 'atalhos'
   | 'perfis'
   | 'ambientes'
@@ -38,6 +40,7 @@ export function SettingsDialog(): JSX.Element | null {
   const tabs: [SettingsSection, string, LucideIcon][] = [
     ['aparencia', 'Aparência', Palette],
     ['terminal', 'Terminal e editor', SquareTerminal],
+    ['git', 'Git', GitBranch],
     ['atalhos', 'Atalhos', Keyboard],
     ['perfis', 'Perfis de shell', Layers],
     ['ambientes', 'Ambientes', Variable],
@@ -68,6 +71,7 @@ export function SettingsDialog(): JSX.Element | null {
         <TabsContent key={section} value={section}>
           {section === 'aparencia' && <Appearance />}
           {section === 'terminal' && <TerminalSettings />}
+          {section === 'git' && <GitSettings />}
           {section === 'atalhos' && <Shortcuts />}
           {section === 'perfis' && <Profiles />}
           {section === 'ambientes' && <Environments />}

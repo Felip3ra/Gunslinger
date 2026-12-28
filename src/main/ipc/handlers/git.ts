@@ -14,10 +14,12 @@ export function registerGitHandlers(ipc: IpcRegistry, deps: { git: GitService; i
   });
   ipc.handle('git:snapshot', ({ panelId, scope, limit }) => git.snapshot(panelId, scope, limit));
   ipc.handle('git:details', ({ panelId, hash }) => git.details(panelId, hash));
-  ipc.handle('git:diff', ({ panelId, target, force }) => git.diff(panelId, target, force));
+  ipc.handle('git:diff', ({ panelId, target, force, ignoreSpace }) => git.diff(panelId, target, force, ignoreSpace));
   ipc.handle('git:query', ({ panelId, query }) => inquiry.query(panelId, query));
   ipc.handle('git:blame', ({ panelId, path, hash }) => inquiry.blame(panelId, path, hash));
+  ipc.handle('git:compare', ({ panelId, from, to, direct }) => inquiry.compare(panelId, from, to, direct));
   ipc.handle('git:range', ({ panelId, hash }) => inquiry.range(panelId, hash));
+  ipc.handle('git:authors', ({ panelId }) => git.authors(panelId));
   ipc.handle('git:remotes', ({ panelId }) => git.remotes(panelId));
   ipc.handle('git:preview', ({ panelId, action }) => git.preview(panelId, action));
   ipc.handle('git:insertable', ({ panelId, action, shell }) => git.insertable(panelId, action, shell));

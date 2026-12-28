@@ -146,6 +146,7 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
       openMenu(byHash.get(selected), menuAt({ clientX: box.left + width + 20, clientY: box.top + Math.max(0, index + 1) * ROW - ref.current!.scrollTop }));
     }
   };
+  const compare = (from: string, to: string): void => useStore.getState().updateGit(tabKey, { view: { kind: 'compare', from: { ref: null, hash: from }, to: { ref: null, hash: to } } });
   const menuStash = menu && stashOf.get(menu.commit.hash);
   const currentRef = refs.find((r) => r.kind === 'branch' && r.name === status.branch);
   const { bisect } = snapshot;
@@ -250,6 +251,7 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
           ) : (
             item('Procurar o commit que quebrou…', () => useStore.getState().updateGit(tabKey, { form: { kind: 'bisect', bad: status.head, good: menu.commit.hash === status.head ? null : menu.commit.hash } }), blocked, 'bisect')
           )}
+          {targets.length === 2 ? item('Comparar os dois commits', () => compare(targets[1]!.hash, targets[0]!.hash), false, 'diff') : status.head && menu.commit.hash !== status.head && item(`Comparar com ${status.branch ?? 'o commit atual'}`, () => compare(menu.commit.hash, status.head!), false, 'diff')}
           {item(`Reverter${many}…`, () => void replay(tabKey, 'revert', targets), blocked, 'revert')}
           {item(`Copiar${many} para ${status.branch ?? 'o commit atual'}…`, () => void replay(tabKey, 'cherryPick', targets), blocked || menu.commit.hash === status.head, 'cherry-pick')}
           {currentRef && switchable.map((r) => item(`Juntar ${r.name} com ${currentRef.name}…`, () => askJoin(tabKey, r, currentRef), blocked, 'merge / rebase'))}

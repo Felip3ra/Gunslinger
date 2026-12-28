@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MergeConflict, MergeDraft, MergePart, MergeReadResult } from '@shared/git/merge';
 import { GitMerge } from './git-merge';
 import { MergeDrafts } from './merge-drafts';
+import { MergeMemory } from './merge-memory';
 import { TestRepo } from './test-repo';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -12,7 +13,7 @@ let r: TestRepo;
 let merge: GitMerge;
 beforeEach(async () => {
   r = await TestRepo.create();
-  merge = new GitMerge(r.runner, (id) => r.service.location(id), (key, work) => r.service.exclusive(key, work), new MergeDrafts(join(r.base, 'rascunhos')));
+  merge = new GitMerge(r.runner, (id) => r.service.location(id), (key, work) => r.service.exclusive(key, work), new MergeDrafts(join(r.base, 'rascunhos')), new MergeMemory(join(r.base, 'memoria')));
 });
 afterEach(() => r.dispose());
 

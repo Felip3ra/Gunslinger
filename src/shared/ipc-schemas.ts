@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { InvokeChannel, SendChannel } from './ipc-contract';
-import { releaseDraftSchema, releaseRequestSchema, releaseSeenSchema } from './release/schemas';
+import { pullIdSchema, pullRemoteSchema, pullRequestSchema } from './pulls/schemas';
+import { releaseDraftSchema, releaseRequestSchema, releasePullSchema, releaseSeenSchema } from './release/schemas';
 import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema, gitSourceSchema, mergeDraftSchema } from './git/schemas';
 import { environmentProfileSchema } from './env-profiles';
 import { commandHistoryEntrySchema } from './command-history';
@@ -44,6 +45,8 @@ const secretChange = z.discriminatedUnion('action', [
 ]);
 
 /** Schemas das requisições invoke; o main valida antes de executar o handler. */
+const mergeText = z.string().max(200_000);
+
 export const invokeSchemas = {
   'profiles:list': z.undefined(),
   'profiles:save': customProfileSchema,
@@ -91,11 +94,16 @@ export const invokeSchemas = {
   'git:close': z.object({ panelId: id }),
   'git:snapshot': z.object({ panelId: id, scope: z.enum(['all', 'head']), limit: z.number().int().min(1).max(100_000) }),
   'git:details': z.object({ panelId: id, hash: gitHashSchema }),
-  'git:diff': z.object({ panelId: id, target: gitDiffTargetSchema, force: z.boolean() }),
+  'git:diff': z.object({ panelId: id, target: gitDiffTargetSchema, force: z.boolean(), ignoreSpace: z.boolean() }),
   'git:query': z.object({ panelId: id, query: gitQuerySchema }),
   'git:blame': z.object({ panelId: id, path: gitPathSchema, hash: gitHashSchema.nullable() }),
+  'git:compare': z.object({ panelId: id, from: gitHashSchema, to: gitHashSchema, direct: z.boolean() }),
   'git:range': z.object({ panelId: id, hash: gitHashSchema }),
+  'git:authors': z.object({ panelId: id }),
   'git:remotes': z.object({ panelId: id }),
+  'pulls:list': z.object({ panelId: id, remote: pullRemoteSchema.nullable() }),
+  'pulls:checks': z.object({ panelId: id, remote: pullRemoteSchema, id: pullIdSchema }),
+  'pulls:create': z.object({ panelId: id, request: pullRequestSchema }),
   'git:preview': z.object({ panelId: id, action: gitActionSchema }),
   'git:insertable': z.object({ panelId: id, action: gitActionSchema, shell: z.enum(shellTypes) }),
   'git:run': z.object({ panelId: id, action: gitActionSchema }),
@@ -107,17 +115,19 @@ export const invokeSchemas = {
     id: z.string().regex(/^[0-9a-f]{64}$/),
     text: z.string().max(8 * 1024 * 1024),
     format: z.object({ eol: z.enum(['\n', '\r\n']), bom: z.boolean(), encoding: z.enum(['utf-8', 'windows-1252']) }),
+    solutions: z.array(z.object({ ours: mergeText, base: mergeText, theirs: mergeText, text: mergeText })).max(1000).optional(),
   }),
   'git:mergeDraft': z.object({ panelId: id, path: gitPathSchema, draft: mergeDraftSchema.nullable() }),
   'git:cleanList': z.object({ panelId: id, ignored: z.boolean() }),
   'git:init': z.object({ cwd: filePath }),
   'git:clone': gitCloneSchema,
   'git:cancelClone': z.undefined(),
-  'release:view': z.object({ cwd: filePath, start: gitHashSchema.nullable(), source: gitSourceSchema.nullable().optional() }),
+  'release:view': z.object({ cwd: filePath, start: gitHashSchema.nullable(), source: gitSourceSchema.nullable().optional(), branch: gitSourceSchema.shape.name.nullable().optional() }),
   'release:save': z.object({ cwd: filePath, draft: releaseDraftSchema.nullable() }),
   'release:check': z.object({ cwd: filePath, request: releaseRequestSchema }),
   'release:start': z.object({ cwd: filePath, request: releaseRequestSchema, draft: releaseDraftSchema, seen: releaseSeenSchema }),
   'release:resume': z.object({ cwd: filePath, publish: z.boolean(), head: gitHashSchema.nullable() }),
+  'release:toPull': z.object({ cwd: filePath, pull: releasePullSchema }),
   'release:stop': z.object({ cwd: filePath }),
   'release:cancel': z.object({ cwd: filePath, seen: z.object({ head: gitHashSchema, dirty: z.number().int().min(0) }).nullable(), merge: z.object({ head: gitHashSchema, undo: z.enum(['abort', 'reset', 'kept', 'none']) }).nullable() }),
   'release:finish': z.object({ cwd: filePath, removeFolder: z.boolean() }),
@@ -169,6 +179,7 @@ export const invokeSchemas = {
       recents: z.array(z.string().max(500)).max(50),
       detectedProfiles: z.array(z.unknown()),
       commandHistory: z.array(commandHistoryEntrySchema).max(1000),
+      gitDiff: z.object({ sideBySide: z.boolean(), ignoreSpace: z.boolean() }),
     })
     .partial(),
   'fs:statMany': z.object({ paths: z.array(filePath).max(500) }),

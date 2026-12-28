@@ -35,8 +35,11 @@ import { GitRunner } from './git/git-runner';
 import { GitInquiry } from './git/git-inquiry';
 import { GitMerge } from './git/git-merge';
 import { MergeDrafts } from './git/merge-drafts';
+import { MergeMemory } from './git/merge-memory';
 import { GitService } from './git/git-service';
 import { GitSetup } from './git/git-setup';
+import { PullService } from './pulls/pull-service';
+import { registerPullHandlers } from './ipc/handlers/pulls';
 import { registerGitHandlers } from './ipc/handlers/git';
 import { registerReleaseHandlers } from './ipc/handlers/release';
 import { ReleaseService } from './release/release-service';
@@ -119,6 +122,8 @@ export interface AppServices {
 }
 
 /** Espera o Windows terminar de espalhar o aviso (vários chegam juntos) antes de reler o registro. */
+/** De quanto em quanto tempo conferir se já é hora da busca automática. */
+const AUTO_FETCH_CHECK_MS = 30_000;
 const ENV_CHANGE_DEBOUNCE_MS = 1000;
 
 /** Raiz de composição: instancia os serviços, liga os eventos e registra os handlers de IPC. */
@@ -334,14 +339,20 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
   });
   await sftp.start();
   registerSftpHandlers(ipc, { sftp });
-  const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onChanged: (panelId) => send('git:changed', { panelId }) });
+  const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onChanged: (panelId) => send('git:changed', { panelId }), autoFetchMinutes: () => config.snapshot().settings.git.autoFetchMinutes, onFetched: (panelId, result) => send('git:fetched', { panelId, result }) });
+  const autoFetch = setInterval(() => void gitPanels.autoFetch(), AUTO_FETCH_CHECK_MS);
   const gitSetup = new GitSetup(gitRunner, (line) => send('git:cloneProgress', { line }));
   const mergeDrafts = new MergeDrafts(join(config.dir, 'merge-drafts'));
+  const mergeMemory = new MergeMemory(join(config.dir, 'merge-memory'));
+  void mergeMemory.prune();
   void mergeDrafts.prune();
-  const gitMerge = new GitMerge(gitRunner, (panelId) => gitPanels.location(panelId), (key, work) => gitPanels.exclusive(key, work), mergeDrafts);
+  const gitMerge = new GitMerge(gitRunner, (panelId) => gitPanels.location(panelId), (key, work) => gitPanels.exclusive(key, work), mergeDrafts, mergeMemory);
   registerGitHandlers(ipc, { git: gitPanels, merge: gitMerge, setup: gitSetup, inquiry: new GitInquiry(gitRunner, (panelId) => gitPanels.location(panelId)) });
+  const pulls = new PullService(gitRunner, platform, () => env.current().env);
+  registerPullHandlers(ipc, { pulls, rootOf: (panelId) => gitPanels.location(panelId).toplevel });
   const releases = new ReleaseService({
     git: gitRunner,
+    pulls,
     store: new ReleaseStore(config.dir),
     dialogs,
     exclusive: (repoKey, job) => gitPanels.exclusive(repoKey, job),
@@ -395,6 +406,7 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
       plugins.stop();
       analysis.closeAll();
       status.dispose();
+      clearInterval(autoFetch);
       gitPanels.dispose();
       gitSetup.cancel();
       releases.stopAll();

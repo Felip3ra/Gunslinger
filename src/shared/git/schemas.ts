@@ -25,13 +25,14 @@ const paths = z.array(gitPathSchema).min(1).max(10_000);
 
 export const gitActionSchema: z.ZodType<GitAction> = z.discriminatedUnion('type', [
   z.object({ type: z.enum(['stage', 'unstage', 'discard', 'trash']), paths }),
+  z.object({ type: z.literal('ignore'), path: gitPathSchema, rule: z.enum(['file', 'folder', 'extension']) }),
   z.object({ type: z.literal('commit'), message }),
   z.object({ type: z.literal('switch'), branch, remote: z.boolean() }),
   z.object({ type: z.literal('createBranch'), name: branch, start: gitHashSchema.nullable(), checkout: z.boolean() }),
   z.object({ type: z.literal('fetch') }),
   z.object({ type: z.literal('pull'), mode: z.enum(['ff', 'merge', 'rebase']) }),
   z.object({ type: z.literal('push'), setUpstream: remote.nullable() }),
-  z.object({ type: z.enum(['stageHunk', 'unstageHunk', 'discardHunk']), path: gitPathSchema, hunk: z.number().int().min(0).max(1_000_000), diffId: z.string().regex(/^[0-9a-f]{64}$/) }),
+  z.object({ type: z.enum(['stageHunk', 'unstageHunk', 'discardHunk']), path: gitPathSchema, hunk: z.number().int().min(0).max(1_000_000), diffId: z.string().regex(/^[0-9a-f]{64}$/), lines: z.array(z.number().int().min(0).max(1_000_000)).min(1).max(100_000).optional() }),
   z.object({ type: z.literal('amend'), message, head: gitHashSchema }),
   z.object({ type: z.literal('renameBranch'), from: branch, to: branch }),
   z.object({ type: z.enum(['deleteBranch', 'deleteTag']), name: branch, hash: gitHashSchema }),
@@ -44,6 +45,7 @@ export const gitActionSchema: z.ZodType<GitAction> = z.discriminatedUnion('type'
   z.object({ type: z.literal('stashPush'), message: z.string().max(2000).refine((m) => !/[\0\r\n]/.test(m)), untracked: z.boolean() }),
   z.object({ type: z.enum(['stashApply', 'stashPop', 'stashDrop']), hash: gitHashSchema }),
   z.object({ type: z.literal('takeSide'), path: gitPathSchema, side: z.enum(['ours', 'theirs']), remove: z.boolean() }),
+  z.object({ type: z.literal('takeSides'), paths, side: z.enum(['ours', 'theirs']) }),
   z.object({ type: z.literal('markResolved'), paths }),
   z.object({ type: z.literal('redoConflict'), path: gitPathSchema }),
   z.object({ type: z.enum(['continueOp', 'skipOp', 'abortOp']), op: z.enum(['merge', 'rebase', 'cherryPick', 'revert']) }),
@@ -81,11 +83,13 @@ export const gitQuerySchema: z.ZodType<GitQuery> = z.discriminatedUnion('kind', 
   z.object({ kind: z.literal('search'), by: z.enum(['message', 'author', 'file', 'content']), text: z.string().min(1).max(500).refine((t) => !/[\0\r\n]/.test(t)) }),
   z.object({ kind: z.literal('file'), path: gitPathSchema, hash: gitHashSchema.nullable() }),
   z.object({ kind: z.literal('reflog') }),
+  z.object({ kind: z.literal('between'), from: gitHashSchema, to: gitHashSchema }),
 ]);
 
 export const gitDiffTargetSchema: z.ZodType<GitDiffTarget> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('local'), group: z.enum(['conflict', 'staged', 'unstaged', 'untracked']), path: gitPathSchema }),
   z.object({ kind: z.literal('commit'), hash: gitHashSchema, path: gitPathSchema }),
+  z.object({ kind: z.literal('compare'), from: gitHashSchema, to: gitHashSchema, path: gitPathSchema, oldPath: gitPathSchema.optional() }),
 ]);
 
 const position = z.number().int().min(0);
@@ -94,7 +98,7 @@ export const mergeDraftSchema: z.ZodType<MergeDraft> = z
     id: z.string().regex(/^[0-9a-f]{64}$/),
     from: z.enum(['fresh', 'current']),
     text: z.string().max(8 * 1024 * 1024),
-    ranges: z.array(z.object({ from: position, to: position, choice: z.enum(['ours', 'theirs', 'oursFirst', 'theirsFirst', 'ignored', 'edited']).nullable() })).max(100_000),
+    ranges: z.array(z.object({ from: position, to: position, choice: z.enum(['ours', 'theirs', 'oursFirst', 'theirsFirst', 'ignored', 'remembered', 'edited']).nullable() })).max(100_000),
   })
   .refine(({ text, ranges }) => ranges.every((r) => r.from <= r.to && r.to <= text.length), 'trechos fora do texto');
 export const mergeDraftFileSchema = z.object({ version: z.literal(1), path: gitPathSchema, draft: mergeDraftSchema });

@@ -36,8 +36,9 @@ test('perfis do launchSettings.json viram comandos; IIS Express desativado', asy
 
     await expect.poll(() => bufferText(page)).toMatch(/>\s*$/);
     await page.getByRole('button', { name: 'Inserir Loja.Api: http (watch)' }).click();
+    // Antes de inserir, o app roda `dotnet --version`, que leva vários segundos numa máquina fria (até 10 s, o limite dele).
     // A linha pode quebrar pela largura do terminal.
-    await expect.poll(async () => (await bufferText(page)).replace(/\n/g, '')).toContain('dotnet watch run --project "src/Loja.Api/Loja.Api.csproj" --launch-profile "http"');
+    await expect.poll(async () => (await bufferText(page)).replace(/\n/g, ''), { timeout: 20_000 }).toContain('dotnet watch run --project "src/Loja.Api/Loja.Api.csproj" --launch-profile "http"');
   } finally {
     await close();
   }

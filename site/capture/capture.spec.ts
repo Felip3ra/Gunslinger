@@ -5,7 +5,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { startTestServer } from '../../src/main/ssh/testing/ssh-test-server';
 import { launchApp } from '../../tests/e2e/helpers';
 
-const SITE = resolve('site');
+const SITE = resolve('site/public');
 const DEMO = resolve('site/capture/.demo');
 const ROOT = join(DEMO, 'Loja');
 // Caminho neutro nos prints (o real teria o nome do usuário): junção temporária, removida no fim.
@@ -301,7 +301,7 @@ test('gera logo, imagem de compartilhamento e prints do site', async () => {
       const html = `<html><body style="margin:0;background:transparent">${svg.replace('<svg ', `<svg width="${size}" height="${size}" `)}</body></html>`;
       writeFileSync(join(SITE, `logo-${size}.png`), await encode(app, await renderHtml(app, html, size, size), size, 'png'));
     }
-    const og = readFileSync(join(SITE, 'capture', 'og.html'), 'utf8').replace('{{logo}}', svg);
+    const og = readFileSync(resolve('site/capture/og.html'), 'utf8').replace('{{logo}}', svg);
     writeFileSync(join(SITE, 'og-image.png'), await encode(app, await renderHtml(app, og, 1200, 630), 1200, 'png'));
 
     // 1. Tela principal: projeto aberto, log colorido à esquerda e Git à direita.

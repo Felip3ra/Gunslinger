@@ -71,6 +71,8 @@ test('arquivos: diff, preparar, arrastar, hook que recusa, commit e descarte', a
   commitAll(repo, 'segundo');
   app = await launch();
   const { page } = app;
+  // Tela de notebook: os grupos precisam caber juntos para arrastar entre eles.
+  await app.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 768));
   await openPanel(page);
 
   // Alterações feitas por fora aparecem sozinhas.
@@ -204,7 +206,7 @@ test('grafo: merge, mais de 200 commits, teclado, branch num commit antigo e lin
   await page.getByTestId('git-local').click();
   await page.getByRole('button', { name: 'Descartar a.txt' }).click();
   await page.getByRole('button', { name: 'Inserir na linha de comando' }).click();
-  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __gunslingerDebug: { bufferText(): string } }).__gunslingerDebug.bufferText())).toContain('restore -- a.txt');
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __gunslingerDebug: { bufferText(): string } }).__gunslingerDebug.bufferText().replace(/\n/g, ''))).toContain('restore -- a.txt');
   expect(readFileSync(join(repo, 'a.txt'), 'utf8')).toBe('mudou\n');
   await page.keyboard.press('Enter');
   await expect.poll(() => readFileSync(join(repo, 'a.txt'), 'utf8'), { timeout: 10_000 }).toBe('um\n');

@@ -1,0 +1,164 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Só tema escuro, como o app. O âmbar vem do logo. */
+:root {
+  color-scheme: dark;
+  --radius: 0.625rem;
+  --background: oklch(0.15 0.008 265);
+  --foreground: oklch(0.97 0.004 80);
+  --card: oklch(0.185 0.009 265);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.77 0.157 65);
+  --primary-foreground: oklch(0.2 0.04 60);
+  --secondary: oklch(0.25 0.01 265);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.225 0.01 265);
+  --muted-foreground: oklch(0.73 0.012 80);
+  --accent: oklch(0.255 0.012 265);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.7 0.19 22);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.77 0.157 65 / 70%);
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Cascadia Mono', Consolas, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply scroll-smooth scroll-pt-20 motion-reduce:scroll-auto;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  code,
+  kbd {
+    @apply rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[0.85em];
+  }
+  kbd {
+    @apply border border-b-2;
+  }
+}
+
+/* Texto do manual (src/manual/content.html), em HTML simples. */
+@layer components {
+  .doc {
+    @apply leading-7;
+  }
+  .doc h1 {
+    @apply text-4xl font-semibold tracking-tight text-balance;
+  }
+  .doc h2 {
+    @apply mt-16 border-b pb-2 text-2xl font-semibold tracking-tight;
+  }
+  .doc h3 {
+    @apply mt-8 text-lg font-semibold tracking-tight;
+  }
+  .doc p {
+    @apply mt-4;
+  }
+  .doc p,
+  .doc li,
+  .doc td {
+    @apply text-foreground/85;
+  }
+  .doc strong {
+    @apply font-semibold text-foreground;
+  }
+  .doc :is(p, li, td) a {
+    @apply font-medium text-primary underline underline-offset-4;
+  }
+  .doc ul {
+    @apply mt-4 list-disc space-y-2 pl-6 marker:text-muted-foreground;
+  }
+  .doc ol {
+    @apply mt-4 list-decimal space-y-2 pl-6 marker:font-medium marker:text-primary;
+  }
+  .doc pre {
+    @apply mt-4 overflow-x-auto rounded-lg border bg-card p-4 text-[13px] leading-6;
+  }
+  .doc pre code {
+    @apply bg-transparent p-0 text-[1em];
+  }
+  .doc table {
+    @apply mt-6 w-full text-sm max-md:block max-md:overflow-x-auto;
+  }
+  .doc th {
+    @apply border-b px-3 py-2 text-left font-medium text-muted-foreground;
+  }
+  .doc td {
+    @apply border-b px-3 py-2.5 align-top;
+  }
+  .doc .shot {
+    @apply mt-6 overflow-hidden rounded-xl border bg-card;
+  }
+  .doc .shot a {
+    @apply block cursor-zoom-in;
+  }
+  .doc .shot img {
+    @apply h-auto w-full;
+  }
+  .doc .shot figcaption {
+    @apply border-t px-4 py-3 text-sm text-muted-foreground;
+  }
+  .doc .note {
+    @apply mt-6 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm leading-6;
+  }
+  .doc .example {
+    @apply mt-6 rounded-lg border bg-card px-5 py-4 text-sm leading-6;
+  }
+  .doc :is(.note, .example) > :first-child {
+    @apply mt-0;
+  }
+  /* Ícones do app no meio do texto. */
+  .doc svg.i {
+    @apply inline size-[1em] align-[-0.12em];
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* Um comando não quebra no meio na coluna dele. */
+  .doc td:first-child code {
+    @apply whitespace-nowrap;
+  }
+  .doc .example table {
+    @apply mt-3;
+  }
+}

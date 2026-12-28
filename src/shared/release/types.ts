@@ -40,10 +40,34 @@ export interface NoteItem {
   hidden: boolean;
 }
 
-export type ReleaseTarget = 'prepare' | 'tag';
+export type ReleaseTarget = 'prepare' | 'tag' | 'pull';
+
+/** O pull request da release; o que é null ainda segue a sugestão. */
+export interface ReleasePullDraft {
+  base: string | null;
+  title: string | null;
+  body: string | null;
+}
+/** `base`: branch de destino no remoto. */
+export interface ReleasePullRequest {
+  base: string;
+  title: string;
+  body: string;
+}
+/** Depois de aberto. */
+export interface ReleasePull extends ReleasePullRequest {
+  id: number | null;
+  url: string | null;
+  /** Como estavam os testes na última conferência. */
+  checks: string | null;
+  /** O envio direto foi recusado: a branch daqui que ficou com os commits da release. */
+  from: string | null;
+}
 
 /** O que a pessoa montou e ainda não confirmou. */
 export interface ReleaseDraft {
+  /** Branch que será lançada; null: a que estiver aberta. */
+  branch: string | null;
   /** Sem nenhuma versão lançada: commit que conta como já lançado; null começa do primeiro. */
   start: string | null;
   /** Outra branch cujos commits também entram na lista. */
@@ -62,10 +86,12 @@ export interface ReleaseDraft {
   target: ReleaseTarget;
   /** null: a tag fica só neste computador. */
   remote: string | null;
+  pull: ReleasePullDraft;
 }
 
 /** O que se quer lançar; o main confere tudo de novo com o repositório. */
 export interface ReleaseRequest {
+  branch: string | null;
   start: string | null;
   source: GitSource | null;
   opened: string[];
@@ -75,6 +101,8 @@ export interface ReleaseRequest {
   notes: string;
   target: ReleaseTarget;
   remote: string | null;
+  /** Só com o destino `pull`. */
+  pull: ReleasePullRequest | null;
 }
 
 /** Como o repositório estava quando a lista de etapas foi mostrada. */
@@ -83,10 +111,12 @@ export interface ReleaseSeen {
   last: string | null;
   /** Commit da branch trazida. */
   source: string | null;
+  /** A branch aberta era outra: a release usa uma pasta separada. */
+  apart: boolean;
 }
 
-export type ReleaseStepKind = 'branch' | 'merge' | 'copy' | 'version' | 'tag' | 'push';
-export type ReleaseStepState = 'pending' | 'running' | 'done' | 'failed' | 'conflict' | 'skipped';
+export type ReleaseStepKind = 'branch' | 'merge' | 'copy' | 'version' | 'tag' | 'push' | 'send' | 'pull' | 'wait';
+export type ReleaseStepState = 'pending' | 'running' | 'done' | 'failed' | 'conflict' | 'skipped' /** Depende de alguém fora do app. */ | 'waiting';
 export interface ReleaseStep {
   id: string;
   kind: ReleaseStepKind;
@@ -104,6 +134,8 @@ export interface ReleaseRun {
   version: string;
   tag: string;
   partial: boolean;
+  /** Completa, mas de uma branch que não está aberta: feita em uma pasta separada. */
+  apart: boolean;
   target: ReleaseTarget;
   remote: string | null;
   /** Branch que recebe a release e onde ela está. */
@@ -115,6 +147,7 @@ export interface ReleaseRun {
   source: GitSource | null;
   files: string[];
   notes: string;
+  pull: ReleasePull | null;
   steps: ReleaseStep[];
   /** Commit que a tag marca; conhecido depois de montar. */
   commit: string | null;
@@ -126,10 +159,12 @@ export interface ReleaseRunView extends ReleaseRun {
   running: boolean;
   failure: string | null;
   conflict: { subject: string; files: string[] } | null;
+  /** O remoto recusou o envio direto para a branch. */
+  protectedBranch: boolean;
   /** Tudo que é local está pronto; falta a tag e o envio (ou nada). */
   assembled: boolean;
   finished: boolean;
-  /** Estado da pasta da release parcial; null se ela não existe (mais). */
+  /** Estado da pasta separada; null se ela não existe (mais). */
   folder: { head: string; dirty: number; extra: number } | null;
   merge: ReleaseMerge | null;
 }
@@ -149,7 +184,16 @@ export interface SourceHint extends GitSource {
 export interface ReleaseView {
   root: string;
   name: string;
+  /** A que será lançada. */
   branch: string | null;
+  /** A que está aberta. */
+  current: string | null;
+  /** Todas as locais. */
+  branches: string[];
+  /** Branches de cada remoto, para o destino de um pull request. */
+  remoteBranches: Record<string, string[]>;
+  /** Onde a branch lançada costuma ser enviada. */
+  upstream: string | null;
   head: string;
   last: LastVersion | null;
   /** Nomes de todas as tags. */
@@ -177,7 +221,7 @@ export interface ReleaseCheck {
   warnings: string[];
   steps: ReleaseStep[];
   partial: boolean;
-  /** Pasta da release parcial. */
+  /** Pasta onde a release é montada. */
   path: string;
   seen: ReleaseSeen;
 }

@@ -1,11 +1,12 @@
+import { SUBJECT_MAX } from '@shared/git/message';
 import { amendCommit, cancelGit, commit, copyText, loadDiff, selectRow, setAmend, shortHash } from '../../git';
 import { useStore } from '../../store';
 import { ActionButton } from './ActionButton';
-import { ChangedFiles, TYPE_LETTERS } from './ChangedFiles';
+import { ChangedFiles } from './ChangedFiles';
 import { Conflicts } from './Conflicts';
-import { useVirtualRows } from './use-virtual';
+import { FileList } from './FileList';
+import { MessageHelp } from './MessageHelp';
 
-const ROW = 24;
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' });
 function CommitBox({ tabKey }: { tabKey: string }): JSX.Element {
   const message = useStore((s) => s.gitPanels[tabKey]!.message);
@@ -20,10 +21,12 @@ function CommitBox({ tabKey }: { tabKey: string }): JSX.Element {
       : !message.trim()
         ? 'Escreva a mensagem'
         : null;
+  const subject = message.split('\n', 1)[0]!;
   const committing = running?.action.type === 'commit' || running?.action.type === 'amend';
   const submit = (): void => void (amend ? amendCommit(tabKey) : commit(tabKey));
   return (
     <div className="git-commit-box">
+      <MessageHelp tabKey={tabKey} message={message} disabled={!!amend?.loading} />
       <textarea
         aria-label="Mensagem do commit"
         placeholder="Mensagem do commit (Ctrl+Enter confirma)"
@@ -44,6 +47,7 @@ function CommitBox({ tabKey }: { tabKey: string }): JSX.Element {
         </ActionButton>
         {committing && <button onClick={() => cancelGit(tabKey)}>Cancelar</button>}
         {reason && <small>{reason}</small>}
+        {!reason && subject.length > SUBJECT_MAX && <small title={`Muitas telas cortam o assunto em ${SUBJECT_MAX} caracteres`}>assunto com {subject.length} caracteres</small>}
         <span className="spacer" />
         <button className="small" disabled={!!running || status.files.length === 0 || !status.head} title="Guardar as alterações em um stash (git stash push)" data-testid="git-stash-button" onClick={() => useStore.getState().updateGit(tabKey, { form: { kind: 'stash' } })}>
           Guardar…
@@ -73,14 +77,6 @@ function CommitDetails({ tabKey }: { tabKey: string }): JSX.Element {
   const selected = useStore((s) => s.gitPanels[tabKey]!.selected);
   const file = useStore((s) => s.gitPanels[tabKey]!.file);
   const files = details?.files ?? [];
-  const { ref, first, last, onScroll, reveal } = useVirtualRows(files.length, ROW);
-  const open = (index: number): void => {
-    const f = files[index];
-    if (!f) return;
-    reveal(index);
-    void loadDiff(tabKey, { kind: 'commit', hash: f.commit ?? selected, path: f.path }, false);
-  };
-  const at = files.findIndex((f) => f.path === file?.path);
   return (
     <section className="git-local" aria-label="Detalhes do commit" data-testid="git-details">
       {details ? (
@@ -106,31 +102,7 @@ function CommitDetails({ tabKey }: { tabKey: string }): JSX.Element {
       ) : (
         <p className="git-empty">Lendo…</p>
       )}
-      <div
-        ref={ref}
-        className="git-files"
-        role="listbox"
-        tabIndex={0}
-        aria-label="Arquivos do commit"
-        onScroll={onScroll}
-        onKeyDown={(e) => {
-          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-          e.preventDefault();
-          open(Math.max(0, Math.min(files.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))));
-        }}
-      >
-        <div style={{ height: files.length * ROW, position: 'relative' }}>
-          {files.slice(first, last).map((f, i) => {
-            const name = f.oldPath ? `${f.oldPath} → ${f.path}` : f.path;
-            return (
-              <div key={f.path} role="option" aria-selected={first + i === at} className={`git-file ${first + i === at ? 'selected' : ''}`} style={{ top: (first + i) * ROW, height: ROW }} title={name} data-testid="git-file-commit" onClick={() => open(first + i)}>
-                <span className={`git-type ${f.type}`}>{TYPE_LETTERS[f.type][0]}</span>
-                <span className="git-path">{name}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <FileList label="Arquivos do commit" files={files} selected={file?.path} onOpen={(f) => void loadDiff(tabKey, { kind: 'commit', hash: f.commit ?? selected, path: f.path }, false)} />
     </section>
   );
 }

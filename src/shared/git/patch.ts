@@ -50,8 +50,71 @@ export function splitPatch(text: string): RawPatch | null {
   return hunks.length > 0 ? { header, hunks } : null;
 }
 
-/** Patch só com o trecho `index`. `reverse`: será aplicado com `--reverse` (desfazer preparo, descartar). */
-export function hunkPatch(text: string, index: number, reverse: boolean): string | null {
+const END_OF_FILE = 'Estas linhas dependem do fim do arquivo, que não tem quebra de linha. Use o trecho inteiro.';
+
+/**
+ * Só as linhas escolhidas de um trecho (posições em `body`). As outras deixam de ser mudança: viram contexto no
+ * lado em que o patch será aplicado, ou somem. Lança se o que sobra não dá um patch válido.
+ */
+function pickLines({ body }: RawHunk, lines: ReadonlySet<number>, reverse: boolean): string[] | null {
+  interface Unit {
+    sign: string;
+    text: string;
+    note: string;
+    chosen: boolean;
+  }
+  const units: Unit[] = [];
+  body.forEach((line, i) => {
+    if (line.startsWith('\\')) units[units.length - 1]!.note = line;
+    else units.push({ sign: line[0]!, text: line.slice(1), note: '', chosen: lines.has(i) });
+  });
+  if (!units.some((u) => u.chosen && u.sign !== ' ')) return null;
+  const out: string[] = [];
+  let [oldEnded, newEnded] = [false, false];
+  const emit = (sign: string, { text, note }: Unit): void => {
+    if ((sign !== '+' && oldEnded) || (sign !== '-' && newEnded)) throw new Error(END_OF_FILE);
+    out.push(sign + text, ...(note ? [note] : []));
+    if (note && sign !== '+') oldEnded = true;
+    if (note && sign !== '-') newEnded = true;
+  };
+  // O lado que o arquivo tem agora: suas linhas não escolhidas continuam lá.
+  const kept = reverse ? '+' : '-';
+  const change = (u: Unit | undefined): void => {
+    if (u?.chosen) emit(u.sign, u);
+    else if (u?.sign === kept) emit(' ', u);
+  };
+  for (let i = 0; i < units.length; ) {
+    if (units[i]!.sign === ' ') {
+      emit(' ', units[i++]!);
+      continue;
+    }
+    const block: Unit[] = [];
+    while (i < units.length && units[i]!.sign !== ' ') block.push(units[i++]!);
+    const [removed, added] = [block.filter((u) => u.sign === '-'), block.filter((u) => u.sign === '+')];
+    // Em pares: a linha trocada fica no lugar da antiga, e não depois das que não foram escolhidas.
+    for (let k = 0; k < Math.max(removed.length, added.length); k++) {
+      change(removed[k]);
+      change(added[k]);
+    }
+  }
+  return out;
+}
+
+/** Num arquivo novo ou excluído, uma parte só não cria nem exclui: os dois lados têm o arquivo. */
+function keepFile(header: string[]): string[] {
+  const from = header.find((l) => l.startsWith('--- '));
+  const to = header.find((l) => l.startsWith('+++ '));
+  return header
+    .filter((l) => !/^(new|deleted) file mode /.test(l))
+    .map((l) => {
+      if (l === from && /^--- \/dev\/null/.test(l)) return to!.replace(/^\+\+\+ ("?)b\//, '--- $1a/');
+      if (l === to && /^\+\+\+ \/dev\/null/.test(l)) return from!.replace(/^--- ("?)a\//, '+++ $1b/');
+      return l;
+    });
+}
+
+/** Patch só com o trecho `index` (e, dele, só com as linhas `lines`). `reverse`: será aplicado com `--reverse` (desfazer preparo, descartar). */
+export function hunkPatch(text: string, index: number, reverse: boolean, lines: readonly number[] | null = null): string | null {
   const patch = splitPatch(text);
   const hunk = patch?.hunks[index];
   if (!patch || !hunk) return null;
@@ -60,5 +123,14 @@ export function hunkPatch(text: string, index: number, reverse: boolean): string
   // Sem os outros trechos, as linhas não se deslocam. O `git apply` procura a partir daqui: com a posição
   // errada, um conteúdo repetido faria o trecho cair em outro lugar do arquivo.
   const start = reverse ? hunk.newStart : hunk.oldStart;
+  if (lines) {
+    const body = pickLines(hunk, new Set(lines), reverse);
+    if (!body) return null;
+    const count = (other: string): number => body.filter((l) => !l.startsWith('\\') && !l.startsWith(other)).length;
+    const [before, after] = [count('+'), count('-')];
+    // O lado que o patch deixaria vazio continua tendo linhas.
+    const partial = (reverse ? before : after) > 0;
+    return [...(partial ? keepFile(header) : header), `@@ -${start},${before} +${start},${after} @@\n`, ...body].join('');
+  }
   return [...header, `@@ -${start},${hunk.oldCount} +${start},${hunk.newCount} @@\n`, ...hunk.body].join('');
 }

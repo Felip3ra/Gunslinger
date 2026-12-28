@@ -17,7 +17,7 @@ export type Pick = (index: number, choice: Exclude<MergeChoice, 'edited'>) => vo
 export const choiceLabel = (choice: MergeChoice | null, names: MergeNames): string =>
   choice === null
     ? 'Sem decisão'
-    : { ours: `✓ ${names.ours}`, theirs: `✓ ${names.theirs}`, oursFirst: `✓ Os dois, ${names.ours} primeiro`, theirsFirst: `✓ Os dois, ${names.theirs} primeiro`, ignored: '✓ Mantido como estava', edited: '✓ Editado à mão' }[choice];
+    : { ours: `✓ ${names.ours}`, theirs: `✓ ${names.theirs}`, oursFirst: `✓ Os dois, ${names.ours} primeiro`, theirsFirst: `✓ Os dois, ${names.theirs} primeiro`, ignored: '✓ Mantido como estava', remembered: '✓ Como da última vez', edited: '✓ Editado à mão' }[choice];
 
 const setCurrent = StateEffect.define<number>();
 export const setChoices = StateEffect.define<readonly (MergeChoice | null)[]>();

@@ -1,4 +1,5 @@
 import type { ShellType } from '../model';
+import type { IgnoreRule } from './ignore';
 import { SEQUENCE_EDITOR, type RewriteGroup } from './rewrite';
 import type { GitCommit, GitOngoing, GitUndo } from './types';
 
@@ -11,6 +12,8 @@ export interface GitSource {
 /** Operações que o renderer pode pedir. Os argumentos do Git são montados só no main, por `planAction`. */
 export type GitAction =
   | { type: 'stage' | 'unstage' | 'discard' | 'trash'; paths: string[] }
+  /** Acrescenta uma linha ao `.gitignore` da raiz. */
+  | { type: 'ignore'; path: string; rule: IgnoreRule }
   | { type: 'commit'; message: string }
   /** `remote`: branch remota, que ganha uma local correspondente. */
   | { type: 'switch'; branch: string; remote: boolean }
@@ -20,8 +23,8 @@ export type GitAction =
   | { type: 'pull'; mode: 'ff' | 'merge' | 'rebase' }
   /** `setUpstream`: remoto em que a branch será criada. */
   | { type: 'push'; setUpstream: string | null }
-  /** Trecho `hunk` do diff identificado por `diffId`: se o arquivo mudou, nada é aplicado. */
-  | { type: 'stageHunk' | 'unstageHunk' | 'discardHunk'; path: string; hunk: number; diffId: string }
+  /** Trecho `hunk` do diff identificado por `diffId`: se o arquivo mudou, nada é aplicado. `lines`: só estas linhas dele. */
+  | { type: 'stageHunk' | 'unstageHunk' | 'discardHunk'; path: string; hunk: number; diffId: string; lines?: number[] }
   /** `head`: o commit que será refeito. */
   | { type: 'amend'; message: string; head: string }
   | { type: 'renameBranch'; from: string; to: string }
@@ -41,6 +44,8 @@ export type GitAction =
   | { type: 'stashApply' | 'stashPop' | 'stashDrop'; hash: string }
   /** `ours` e `theirs` do Git; `remove`: esse lado excluiu o arquivo. */
   | { type: 'takeSide'; path: string; side: 'ours' | 'theirs'; remove: boolean }
+  /** Vários de uma vez; todos precisam existir nesse lado. */
+  | { type: 'takeSides'; paths: string[]; side: 'ours' | 'theirs' }
   | { type: 'markResolved'; paths: string[] }
   /** Volta a deixar em conflito um arquivo já resolvido. */
   | { type: 'redoConflict'; path: string }
@@ -96,6 +101,8 @@ export interface GitPreview {
   pushed?: boolean;
   /** Merge e rebase: commits só da branch que muda e só da outra. */
   compare?: { own: number; other: number };
+  /** Merge, rebase e pull: arquivos que devem dar conflito; null se não dá para saber. */
+  conflicts?: string[] | null;
   /** Rebase: merges entre os commits refeitos (eles são desmontados). */
   merges?: number;
   /** Reset e push forçado: commits que saem, do mais novo ao mais antigo (cortados), e quantos entram. */
@@ -173,6 +180,9 @@ export function planAction(action: GitAction, branch: string | null, stash = 'st
     case 'trash':
       // Só no WSL, que não tem Lixeira.
       return { args: ['--literal-pathspecs', 'clean', '-f', '-q', '--', ...action.paths], display: ['clean', '-f', '--', ...action.paths], kind: 'local' };
+    case 'ignore':
+      // O app escreve no `.gitignore`: não há comando.
+      return plain([]);
     case 'commit':
       return { args: ['commit', '-F', '-'], input: action.message, display: ['commit', '-m', action.message], kind: 'commit' };
     case 'switch':
@@ -244,6 +254,8 @@ export function planAction(action: GitAction, branch: string | null, stash = 'st
         then: withPaths(['add'], [action.path]),
         kind: 'local',
       };
+    case 'takeSides':
+      return { ...withPaths(['checkout', `--${action.side}`], action.paths), then: withPaths(['add'], action.paths) };
     case 'redoConflict':
       return { args: ['--literal-pathspecs', 'checkout', '--merge', '--', action.path], display: ['checkout', '--merge', '--', action.path], kind: 'local' };
     case 'markResolved':

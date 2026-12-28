@@ -6,7 +6,9 @@ export type GitQuery =
   | { kind: 'search'; by: 'message' | 'author' | 'file' | 'content'; text: string }
   /** `hash` null: a partir do commit atual. */
   | { kind: 'file'; path: string; hash: string | null }
-  | { kind: 'reflog' };
+  | { kind: 'reflog' }
+  /** Commits de `to` que `from` não tem. */
+  | { kind: 'between'; from: string; to: string };
 
 export interface GitFound extends GitCommit {
   /** Histórico de arquivo: o nome dele naquele commit. */

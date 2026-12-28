@@ -3,6 +3,8 @@
  * que o arquivo tinha de verdade. "ours" e "theirs" são os lados do Git (num rebase, trocados).
  */
 
+import type { MergeSolution } from './assist';
+
 export interface MergeConflict {
   ours: string;
   /** O que havia antes dos dois lados. */
@@ -23,7 +25,7 @@ export interface MergeFormat {
   encoding: 'utf-8' | 'windows-1252';
 }
 
-export type MergeChoice = 'ours' | 'theirs' | 'oursFirst' | 'theirsFirst' | 'ignored' | 'edited';
+export type MergeChoice = 'ours' | 'theirs' | 'oursFirst' | 'theirsFirst' | 'ignored' | 'remembered' | 'edited';
 export interface MergeRange {
   /** Posições no resultado, sempre em começo de linha (ou no fim do texto). */
   from: number;
@@ -52,6 +54,8 @@ export type MergeReadResult =
       current: MergePart[] | null;
       format: MergeFormat;
       markerSize: number;
+      /** Conflitos daqui que a pessoa já resolveu antes. */
+      remembered: MergeSolution[];
       /** Pode ser de um conflito que mudou: vale só se o `id` for o mesmo. */
       draft: MergeDraft | null;
     }
@@ -62,6 +66,8 @@ export interface MergeSaveRequest {
   id: string;
   text: string;
   format: MergeFormat;
+  /** O que ficou em cada conflito, para sugerir se ele voltar. */
+  solutions?: MergeSolution[];
 }
 export type MergeSaveResult = { ok: true; command: string } | { ok: false; reason: 'stale' | 'encoding' | 'error'; message: string };
 

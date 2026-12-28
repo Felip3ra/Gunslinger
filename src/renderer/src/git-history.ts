@@ -3,7 +3,7 @@ import { LOCAL_ROW } from '@shared/git/graph';
 import { joinOptions, joinPicture, resetPicture } from '@shared/git/join';
 import type { GitCommit, GitFile, GitRef, GitStash, GitUndo } from '@shared/git/types';
 import { api } from './api';
-import { confirmAction, errorText, pull, pushAction, runGit, selectRow, shortHash } from './git';
+import { confirmAction, conflictText, listNames, errorText, pull, pushAction, runGit, selectRow, shortHash } from './git';
 import { askDialog, confirmDialog, useStore } from './store';
 import type { GitChoiceOption } from './store/git-slice';
 import { openFileLink } from './terminal/file-links';
@@ -33,19 +33,25 @@ export function askJoin(key: string, dragged: GitRef, target: GitRef): void {
       label,
       confirm: action.type === 'merge' ? 'Fazer merge' : 'Fazer rebase',
       steps: [...(changes === current ? [] : [{ type: 'switch' as const, branch: changes, remote: false }]), action],
-      describe: ({ compare, pushed, merges }) => {
+      describe: ({ compare, pushed, merges, conflicts }) => {
         const { own, other: theirs } = compare ?? { own: 0, other: 0 };
         const picture = joinPicture(action.type, changes, own, other, theirs);
         if (theirs === 0) return { text: `${changes} já tem todos os commits de ${other}. Não há nada a fazer.`, picture, nothing: true };
+        const lists = conflicts?.length ? [{ title: action.type === 'merge' ? 'Arquivos que vão dar conflito' : 'Arquivos que devem dar conflito', items: conflicts }] : [];
+        // No rebase, cada commit é refeito: a soma de tudo só indica onde pode parar.
+        const clash = !conflicts?.length ? [] : [action.type === 'merge' ? `${conflictText(conflicts)} O merge para neles, para você resolver ou abortar.` : `Os dois lados mexem nos mesmos pontos de ${plural(conflicts.length, 'arquivo', 'arquivos')}: o rebase deve parar para você resolver, talvez mais de uma vez.`];
         const trade = changes === current ? '' : ` Antes, o painel troca para ${changes}.`;
         if (action.type === 'merge')
           return {
-            text: `Muda ${changes}, que recebe ${plural(theirs, 'commit', 'commits')} de ${other}${own === 0 ? ' e só avança, sem commit de merge' : ', com um commit que une os dois lados'}. ${other} não muda.${trade}`,
+            text: `Muda ${changes}, que recebe ${plural(theirs, 'commit', 'commits')} de ${other}${own === 0 ? ' e só avança, sem commit de merge' : ', com um commit que une os dois lados'}. ${other} não muda.${conflicts && conflicts.length === 0 && own > 0 ? ' Não há conflitos.' : ''}${trade}`,
+            warnings: clash,
+            lists,
             picture,
           };
         return {
           text: own === 0 ? `Muda ${changes}, que só avança até ${other}. ${other} não muda.${trade}` : `Muda ${changes}: ${plural(own, 'commit é refeito', 'commits são refeitos')} por cima de ${other}, com hashes novos. ${other} não muda.${trade}`,
-          warnings: [...(pushed ? [PUSHED] : []), ...(merges ? [`${plural(merges, 'merge será desmontado', 'merges serão desmontados')}: os commits ficam em linha reta.`] : [])],
+          lists,
+          warnings: [...clash, ...(pushed ? [PUSHED] : []), ...(merges ? [`${plural(merges, 'merge será desmontado', 'merges serão desmontados')}: os commits ficam em linha reta.`] : [])],
           picture,
         };
       },
@@ -216,6 +222,22 @@ export async function takeSide(key: string, file: GitFile, side: 'ours' | 'their
     message: `${file.path} fica ${remove ? `excluído, como em ${names[side]}` : `com a versão de ${names[side]}`}. A versão de ${names[side === 'ours' ? 'theirs' : 'ours']} e o que você já editou no arquivo saem do resultado.`,
     confirm: remove ? 'Excluir' : 'Ficar com esta',
   });
+}
+
+/** Fica com um lado em vários arquivos; onde esse lado excluiu o arquivo, ele sai. */
+export async function takeSides(key: string, files: GitFile[], side: 'ours' | 'theirs', names: { ours: string; theirs: string }): Promise<boolean> {
+  const kept = files.filter((f) => f.sides?.[side]).map((f) => f.path);
+  const gone = files.filter((f) => !f.sides?.[side]).map((f) => f.path);
+  const other = names[side === 'ours' ? 'theirs' : 'ours'];
+  const yes = await confirmDialog(
+    `Ficar com ${names[side]} em ${plural(files.length, 'arquivo', 'arquivos')}`,
+    [kept.length > 0 ? `Ficam com a versão de ${names[side]}:\n${listNames(kept)}` : '', gone.length > 0 ? `São excluídos, como em ${names[side]}:\n${listNames(gone)}` : '', `A versão de ${other} e o que você já editou nesses arquivos saem do resultado.`].filter(Boolean).join('\n\n'),
+    'Ficar com esta',
+  );
+  if (!yes) return false;
+  const actions: GitAction[] = [...(kept.length > 0 ? [{ type: 'takeSides' as const, paths: kept, side }] : []), ...gone.map((path) => ({ type: 'takeSide' as const, path, side, remove: true }))];
+  await runSteps(key, actions);
+  return true;
 }
 
 export async function markResolved(key: string, path: string): Promise<void> {

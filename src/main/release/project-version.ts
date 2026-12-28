@@ -4,6 +4,9 @@ import { join } from 'node:path';
 /** Arquivos que podem declarar a versão, como o `git ls-files` os encontra. */
 export const VERSION_FILES = ['package.json', 'package-lock.json', '*.csproj', 'Directory.Build.props', '*/Directory.Build.props'];
 
+/** O mesmo, para os nomes de um commit (`git ls-tree` não aceita esses padrões). */
+export const isVersionFile = (path: string): boolean => /^package(-lock)?\.json$|\.csproj$|(^|\/)Directory\.Build\.props$/.test(path);
+
 type Span = { start: number; end: number };
 const SPACE = /\s/;
 
