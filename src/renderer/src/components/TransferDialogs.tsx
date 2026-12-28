@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { NO_CATEGORY } from '@shared/commands';
 import type { ConflictAction, ImportPreview } from '@shared/transfer';
 import { api } from '../api';
 import { useStore } from '../store';
+import { Modal } from './ui/modal';
 
 const close = (): void => useStore.setState({ transferDialog: null });
 
@@ -16,8 +17,7 @@ function ExportDialog(): JSX.Element {
   const toggle = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
   return (
-    <div className="modal wide" role="dialog" aria-modal="true" aria-label="Exportar" data-testid="export-dialog">
-      <h2>Exportar</h2>
+    <Modal testId="export-dialog" size="wide" title="Exportar" onClose={close}>
       <fieldset className="variables">
         <legend>Comandos por categoria</legend>
         {categories.length === 0 && <p className="empty">Nenhum comando salvo.</p>}
@@ -81,7 +81,7 @@ function ExportDialog(): JSX.Element {
           Exportar…
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -93,8 +93,7 @@ function ImportDialog({ preview }: { preview: ImportPreview }): JSX.Element {
   const setAll = (action: ConflictAction): void => setDecisions(Object.fromEntries(conflicts.map((c) => [c.key, action])));
 
   return (
-    <div className="modal wide" role="dialog" aria-modal="true" aria-label="Importar" data-testid="import-dialog">
-      <h2>Importar de {preview.sourcePath}</h2>
+    <Modal testId="import-dialog" size="wide" title={<>Importar de {preview.sourcePath}</>} onClose={close}>
       <p>Revise os itens. Nada é gravado (nem executado) antes de você confirmar.</p>
       {preview.warnings && preview.warnings.length > 0 && (
         <details data-testid="import-warnings">
@@ -167,20 +166,12 @@ function ImportDialog({ preview }: { preview: ImportPreview }): JSX.Element {
           Importar
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 
 export function TransferDialogs(): JSX.Element | null {
   const dialog = useStore((s) => s.transferDialog);
-  useEffect(() => {
-    if (!dialog) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !useStore.getState().dialog) close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [dialog]);
   if (!dialog) return null;
-  return <div className="modal-backdrop">{dialog.kind === 'export' ? <ExportDialog /> : <ImportDialog preview={dialog.preview} />}</div>;
+  return dialog.kind === 'export' ? <ExportDialog /> : <ImportDialog preview={dialog.preview} />;
 }

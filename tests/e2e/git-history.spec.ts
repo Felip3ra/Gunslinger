@@ -39,7 +39,7 @@ async function openPanel(): Promise<Page> {
   return page;
 }
 
-const label = (page: Page, name: string) => page.getByTestId('git-ref').filter({ hasText: new RegExp(`^(✓ )?${name}$`) });
+const label = (page: Page, name: string) => page.getByTestId('git-ref').filter({ hasText: new RegExp(`^${name}$`) });
 const row = (page: Page, subject: string) => page.getByTestId('git-commit').filter({ hasText: subject });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const choice = (page: Page) => page.getByTestId('git-choice');
@@ -322,7 +322,7 @@ test('investigar: pesquisa, histórico com renomeação, autoria e commit recupe
   await page.getByTestId('git-form').getByLabel('Trocar para ela').uncheck();
   await page.getByTestId('git-form').getByRole('button', { name: 'Criar' }).click();
   await expect(found.filter({ hasText: 'fora das branches' })).toHaveCount(0);
-  await button(page, '← Grafo').click();
+  await button(page, 'Grafo').click();
   await expect(row(page, 'perdido')).toBeVisible();
   expect(hash('recuperada')).toBe(lost);
 });

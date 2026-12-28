@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { GitBlame, GitFound, GitInquiryResult, GitQuery } from '@shared/git/inquiry';
 import { api } from '../../api';
@@ -7,6 +8,7 @@ import { useStore } from '../../store';
 import type { GitInquiryView } from '../../store/git-slice';
 import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { useVirtualRows } from './use-virtual';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 
 const ROW = 26;
 const BLAME_ROW = 20;
@@ -61,17 +63,15 @@ function FoundList({ tabKey, query }: { tabKey: string; query: GitQuery }): JSX.
     void selectRow(tabKey, f.hash, f.path);
   };
   const item = (label: string, run: () => void, disabled = false): JSX.Element => (
-    <button
-      role="menuitem"
-      className="menu-item"
+    <DropdownMenuItem
       disabled={disabled}
-      onClick={() => {
+      onSelect={() => {
         setMenu(null);
         run();
       }}
     >
       {label}
-    </button>
+    </DropdownMenuItem>
   );
   const form = (kind: 'branch' | 'tag', start: string): void => useStore.getState().updateGit(tabKey, { form: { kind, start } });
   return (
@@ -214,7 +214,7 @@ export function Inquiry({ tabKey, view }: { tabKey: string; view: GitInquiryView
     <section className="git-inquiry" aria-label="Investigar o histórico" data-testid="git-inquiry">
       <header>
         <button className="small" title="Voltar ao grafo" onClick={() => show(tabKey, null)}>
-          ← Grafo
+          <ArrowLeft /> Grafo
         </button>
         {tab('search', 'Pesquisar')}
         {tab('reflog', 'Reflog')}

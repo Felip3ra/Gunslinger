@@ -1,3 +1,4 @@
+import { Minus, Plus, Undo2 } from 'lucide-react';
 import { useMemo } from 'react';
 import type { DiffLine } from '@shared/git/types';
 import { formatBytes } from '@shared/tunnels';
@@ -18,7 +19,7 @@ type Row = { heading: string; hunk: number } | DiffLine;
 function HunkActions({ tabKey, path, staged, hunk, diffId }: { tabKey: string; path: string; staged: boolean; hunk: number; diffId: string }): JSX.Element {
   const busy = useStore((s) => !!s.gitPanels[tabKey]!.running);
   const action = (type: 'stageHunk' | 'unstageHunk' | 'discardHunk'): GitAction => ({ type, path, hunk, diffId });
-  const button = (type: 'stageHunk' | 'unstageHunk', label: string, title: string): JSX.Element => (
+  const button = (type: 'stageHunk' | 'unstageHunk', label: JSX.Element, title: string): JSX.Element => (
     <ActionButton tabKey={tabKey} disabled={busy} title={title} ariaLabel={`${title} ${hunk + 1}`} action={() => action(type)} onRun={() => void runGit(tabKey, action(type))}>
       {label}
     </ActionButton>
@@ -26,11 +27,12 @@ function HunkActions({ tabKey, path, staged, hunk, diffId }: { tabKey: string; p
   return (
     <span className="git-hunk-actions">
       {staged ? (
-        button('unstageHunk', '− trecho', 'Desfazer o preparo do trecho')
+        button('unstageHunk', <><Minus /> trecho</>, 'Desfazer o preparo do trecho')
       ) : (
         <>
-          {button('stageHunk', '+ trecho', 'Preparar o trecho')}
+          {button('stageHunk', <><Plus /> trecho</>, 'Preparar o trecho')}
           <button
+            className="icon"
             disabled={busy}
             title="Descartar o trecho…"
             aria-label={`Descartar o trecho ${hunk + 1}`}
@@ -42,7 +44,7 @@ function HunkActions({ tabKey, path, staged, hunk, diffId }: { tabKey: string; p
               })
             }
           >
-            ↶
+            <Undo2 />
           </button>
         </>
       )}

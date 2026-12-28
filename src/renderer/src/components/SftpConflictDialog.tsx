@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ConflictChoice, SftpConflict } from '@shared/sftp';
 import { formatBytes } from '@shared/tunnels';
 import { api } from '../api';
 import { useStore } from '../store';
+import { Modal } from './ui/modal';
 
 const when = (ms: number): string => new Date(ms).toLocaleString('pt-BR');
 
@@ -12,16 +13,8 @@ function Conflict({ conflict }: { conflict: SftpConflict }): JSX.Element {
     useStore.setState((s) => ({ sftpConflicts: s.sftpConflicts.filter((c) => c.conflictId !== conflict.conflictId) }));
     void api.invoke('sftp:resolveConflict', { conflictId: conflict.conflictId, answer: choice && { choice, applyToAll: all } });
   };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') answer(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="sftp-conflict-title" data-testid="sftp-conflict">
-      <h2 id="sftp-conflict-title">Já existe um arquivo com esse nome</h2>
+    <Modal testId="sftp-conflict" title="Já existe um arquivo com esse nome" onClose={() => answer(null)}>
       <p>
         <code>{conflict.name}</code>
       </p>
@@ -44,7 +37,7 @@ function Conflict({ conflict }: { conflict: SftpConflict }): JSX.Element {
           Manter os dois
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -52,8 +45,6 @@ export function SftpConflictDialog(): JSX.Element | null {
   const conflict = useStore((s) => s.sftpConflicts[0]);
   if (!conflict) return null;
   return (
-    <div className="modal-backdrop">
-      <Conflict key={conflict.conflictId} conflict={conflict} />
-    </div>
+    <Conflict key={conflict.conflictId} conflict={conflict} />
   );
 }

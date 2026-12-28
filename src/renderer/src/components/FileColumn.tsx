@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowUp, ChevronDown, ChevronUp, Download, File, Folder, Link2, RefreshCw, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { baseName, joinPath, modeToText, sortEntries, type FileEntry, type FileSide, type SortKey } from '@shared/sftp';
 import { formatBytes } from '@shared/tunnels';
@@ -10,7 +11,7 @@ const OVERSCAN = 10;
 const DRAG_TYPE = 'application/x-gunslinger-sftp';
 
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-const icon = (e: FileEntry): string => (e.type === 'link' ? '🔗' : e.type === 'dir' ? '📁' : '📄');
+const icon = (e: FileEntry): JSX.Element => (e.type === 'link' ? <Link2 /> : e.type === 'dir' ? <Folder className="folder" /> : <File />);
 
 /** Uma coluna do painel SFTP (local ou remota). */
 export function FileColumn({ tabKey, side, title }: { tabKey: string; side: FileSide; title: string }): JSX.Element {
@@ -128,7 +129,7 @@ export function FileColumn({ tabKey, side, title }: { tabKey: string; side: File
       aria-pressed={column.sort === key}
       onClick={() => update(tabKey, side, column.sort === key ? { descending: !column.descending } : { sort: key, descending: key !== 'name' })}
     >
-      {label} {column.sort === key ? (column.descending ? '▾' : '▴') : ''}
+      {label} {column.sort === key && (column.descending ? <ChevronDown size={12} /> : <ChevronUp size={12} />)}
     </button>
   );
 
@@ -136,14 +137,14 @@ export function FileColumn({ tabKey, side, title }: { tabKey: string; side: File
     <section className={`sftp-column ${side}`} aria-label={title} data-testid={`sftp-${side}`}>
       <header>
         <strong className="sftp-title">{title}</strong>
-        <button title="Voltar" aria-label={`Voltar (${title})`} disabled={column.history.length === 0} onClick={() => void goBack(tabKey, side)}>
-          ←
+        <button className="icon" title="Voltar" aria-label={`Voltar (${title})`} disabled={column.history.length === 0} onClick={() => void goBack(tabKey, side)}>
+          <ArrowLeft />
         </button>
-        <button title="Subir uma pasta" aria-label={`Subir (${title})`} onClick={() => void goUp(tabKey, side)}>
-          ↑
+        <button className="icon" title="Subir uma pasta" aria-label={`Subir (${title})`} onClick={() => void goUp(tabKey, side)}>
+          <ArrowUp />
         </button>
-        <button title="Atualizar" aria-label={`Atualizar (${title})`} onClick={() => void refresh(tabKey, side)}>
-          ⟳
+        <button className="icon" title="Atualizar" aria-label={`Atualizar (${title})`} onClick={() => void refresh(tabKey, side)}>
+          <RefreshCw />
         </button>
         <form
           onSubmit={(e) => {
@@ -156,7 +157,7 @@ export function FileColumn({ tabKey, side, title }: { tabKey: string; side: File
       </header>
       <div className="sftp-actions">
         <button className="primary" disabled={selected.length === 0} onClick={send}>
-          {side === 'local' ? 'Enviar →' : '← Baixar'}
+          {side === 'local' ? <Upload /> : <Download />} {side === 'local' ? 'Enviar' : 'Baixar'}
         </button>
         <button disabled={!path} onClick={() => setNaming({ kind: 'mkdir', value: '', path: '' })}>
           Nova pasta
@@ -264,7 +265,8 @@ export function FileColumn({ tabKey, side, title }: { tabKey: string; side: File
                 }}
               >
                 <span className="sftp-name" title={e.name}>
-                  <span aria-hidden>{icon(e)}</span> {e.name}
+                  {icon(e)}
+                  <span>{e.name}</span>
                 </span>
                 <span className="sftp-size">{isFolder(e) ? '' : formatBytes(e.size)}</span>
                 <span className="sftp-mtime">{e.mtime ? date.format(e.mtime) : ''}</span>

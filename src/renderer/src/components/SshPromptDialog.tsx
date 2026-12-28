@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import type { SshAnswer, SshPromptEvent } from '@shared/ssh';
 import { answerSshPrompt } from '../ssh';
 import { useStore } from '../store';
+import { Modal } from './ui/modal';
 
 function where(host: string, port: number): string {
   const h = host.includes(':') ? `[${host}]` : host;
@@ -27,18 +29,6 @@ function PromptBody({ event, secretsAvailable }: { event: SshPromptEvent; secret
   const [confirmReplace, setConfirmReplace] = useState(false);
   const answer = (a: SshAnswer): void => void answerSshPrompt(promptId, a);
   const cancel = (): void => answer({ kind: 'cancel' });
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        cancel();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [promptId]);
 
   const saveBox = (canSave: boolean, label = 'Salvar no keychain'): JSX.Element | null =>
     canSave ? (
@@ -67,7 +57,7 @@ function PromptBody({ event, secretsAvailable }: { event: SshPromptEvent; secret
     case 'hostKey-changed':
       return (
         <>
-          <h2 className="danger-text">⚠ A chave do servidor mudou</h2>
+          <h2 className="danger-text"><TriangleAlert className="inline-icon" /> A chave do servidor mudou</h2>
           <p>
             A chave apresentada por <strong>{where(prompt.host, prompt.port)}</strong> é diferente da gravada. Pode ser uma reinstalação do servidor, mas também
             pode ser alguém se passando por ele. Nenhuma credencial foi enviada.
@@ -189,11 +179,9 @@ export function SshPromptDialog(): JSX.Element | null {
   const secretsAvailable = useStore((s) => s.keychain?.secretsAvailable ?? false);
   if (!event) return null;
   return (
-    <div className="modal-backdrop">
-      <div className="modal" role="dialog" aria-modal="true" aria-label="Conexão SSH" data-testid="ssh-prompt" data-kind={event.prompt.kind}>
-        {/* key: estado novo (campos vazios) a cada pergunta */}
-        <PromptBody key={event.promptId} event={event} secretsAvailable={secretsAvailable} />
-      </div>
-    </div>
+    <Modal testId="ssh-prompt" kind={event.prompt.kind} title="Conexão SSH" hideTitle className="ssh-prompt" onClose={() => void answerSshPrompt(event.promptId, { kind: 'cancel' })}>
+      {/* key: estado novo (campos vazios) a cada pergunta */}
+      <PromptBody key={event.promptId} event={event} secretsAvailable={secretsAvailable} />
+    </Modal>
   );
 }

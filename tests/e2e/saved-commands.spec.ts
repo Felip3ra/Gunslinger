@@ -169,7 +169,7 @@ test('excluir e renomear categoria', async () => {
   const { page, close } = await launchApp({ userData: dir });
   try {
     await page.getByRole('button', { name: 'Renomear EF' }).click();
-    await page.locator('.modal input').fill('Entity Framework');
+    await page.getByTestId('rename-category').locator('input').fill('Entity Framework');
     await page.getByRole('button', { name: 'Renomear', exact: true }).click();
     await expect(page.getByTestId('category').filter({ hasText: 'Entity Framework' }).getByTestId('command-row')).toHaveCount(2);
 

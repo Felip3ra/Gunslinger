@@ -42,7 +42,7 @@ test('nova aba com ambiente: variável no processo e marca na aba', async () => 
   try {
     await palette(page, 'nova aba com ambiente dev');
     await expect(page.getByTestId('tab')).toHaveCount(2);
-    await expect(page.getByTestId('status-env')).toHaveText('● Dev');
+    await expect(page.getByTestId('status-env')).toHaveText('Dev');
     await expect(page.getByTestId('tab').nth(1).getByTestId('tab-env')).toBeVisible();
     await type(page, 'echo VAL=%ASPNETCORE_ENVIRONMENT%');
     await expect.poll(() => bufferText(page)).toMatch(/^VAL=Development$/m);
@@ -64,7 +64,7 @@ test('aplicar ambiente: pré-visualização; sensível pede confirmação e canc
 
     await palette(page, 'aplicar ambiente dev');
     await page.getByTestId('dialog').getByRole('button', { name: 'Aplicar' }).click();
-    await expect(page.getByTestId('status-env')).toHaveText('● Dev');
+    await expect(page.getByTestId('status-env')).toHaveText('Dev');
     await type(page, 'echo VAL=%ASPNETCORE_ENVIRONMENT%');
     await expect.poll(() => bufferText(page)).toMatch(/^VAL=Development$/m);
   } finally {

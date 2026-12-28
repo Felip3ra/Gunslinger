@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { choose, relatedCommits, toggleMerge } from '@shared/release/selection';
 import type { ReleaseCommit, ReleaseDraft, ReleaseView } from '@shared/release/types';
 import { shortHash } from '../../git';
@@ -92,7 +93,7 @@ export function CommitsPage({ view, draft, assembly: { selection } }: PageProps)
       {view.truncated && <small>Há mais commits do que os mostrados; eles também entram.</small>}
       {related.length > 0 && (
         <section className="release-related" aria-label="Commits que podem depender de outros" data-testid="release-related">
-          <p className="git-warning">⚠ Estes commits mexem nos mesmos arquivos de outros que ficaram de fora, e podem depender deles.</p>
+          <p className="git-warning"><TriangleAlert className="inline-icon" /> Estes commits mexem nos mesmos arquivos de outros que ficaram de fora, e podem depender deles.</p>
           <ul>
             {related.slice(0, WARNINGS_SHOWN).map(({ commit, missing, files }) => (
               <li key={commit.hash + missing.hash}>

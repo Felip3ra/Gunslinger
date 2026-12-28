@@ -4,6 +4,7 @@ import { prepareItems, rankItems, type SearchItem } from '@shared/fuzzy';
 import { applyHistoryEntry } from '../command-history';
 import { EMPTY, useStore } from '../store';
 import { terminals } from '../terminal/terminal-registry';
+import { PaletteDialog, PaletteInput } from './ui/palette-dialog';
 
 interface HistoryItem extends SearchItem {
   entry: CommandHistoryEntry;
@@ -45,7 +46,6 @@ function OpenCommandHistory(): JSX.Element {
   const results = useMemo(() => rankItems(query, prepared, 500), [query, prepared]);
 
   useLayoutEffect(() => inputRef.current?.focus(), []);
-  useEffect(() => setSelected(0), [query]);
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
@@ -63,68 +63,66 @@ function OpenCommandHistory(): JSX.Element {
   };
 
   return (
-    <div className="modal-backdrop palette-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="palette" role="dialog" aria-label="Histórico de comandos" data-testid="command-history">
-        <input
-          ref={inputRef}
-          className="palette-input"
-          placeholder="Buscar nos comandos digitados (Enter escreve no terminal, Ctrl+Enter executa)"
-          aria-label="Buscar no histórico de comandos"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              e.stopPropagation();
-              close();
-            } else if (e.key === 'ArrowDown') {
-              e.preventDefault();
-              setSelected((s) => Math.min(s + 1, results.length - 1));
-            } else if (e.key === 'ArrowUp') {
-              e.preventDefault();
-              setSelected((s) => Math.max(s - 1, 0));
-            } else if (e.key === 'Enter') {
-              e.preventDefault();
-              activate(selected, e.ctrlKey);
-            }
-          }}
-        />
-        <div className="palette-list" role="listbox" ref={listRef}>
-          {results.length === 0 && (
-            <p className="empty">
-              {!enabled ? 'O histórico de comandos está desligado (Configurações > Terminal e editor).' : history.length === 0 ? 'Nenhum comando guardado ainda.' : 'Nenhum resultado'}
-            </p>
-          )}
-          {results.map((r, i) => {
-            const { entry } = r.item;
-            const failed = entry.exitCode !== null && entry.exitCode !== 0;
-            return (
-              <div
-                key={entry.command}
-                role="option"
-                aria-selected={i === selected}
-                className={`palette-item ${i === selected ? 'selected' : ''}`}
-                data-testid="command-history-item"
-                title={entry.cwd ?? undefined}
-                onMouseEnter={() => setSelected(i)}
-                onClick={(e) => activate(i, e.ctrlKey)}
-              >
-                <span className={`palette-kind ${failed ? 'history-failed' : ''}`} title={failed ? `Saiu com código ${entry.exitCode}` : undefined}>
-                  {failed ? `✗ ${entry.exitCode}` : entry.count > 1 ? `${entry.count}×` : '›'}
-                </span>
-                <span className="palette-title mono">
-                  <Highlighted text={entry.command} indexes={r.titleIndexes} />
-                </span>
-                <span className="palette-secondary">
-                  {entry.cwd ? `${entry.cwd} · ` : ''}
-                  {timeAgo(entry.at)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+    <PaletteDialog label="Histórico de comandos" testId="command-history" onClose={close}>
+      <PaletteInput
+        ref={inputRef}
+        placeholder="Buscar nos comandos digitados (Enter escreve no terminal, Ctrl+Enter executa)"
+        aria-label="Buscar no histórico de comandos"
+        value={query}
+        onChange={(e) => {
+          // Juntas: num efeito, a marca do mouse podia chegar entre as duas e apontar para fora da lista nova.
+          setQuery(e.target.value);
+          setSelected(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setSelected((s) => Math.min(s + 1, results.length - 1));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setSelected((s) => Math.max(s - 1, 0));
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            activate(selected, e.ctrlKey);
+          }
+        }}
+      />
+      <div className="palette-list" role="listbox" ref={listRef}>
+        {results.length === 0 && (
+          <p className="empty">
+            {!enabled ? 'O histórico de comandos está desligado (Configurações > Terminal e editor).' : history.length === 0 ? 'Nenhum comando guardado ainda.' : 'Nenhum resultado'}
+          </p>
+        )}
+        {results.map((r, i) => {
+          const { entry } = r.item;
+          const failed = entry.exitCode !== null && entry.exitCode !== 0;
+          return (
+            <div
+              key={entry.command}
+              role="option"
+              aria-selected={i === selected}
+              className={`palette-item ${i === selected ? 'selected' : ''}`}
+              data-testid="command-history-item"
+              title={entry.cwd ?? undefined}
+              // Não onMouseEnter: ele dispara com o mouse parado quando a lista muda por baixo.
+            onMouseMove={() => setSelected(i)}
+              onClick={(e) => activate(i, e.ctrlKey)}
+            >
+              <span className={`palette-kind ${failed ? 'history-failed' : ''}`} title={failed ? `Saiu com código ${entry.exitCode}` : undefined}>
+                {failed ? `✗ ${entry.exitCode}` : entry.count > 1 ? `${entry.count}×` : '›'}
+              </span>
+              <span className="palette-title mono">
+                <Highlighted text={entry.command} indexes={r.titleIndexes} />
+              </span>
+              <span className="palette-secondary">
+                {entry.cwd ? `${entry.cwd} · ` : ''}
+                {timeAgo(entry.at)}
+              </span>
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </PaletteDialog>
   );
 }
 

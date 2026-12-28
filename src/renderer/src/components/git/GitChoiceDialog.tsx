@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { GitAction, GitPreview } from '@shared/git/actions';
 import type { Picture as PictureData } from '@shared/git/join';
@@ -7,6 +8,7 @@ import { runSteps } from '../../git-history';
 import { useStore } from '../../store';
 import type { GitChoice } from '../../store/git-slice';
 import { useArmedAfterKeyup, useBlockUnarmedKeys } from '../use-armed';
+import { Modal } from '../ui/modal';
 
 const STEP = 26;
 const LABEL_WIDTH = 170;
@@ -55,14 +57,6 @@ function Body({ choice }: { choice: GitChoice }): JSX.Element {
 
   useEffect(() => {
     cancel.current?.focus();
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      useStore.setState({ gitChoice: null });
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
   useEffect(() => {
     if (!panelId) return;
@@ -83,73 +77,70 @@ function Body({ choice }: { choice: GitChoice }): JSX.Element {
   const steps = [...(stash ? [stash] : []), ...option.steps];
   const commands = ready ? [...(stash ? [`git stash push${losing!.untracked ? ' --include-untracked' : ''}`] : []), ...ready.map((p) => p.command)] : [];
   return (
-    <div className="modal-backdrop">
-      <div className="modal git-choice" role="dialog" aria-modal="true" aria-labelledby="git-choice-title" data-testid="git-choice">
-        <h2 id="git-choice-title">{title}</h2>
-        <fieldset>
-          {options.map((o) => (
-            <label key={o.id}>
-              <input type="radio" name="git-choice" checked={o.id === id} onChange={() => setId(o.id)} /> {o.label}
-            </label>
+    <Modal testId="git-choice" size="wide" className="git-choice" title={title} onClose={close}>
+      <fieldset>
+        {options.map((o) => (
+          <label key={o.id}>
+            <input type="radio" name="git-choice" checked={o.id === id} onChange={() => setId(o.id)} /> {o.label}
+          </label>
+        ))}
+      </fieldset>
+      {loaded?.id === id && loaded.error && <p className="field-error">{loaded.error}</p>}
+      {about && (
+        <>
+          <p data-testid="git-choice-text">{about.text}</p>
+          {about.warnings?.map((w) => (
+            <p key={w} className="git-warning">
+              <TriangleAlert className="inline-icon" /> {w}
+            </p>
           ))}
-        </fieldset>
-        {loaded?.id === id && loaded.error && <p className="field-error">{loaded.error}</p>}
-        {about && (
-          <>
-            <p data-testid="git-choice-text">{about.text}</p>
-            {about.warnings?.map((w) => (
-              <p key={w} className="git-warning">
-                ⚠ {w}
-              </p>
-            ))}
-            {!about.nothing && about.picture && (
-              <div className="git-pictures">
-                <Picture title="Antes" data={about.picture.before} />
-                <Picture title="Depois" data={about.picture.after} />
-              </div>
-            )}
-            {about.lists?.map((l) => (
-              <details key={l.title} open={l.items.length <= 8}>
-                <summary>{l.title}</summary>
-                <pre className="dialog-detail">{l.items.join('\n')}</pre>
-              </details>
-            ))}
-            {losing && (
-              <label>
-                <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Guardar essas alterações em um stash antes
-              </label>
-            )}
-            {!about.nothing && <pre className="dialog-detail">{commands.join('\n')}</pre>}
-          </>
-        )}
-        <div className="modal-actions">
-          <button ref={cancel} onClick={close}>
-            Cancelar
-          </button>
-          {steps.length === 1 && (
-            <button
-              disabled={!about || about.nothing}
-              onClick={() => {
-                close();
-                void insertCommand(key, steps[0]!);
-              }}
-            >
-              Inserir na linha de comando
-            </button>
+          {!about.nothing && about.picture && (
+            <div className="git-pictures">
+              <Picture title="Antes" data={about.picture.before} />
+              <Picture title="Depois" data={about.picture.after} />
+            </div>
           )}
+          {about.lists?.map((l) => (
+            <details key={l.title} open={l.items.length <= 8}>
+              <summary>{l.title}</summary>
+              <pre className="dialog-detail">{l.items.join('\n')}</pre>
+            </details>
+          ))}
+          {losing && (
+            <label>
+              <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Guardar essas alterações em um stash antes
+            </label>
+          )}
+          {!about.nothing && <pre className="dialog-detail">{commands.join('\n')}</pre>}
+        </>
+      )}
+      <div className="modal-actions">
+        <button ref={cancel} onClick={close}>
+          Cancelar
+        </button>
+        {steps.length === 1 && (
           <button
-            className="danger"
             disabled={!about || about.nothing}
             onClick={() => {
               close();
-              void runSteps(key, steps);
+              void insertCommand(key, steps[0]!);
             }}
           >
-            {option.confirm}
+            Inserir na linha de comando
           </button>
-        </div>
+        )}
+        <button
+          className="danger"
+          disabled={!about || about.nothing}
+          onClick={() => {
+            close();
+            void runSteps(key, steps);
+          }}
+        >
+          {option.confirm}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 

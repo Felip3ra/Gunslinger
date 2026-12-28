@@ -98,3 +98,24 @@ test('ações do app: abrir aba de um perfil pela paleta', async () => {
     await close();
   }
 });
+
+test('mouse parado sobre a lista não tira a seleção do primeiro resultado', async () => {
+  const { page, close } = await launchApp();
+  try {
+    await expect(page.locator('[data-testid="active-terminal"] .xterm-helper-textarea')).toBeFocused();
+    await page.keyboard.press('Control+P');
+    const box = (await page.getByTestId('palette-item').nth(3).boundingBox())!;
+    await page.keyboard.press('Escape');
+    // Era uma corrida entre a digitação e o "mouse sobre" que o Chromium emite quando a lista muda.
+    for (let i = 0; i < 20; i++) {
+      await page.mouse.move(box.x + 40 + i, box.y + 5);
+      await page.keyboard.press('Control+P');
+      await expect(page.getByLabel('Buscar na paleta')).toBeFocused();
+      await page.keyboard.type('gerenciar workspaces');
+      expect(await page.getByTestId('palette-item').first().getAttribute('aria-selected')).toBe('true');
+      await page.keyboard.press('Escape');
+    }
+  } finally {
+    await close();
+  }
+});

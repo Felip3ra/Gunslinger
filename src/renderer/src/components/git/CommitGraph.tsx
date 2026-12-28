@@ -1,3 +1,4 @@
+import { Check, Tag } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { graphWidth, layoutGraph, LOCAL_COLOR, LOCAL_ROW, type GraphLine, type GraphRow } from '@shared/git/graph';
 import { withStashes } from '@shared/git/log';
@@ -10,6 +11,7 @@ import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { refDrag } from './ref-drag';
 import { StashMenu } from './StashMenu';
 import { useVirtualRows } from './use-virtual';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 
 const ROW = 26;
 const LANE = 14;
@@ -67,8 +69,8 @@ function Labels({ tabKey, busy, refs, current, onSwitch }: { tabKey: string; bus
             onDoubleClick={() => onSwitch(r)}
             {...refDrag(tabKey, r, busy)}
           >
-            {isCurrent ? '✓ ' : r.kind === 'tag' ? '# ' : ''}
-            {r.name}
+            {isCurrent ? <Check size={11} /> : r.kind === 'tag' && <Tag size={11} />}
+            <span>{r.name}</span>
           </span>
         );
       })}
@@ -155,19 +157,17 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
   const many = targets.length > 1 ? ` ${targets.length} commits` : '';
   const switchable = menu ? (refsOf.get(menu.commit.hash) ?? []).filter((r) => r.kind !== 'tag' && !(r.kind === 'branch' && r.name === status.branch)) : [];
   const item = (label: string, run: () => void, disabled = false): JSX.Element => (
-    <button
+    <DropdownMenuItem
       key={label}
-      role="menuitem"
-      className="menu-item"
       disabled={disabled}
-      onClick={() => {
+      onSelect={() => {
         setMenu(null);
         ref.current?.focus();
         run();
       }}
     >
       {label}
-    </button>
+    </DropdownMenuItem>
   );
 
   return (
@@ -208,7 +208,7 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
                   <>
                     {isHead && !status.branch && (
                       <span className="git-ref current" title="Commit atual, sem branch">
-                        ✓ HEAD
+                        <Check size={11} /> HEAD
                       </span>
                     )}
                     {markOf(row.id) && (

@@ -1,3 +1,4 @@
+import { ArrowLeftRight, CircleArrowUp, Download, FolderKanban, GitBranch, Shield } from 'lucide-react';
 import { formatTarget, resolveHost } from '@shared/ssh-hosts';
 import { formatTunnelCount } from '@shared/tunnels';
 import { activeTab, hostOf, useStore, type Tab } from '../store';
@@ -11,7 +12,7 @@ function TunnelsIndicator(): JSX.Element | null {
   if (active === 0) return null;
   return (
     <button className="status-item link" data-testid="status-tunnels" title="Abrir o painel de túneis" onClick={() => useStore.setState({ overlay: 'tunnels' })}>
-      ⇄ {formatTunnelCount(active)}
+      <ArrowLeftRight /> {formatTunnelCount(active)}
     </button>
   );
 }
@@ -57,7 +58,11 @@ function GitStatusBar({ tab }: { tab: Tab }): JSX.Element {
       <span className="status-item status-cwd" title={tab.cwd ?? undefined}>
         {tab.cwd}
       </span>
-      {status && <span className="status-item">⎇ {status.branch ?? status.head?.slice(0, 7) ?? 'sem commits'}</span>}
+      {status && (
+        <span className="status-item">
+          <GitBranch /> {status.branch ?? status.head?.slice(0, 7) ?? 'sem commits'}
+        </span>
+      )}
       <span className="spacer" />
       <TunnelsIndicator />
     </div>
@@ -84,17 +89,17 @@ export function StatusBar(): JSX.Element {
       {tab && <span className="status-item">{profileName(tab)}</span>}
       {tab?.elevated && (
         <span className="status-item admin" data-testid="status-admin">
-          🛡 Administrador
+          <Shield /> Administrador
         </span>
       )}
       {environment && (
         <span className="status-item" data-testid="status-env" style={{ color: environment.color }}>
-          ● {environment.name}
+          <span className="env-dot" style={{ background: environment.color }} aria-hidden /> {environment.name}
         </span>
       )}
       {project && (
         <span className="status-item" data-testid="status-project">
-          ◆ {project.name}
+          <FolderKanban /> {project.name}
         </span>
       )}
       {tab?.cwd && (
@@ -104,7 +109,7 @@ export function StatusBar(): JSX.Element {
       )}
       {status?.git && (
         <button className="status-item link" data-testid="status-git" title="Abrir o painel Git ao lado (Ctrl+clique: em uma aba nova)" onClick={(e) => void openGitForActive(e.ctrlKey || e.metaKey)}>
-          ⎇ {status.git.branch ?? status.git.detachedSha}
+          <GitBranch /> {status.git.branch ?? status.git.detachedSha}
           {status.git.dirty && <span className="dirty-dot" title="Alterações locais" />}
         </button>
       )}
@@ -127,12 +132,12 @@ export function StatusBar(): JSX.Element {
       )}
       {update?.state === 'ready' && (
         <button className="status-item update" data-testid="status-update" title="Fecha o app, instala e abre de novo" onClick={() => void api.invoke('update:install')}>
-          ⬆ Versão {update.version} pronta · Reiniciar
+          <CircleArrowUp /> Versão {update.version} pronta · Reiniciar
         </button>
       )}
       {update?.state === 'downloading' && (
         <span className="status-item" data-testid="status-update-progress">
-          ⬇ Baixando {update.version}… {update.percent}%
+          <Download /> Baixando {update.version}… {update.percent}%
         </span>
       )}
       {outdated && (

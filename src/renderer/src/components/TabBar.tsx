@@ -1,3 +1,4 @@
+import { ChevronDown, Columns2, FolderSync, GitBranch, Plus, Radio, Server, Settings, Shield, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EMPTY, useStore } from '../store';
 import { panesOf } from '../layout/layout';
@@ -6,65 +7,41 @@ import { canElevate, openElevated } from '../elevation';
 import { menuAt, type MenuAt } from './ContextMenu';
 import { TabMenu } from './TabMenu';
 import { ProfileIcon } from './ProfileIcon';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 
-/** Largura mínima do menu (ver `.menu` no CSS), para ele não sair pela borda direita da janela. */
-const MENU_MIN_WIDTH = 220;
-
-function NewTabMenu({ anchor, onClose }: { anchor: { left: number; top: number }; onClose: () => void }): JSX.Element {
+function NewTabMenu(): JSX.Element {
   const allProfiles = useStore((s) => s.profiles);
   const profiles = useMemo(() => allProfiles.filter((p) => !p.hidden), [allProfiles]);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onDown = (e: MouseEvent): void => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
-
   return (
-    <div className="menu" ref={ref} role="menu" data-testid="new-tab-menu" style={{ left: anchor.left, top: anchor.top }}>
-      {profiles.map((p) => (
-        <div key={p.id} className="menu-row">
-          <button
-            role="menuitem"
-            className="menu-item"
-            disabled={!p.available}
-            title={p.available ? p.executable : 'Executável não encontrado'}
-            onClick={() => {
-              onClose();
-              void openTab({ profileId: p.id });
-            }}
-          >
-            <ProfileIcon icon={p.icon} color={p.color} data={p.iconData} />
-            <span>{p.name}</span>
-          </button>
-          {canElevate(p) && (
-            <button
-              role="menuitem"
-              className="menu-admin"
-              aria-label={`${p.name} como administrador`}
-              title="Abrir como administrador"
-              onClick={() => {
-                onClose();
-                void openElevated(p.id);
-              }}
-            >
-              🛡 Admin
-            </button>
-          )}
-        </div>
-      ))}
-    </div>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger className="newtab-button" aria-label="Escolher perfil" title="Escolher perfil" data-testid="new-tab-menu-button">
+        <ChevronDown size={14} aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent data-testid="new-tab-menu">
+        {profiles.map((p) => (
+          <div key={p.id} className="menu-row">
+            <DropdownMenuItem disabled={!p.available} title={p.available ? p.executable : 'Executável não encontrado'} onSelect={() => void openTab({ profileId: p.id })}>
+              <ProfileIcon icon={p.icon} color={p.color} data={p.iconData} />
+              <span>{p.name}</span>
+            </DropdownMenuItem>
+            {canElevate(p) && (
+              <DropdownMenuItem aria-label={`${p.name} como administrador`} title="Abrir como administrador" onSelect={() => void openElevated(p.id)}>
+                <Shield size={14} aria-hidden /> Admin
+              </DropdownMenuItem>
+            )}
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
+
+/** Abas que não são um shell local; o ícone leva a cor do host. */
+const KINDS = {
+  ssh: { title: 'SSH', icon: <Server /> },
+  sftp: { title: 'SFTP', icon: <FolderSync /> },
+  git: { title: 'Git', icon: <GitBranch /> },
+};
 
 export function TabBar(): JSX.Element {
   const tabs = useStore((s) => s.tabs);
@@ -76,20 +53,8 @@ export function TabBar(): JSX.Element {
   const hostList = useStore((s) => s.config?.hosts.hosts ?? EMPTY);
   const hostsById = useMemo(() => new Map(hostList.map((h) => [h.id, h])), [hostList]);
   const activate = useStore((s) => s.activate);
-  // Posição do menu de perfis: logo abaixo dos botões de nova aba (o menu é fixo na janela, porque
-  // dentro da barra ele seria cortado).
-  const [menuAnchor, setMenuAnchor] = useState<{ left: number; top: number } | null>(null);
   const [tabMenu, setTabMenu] = useState<{ groupId: string; at: MenuAt } | null>(null);
-  const newTabRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
-  const toggleMenu = (): void => {
-    const rect = newTabRef.current?.getBoundingClientRect();
-    setMenuAnchor((current) =>
-      current || !rect
-        ? null
-        : { left: Math.max(4, Math.min(rect.left, window.innerWidth - MENU_MIN_WIDTH - 8)), top: rect.bottom + 2 },
-    );
-  };
   // Com muitas abas a barra rola: a aba ativa (nova ou escolhida pelo teclado) é trazida para a área visível.
   useEffect(() => {
     tabsRef.current?.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -139,10 +104,14 @@ export function TabBar(): JSX.Element {
             title={tab.cwd ?? undefined}
           >
             {profile && <ProfileIcon icon={profile.icon} color={profile.color} data={profile.iconData} />}
-            {tab.kind !== 'local' && <span className="host-dot" style={{ background: accent }} title={{ ssh: 'SSH', sftp: 'SFTP', git: 'Git' }[tab.kind]} data-testid={`tab-${tab.kind}`} />}
+            {tab.kind !== 'local' && (
+              <span className="tab-kind" style={{ color: accent }} title={KINDS[tab.kind].title} data-testid={`tab-${tab.kind}`}>
+                {KINDS[tab.kind].icon}
+              </span>
+            )}
             {tab.elevated && (
               <span className="tab-shield" title="Administrador" data-testid="tab-shield">
-                🛡
+                <Shield />
               </span>
             )}
             {env && <span className="env-dot" style={{ background: env.color }} title={`Ambiente: ${env.name}`} data-testid="tab-env" />}
@@ -150,37 +119,35 @@ export function TabBar(): JSX.Element {
             <span className="tab-title">{tab.kind !== 'local' ? profileName(tab) : (tab.shellTitle ?? profileName(tab))}</span>
             {group.broadcast.on && (
               <span className="tab-broadcast" title="Transmitindo a digitação para vários painéis" data-testid="tab-broadcast">
-                ⦿
+                <Radio />
               </span>
             )}
             {panes.length > 1 && (
               <span className="tab-panes" title={`${panes.length} painéis`} data-testid="tab-panes">
-                ▦{panes.length}
+                <Columns2 size={12} />
+                {panes.length}
               </span>
             )}
             {dirty && <span className="tab-dirty" title="Alterações não commitadas" />}
             <button
               className="tab-close"
-              aria-label="Fechar aba"
+              aria-label="Fechar aba" title="Fechar aba"
               onClick={(e) => {
                 e.stopPropagation();
                 void closeGroup(group.id);
               }}
             >
-              ×
+              <X />
             </button>
           </div>
         );
       })}
       </div>
-      <div className="newtab" ref={newTabRef}>
+      <div className="newtab">
         <button className="newtab-button" aria-label="Nova aba" title="Nova aba" onClick={() => void openTab()}>
-          +
+          <Plus />
         </button>
-        <button className="newtab-button" aria-label="Escolher perfil" title="Escolher perfil" data-testid="new-tab-menu-button" onClick={toggleMenu}>
-          ▾
-        </button>
-        {menuAnchor && <NewTabMenu anchor={menuAnchor} onClose={() => setMenuAnchor(null)} />}
+        <NewTabMenu />
       </div>
       {tabMenu && <TabMenu {...tabMenu} onClose={() => setTabMenu(null)} />}
       <button
@@ -190,10 +157,7 @@ export function TabBar(): JSX.Element {
         data-testid="open-settings"
         onClick={() => useStore.setState({ overlay: 'settings' })}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-        </svg>
+        <Settings size={16} />
       </button>
     </div>
   );

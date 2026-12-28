@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { tagFor } from '@shared/release/version';
 import type { ReleaseCheck, ReleaseStep } from '@shared/release/types';
@@ -64,10 +65,10 @@ export function FinishPage({ view, draft, assembly, busy, onBack }: PageProps & 
         <>
           <Steps title="Neste computador" steps={ready.steps.filter((s) => !s.remote)} testId="release-local" />
           <Steps title={`Sai daqui, para ${remote}`} steps={ready.steps.filter((s) => s.remote)} testId="release-remote-steps" />
-          {ready.partial && <p className="git-warning">⚠ Esta combinação de commits nunca foi testada junta. A release para depois de montada, para você testar na pasta dela{target === 'tag' && ' antes de criar a tag'}.</p>}
+          {ready.partial && <p className="git-warning"><TriangleAlert className="inline-icon" /> Esta combinação de commits nunca foi testada junta. A release para depois de montada, para você testar na pasta dela{target === 'tag' && ' antes de criar a tag'}.</p>}
           {ready.warnings.map((w) => (
             <p key={w} className="git-warning">
-              ⚠ {w}
+              <TriangleAlert className="inline-icon" /> {w}
             </p>
           ))}
           {ready.problems.map((p) => (

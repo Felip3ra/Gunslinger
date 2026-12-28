@@ -1,3 +1,4 @@
+import { ArrowDownToLine, ArrowUpFromLine, Check, Ellipsis, CloudDownload, GitBranch, PanelLeft, RefreshCw, ScrollText, Search, SquareTerminal, Undo2, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { GitAction } from '@shared/git/actions';
 import { LOCAL_ROW } from '@shared/git/graph';
@@ -18,6 +19,7 @@ import { Details } from './Details';
 import { DiffView } from './DiffView';
 import { GitFormBar } from './GitForms';
 import { Inquiry } from './Inquiry';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 
 /** Traz o CodeMirror: só é carregado quando alguém abre um conflito. */
 const MergeEditor = lazy(() => import('./MergeEditor').then((m) => ({ default: m.MergeEditor })));
@@ -83,66 +85,66 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
   const update = (patch: Partial<Panel>): void => useStore.getState().updateGit(tabKey, patch);
   const [more, setMore] = useState<MenuAt | null>(null);
   const item = (label: string, run: () => void, disabled: boolean): JSX.Element => (
-    <button
-      role="menuitem"
-      className="menu-item"
+    <DropdownMenuItem
       disabled={disabled}
-      onClick={() => {
+      onSelect={() => {
         setMore(null);
         run();
       }}
     >
       {label}
-    </button>
+    </DropdownMenuItem>
   );
   const noRemote = status.remotes.length === 0 ? 'Nenhum remoto configurado neste repositório' : null;
   const pullReason = noRemote ?? (!status.branch ? 'Não há branch atual' : !status.upstream ? 'Esta branch ainda não acompanha um remoto' : null);
   const pushReason = noRemote ?? (!status.branch ? 'Crie uma branch para enviar estes commits' : !status.head ? 'Ainda não há commits' : null);
   return (
     <div className="git-toolbar" role="toolbar" aria-label="Git">
-      <button title="Mostrar ou esconder as branches" onClick={(e) => update({ showBranches: !e.currentTarget.closest('.git-pane')?.querySelector<HTMLElement>('.git-branches')?.offsetParent })}>
-        ☰
+      <button className="icon" title="Mostrar ou esconder as branches" aria-label="Mostrar ou esconder as branches" onClick={(e) => update({ showBranches: !e.currentTarget.closest('.git-pane')?.querySelector<HTMLElement>('.git-branches')?.offsetParent })}>
+        <PanelLeft />
       </button>
       <span className="git-current" title={panel.root} data-testid="git-current">
-        ⎇ {status.branch ?? (status.head ? `${shortHash(status.head)} (sem branch)` : 'sem commits')}
+        <GitBranch />
+        <span>{status.branch ?? (status.head ? `${shortHash(status.head)} (sem branch)` : 'sem commits')}</span>
       </span>
       {status.ahead !== null && (
         <span className="git-sync" title={`${status.ahead} commit(s) a enviar, ${status.behind} a receber (desde a última busca)`} data-testid="git-sync">
           ↑{status.ahead} ↓{status.behind}
         </span>
       )}
-      <ActionButton tabKey={tabKey} disabled={busy || !!noRemote} title={noRemote ?? 'Buscar novidades do remoto, sem mudar sua branch'} testId="git-fetch" action={() => ({ type: 'fetch' })} onRun={() => void runGit(tabKey, { type: 'fetch' })}>
-        Buscar
+      <ActionButton tabKey={tabKey} disabled={busy || !!noRemote} title={noRemote ?? 'Buscar novidades do remoto, sem mudar sua branch'} testId="git-fetch" ariaLabel="Buscar" action={() => ({ type: 'fetch' })} onRun={() => void runGit(tabKey, { type: 'fetch' })}>
+        <CloudDownload /> <span className="text">Buscar</span>
       </ActionButton>
-      <ActionButton tabKey={tabKey} disabled={busy || !!pullReason} title={pullReason ?? `Trazer os commits de ${status.upstream}`} testId="git-pull" action={() => ({ type: 'pull', mode: 'ff' })} onRun={() => void pull(tabKey)}>
-        Pull
+      <ActionButton tabKey={tabKey} disabled={busy || !!pullReason} title={pullReason ?? `Trazer os commits de ${status.upstream}`} testId="git-pull" ariaLabel="Pull" action={() => ({ type: 'pull', mode: 'ff' })} onRun={() => void pull(tabKey)}>
+        <ArrowDownToLine /> <span className="text">Pull</span>
       </ActionButton>
-      <ActionButton tabKey={tabKey} disabled={busy || !!pushReason} title={pushReason ?? (status.upstream ? `Enviar para ${status.upstream}` : 'Criar esta branch no remoto e enviar')} testId="git-push" action={() => pushAction(tabKey)} onRun={() => void push(tabKey)}>
-        Push
+      <ActionButton tabKey={tabKey} disabled={busy || !!pushReason} title={pushReason ?? (status.upstream ? `Enviar para ${status.upstream}` : 'Criar esta branch no remoto e enviar')} testId="git-push" ariaLabel="Push" action={() => pushAction(tabKey)} onRun={() => void push(tabKey)}>
+        <ArrowUpFromLine /> <span className="text">Push</span>
       </ActionButton>
       {panel.snapshot!.undo && (
         <button disabled={busy} title={`Voltar ${panel.snapshot!.undo.branch} ao que era antes`} data-testid="git-undo" onClick={() => void undoLast(tabKey)}>
-          ↶ Desfazer {UNDO_NAMES[panel.snapshot!.undo.of]}
+          <Undo2 /> Desfazer {UNDO_NAMES[panel.snapshot!.undo.of]}
         </button>
       )}
       <span className="spacer" />
       <label className="git-scope">
         <input type="checkbox" checked={panel.scope === 'head'} onChange={(e) => setScope(tabKey, e.target.checked ? 'head' : 'all')} /> Só a branch atual
       </label>
-      <button title="Ler o repositório de novo" onClick={() => void refreshGit(tabKey)}>
-        Atualizar
+      <button className="icon" title="Atualizar: ler o repositório de novo" aria-label="Atualizar" onClick={() => void refreshGit(tabKey)}>
+        <RefreshCw />
       </button>
-      <button title="Pesquisar no histórico e ver o reflog" aria-pressed={!!panel.view} data-testid="git-inquire" onClick={() => update({ view: panel.view ? null : { kind: 'search' } })}>
-        Investigar
+      <button title="Investigar: pesquisar no histórico e ver o reflog" aria-label="Investigar" aria-pressed={!!panel.view && panel.view.kind !== 'merge'} data-testid="git-inquire" onClick={() => update({ view: panel.view ? null : { kind: 'search' } })}>
+        <Search /> <span className="label">Investigar</span>
       </button>
-      <button title="Comandos que o painel executou" aria-pressed={panel.logOpen} data-testid="git-log-toggle" onClick={() => update({ logOpen: !panel.logOpen })}>
-        Registro
+      <button title="Registro: comandos que o painel executou" aria-label="Registro" aria-pressed={panel.logOpen} data-testid="git-log-toggle" onClick={() => update({ logOpen: !panel.logOpen })}>
+        <ScrollText /> <span className="label">Registro</span>
       </button>
-      <button title="Terminal na raiz do repositório, para qualquer comando do Git" data-testid="git-command-line" onClick={() => void openCommandLine(tabKey)}>
-        Linha de comando
+      <button title="Linha de comando: terminal na raiz do repositório, para qualquer comando do Git" aria-label="Linha de comando" data-testid="git-command-line" onClick={() => void openCommandLine(tabKey)}>
+        <SquareTerminal /> <span className="label">Linha de comando</span>
       </button>
       <button
-        title="Nova release, limpar arquivos, worktree, bisect e clonar"
+        title="Mais: nova release, limpar arquivos, worktree, bisect e clonar"
+        aria-label="Mais"
         aria-haspopup="menu"
         data-testid="git-more"
         onClick={(e) => {
@@ -150,7 +152,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
           setMore(menuAt({ clientX: box.left, clientY: box.bottom }));
         }}
       >
-        Mais ▾
+        <Ellipsis /> <span className="text">Mais</span>
       </button>
       {more && (
         <ContextMenu at={more} onClose={() => setMore(null)} testId="git-more-menu">
@@ -230,7 +232,7 @@ function CommandLog({ panel }: { panel: Panel }): JSX.Element {
       {panel.log.map((e) => (
         <details key={e.id}>
           <summary>
-            <span className={e.ok ? 'git-ok' : 'field-error'}>{e.ok ? '✓' : '✗'}</span> <time>{time.format(e.at)}</time> <code>{e.command}</code>
+            {e.ok ? <Check className="inline-icon git-ok" role="img" aria-label="Deu certo" /> : <X className="inline-icon field-error" role="img" aria-label="Falhou" />} <time>{time.format(e.at)}</time> <code>{e.command}</code>
             <button
               className="small"
               onClick={(ev) => {

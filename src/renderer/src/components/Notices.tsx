@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useStore, EMPTY } from '../store';
+import { Toast, ToastList } from './ui/toast';
 
 const FILE_NAMES = {
   settings: 'settings.json',
@@ -40,15 +41,12 @@ export function Notices(): JSX.Element {
     return () => timers.forEach(clearTimeout);
   }, [notices, dismiss]);
   return (
-    <div className="notices" aria-live="polite">
+    <ToastList>
       {notices.map((n) => (
-        <div key={n.id} className={`notice ${n.kind}`} data-testid="notice">
-          <span>{n.message}</span>
-          <button aria-label="Dispensar" onClick={() => dismiss(n.id)}>
-            ×
-          </button>
-        </div>
+        <Toast key={n.id} kind={n.kind} onDismiss={() => dismiss(n.id)}>
+          {n.message}
+        </Toast>
       ))}
-    </div>
+    </ToastList>
   );
 }

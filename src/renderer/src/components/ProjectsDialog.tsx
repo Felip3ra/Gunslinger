@@ -1,9 +1,11 @@
+import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { packageManagers, type PackageManager, type Project, type ProjectAnalysis } from '@shared/model';
 import { packageLabel } from '@shared/project-runnables';
 import { api } from '../api';
 import { deleteProject, emptyProject, openProject } from '../projects';
 import { useStore, EMPTY } from '../store';
+import { Modal } from './ui/modal';
 
 const EF_VARS = ['project', 'startupProject'];
 
@@ -11,8 +13,7 @@ function ProjectList(): JSX.Element {
   const projects = useStore((s) => s.config?.projects.projects ?? EMPTY);
   const close = (): void => useStore.setState({ projectsDialog: null });
   return (
-    <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="projects-title" data-testid="projects-list">
-      <h2 id="projects-title">Projetos</h2>
+    <Modal testId="projects-list" size="wide" title="Projetos" onClose={close}>
       {projects.length === 0 && <p className="empty">Nenhum projeto cadastrado.</p>}
       <ul className="project-list">
         {projects.map((p) => (
@@ -45,7 +46,7 @@ function ProjectList(): JSX.Element {
           Novo projeto
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -93,18 +94,13 @@ function ProjectForm({ initial }: { initial: Project }): JSX.Element {
   };
 
   return (
-    <form
-      className="modal wide"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="project-form-title"
-      data-testid="project-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
+    <Modal
+      testId="project-form"
+      size="wide"
+      title={draft.id ? 'Editar projeto' : 'Novo projeto'}
+      onClose={() => useStore.setState({ projectsDialog: 'list' })}
+      onSubmit={() => void save()}
     >
-      <h2 id="project-form-title">{draft.id ? 'Editar projeto' : 'Novo projeto'}</h2>
       <label className="field">
         <span>Pasta raiz *</span>
         <div className="input-with-button">
@@ -201,15 +197,16 @@ function ProjectForm({ initial }: { initial: Project }): JSX.Element {
             />
             <input aria-label="Valor da variável" value={value} onChange={(e) => setVar(key, e.target.value)} />
             <button
+              className="icon"
               type="button"
-              aria-label="Remover variável"
+              aria-label="Remover variável" title="Remover variável"
               onClick={() => {
                 const rest = { ...draft.variables };
                 delete rest[key];
                 setDraft({ ...draft, variables: rest });
               }}
             >
-              ×
+              <X />
             </button>
           </div>
         ))}
@@ -226,23 +223,12 @@ function ProjectForm({ initial }: { initial: Project }): JSX.Element {
           Salvar
         </button>
       </div>
-    </form>
+    </Modal>
   );
 }
 
 export function ProjectsDialog(): JSX.Element | null {
   const dialog = useStore((s) => s.projectsDialog);
-  useEffect(() => {
-    if (!dialog) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !useStore.getState().dialog) {
-        e.stopPropagation();
-        useStore.setState({ projectsDialog: dialog === 'list' ? null : 'list' });
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [dialog]);
   if (!dialog) return null;
-  return <div className="modal-backdrop">{dialog === 'list' ? <ProjectList /> : <ProjectForm key={dialog.id || 'new'} initial={dialog} />}</div>;
+  return dialog === 'list' ? <ProjectList /> : <ProjectForm key={dialog.id || 'new'} initial={dialog} />;
 }

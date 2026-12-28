@@ -15,6 +15,16 @@ export const DEFAULT_PALETTE = [
 
 const clamp = (n: number): number => Math.min(255, Math.max(0, Math.round(n)));
 
+/** Texto legível sobre uma cor `#rrggbb`: preto ou branco, o de maior contraste (WCAG). */
+export function textOn(hex: string): '#ffffff' | '#0a0c10' {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  // 0,185: onde o contraste com o branco e com o texto escuro se igualam.
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.185 ? '#0a0c10' : '#ffffff';
+}
+
 export function rgbToHex({ r, g, b }: Rgb): string {
   return `#${[r, g, b].map((n) => clamp(n).toString(16).padStart(2, '0')).join('')}`;
 }

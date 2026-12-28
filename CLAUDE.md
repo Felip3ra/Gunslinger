@@ -34,6 +34,9 @@ Regra de dependência: de fora para dentro. `shared` não depende de nada; servi
   - `git-merge.ts` + `merge/` + `components/git/MergeEditor.tsx`: editor de conflitos (CodeMirror, carregado sob demanda; não o importe fora desse trecho). Os trechos saem de `src/shared/git/merge.ts`; as escolhas e o desfazer ficam em `merge/merge-state.ts`, sem tela. No main, `git/git-merge.ts` lê as três versões e só grava se nada mudou desde a leitura; `merge-drafts.ts` guarda o que não foi concluído (`merge-drafts/`, um arquivo por conflito, apagado ao concluir ou depois de 30 dias). Uma linguagem nova com cores entra em `merge/languages.ts`.
   - `release.ts` + `components/release/`: janela Nova release. As etapas saem de `src/shared/release/steps.ts` e são as mesmas na conferência e na execução; o main confere tudo de novo e guarda o andamento em `releases.json`.
   - `run-plan.ts` (decisões puras) + `run-command.ts` (orquestra diálogos e envio).
+  - `styles.css`: aparência no estilo do shadcn, aplicada aos elementos (`button`, `input`, `select`…). As cores derivam das dez variáveis de `appearance.ui`; texto sobre o destaque usa `--accent-text`. Ao mudar `defaultUiColors`, passe as antigas para `PREVIOUS_UI_COLORS` e aumente `UI_DEFAULTS`, senão quem já usa o app não recebe as novas.
+  - `components/ui/`: componentes do shadcn (Radix + Tailwind). Classes do Tailwind só funcionam aqui (ver `tailwind.css`). Janela nova usa `ui/modal.tsx`; menu, `ContextMenu` com `DropdownMenuItem`. Foco, Esc e empilhamento já vêm deles: não crie tratador de Esc na janela.
+  - Ícones: `lucide-react`, sem `size` (o padrão vem do `LucideProvider`), nunca símbolos de texto ou emoji. Botão só com ícone: classe `icon`, com `aria-label` e `title`.
   - `components/`: uma tela por arquivo (`settings/*` para as seções das configurações).
 - `resources/shell-integration`: scripts injetados nos shells.
 

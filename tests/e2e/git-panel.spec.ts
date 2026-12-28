@@ -156,7 +156,7 @@ test('grafo: merge, mais de 200 commits, teclado, branch num commit antigo e lin
   const { page } = app;
   await openPanel(page);
   const merge = commitRow(page, "Merge branch 'feat'");
-  await expect(merge.locator('svg')).toHaveAttribute('data-lanes', '2');
+  await expect(merge.locator('.git-lanes')).toHaveAttribute('data-lanes', '2');
   await expect(merge.getByTestId('git-ref').filter({ hasText: 'longa' })).toHaveClass(/current/);
 
   // Um clique mostra, sem mudar nada.

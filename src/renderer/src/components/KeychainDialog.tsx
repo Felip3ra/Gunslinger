@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PublicIdentity, PublicSshKey, SecretState } from '@shared/model';
 import { api } from '../api';
 import { askDialog, confirmDialog, useStore } from '../store';
+import { Modal } from './ui/modal';
 
 const SECRET_TEXT: Record<SecretState, string> = { none: 'não salva', saved: 'salva', unavailable: 'indisponível neste computador' };
 
@@ -305,64 +306,61 @@ export function KeychainDialog(): JSX.Element | null {
   const done = (): void => setForm(null);
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="keychain-title" data-testid="keychain">
-        <h2 id="keychain-title">Keychain</h2>
-        {!keychain.secretsAvailable && <p className="warn-text">O cofre do sistema não está disponível: senhas, frases-senha e chaves não podem ser salvas.</p>}
-        <section>
-          <header className="group-header">
-            <strong>Chaves</strong>
-            <span className="row-actions">
-              <button onClick={() => setForm('import')}>Importar</button>
-              <button onClick={() => setForm('generate')}>Gerar</button>
-            </span>
-          </header>
-          {form === 'import' && <ImportKeyForm onDone={done} />}
-          {form === 'generate' && <GenerateKeyForm onDone={done} />}
-          {keychain.keys.length === 0 && !form && <p className="empty">Nenhuma chave.</p>}
-          <ul className="project-list">
-            {keychain.keys.map((k) => (
-              <KeyRow key={k.id} k={k} />
-            ))}
-          </ul>
-        </section>
-        <section>
-          <header className="group-header">
-            <strong>Identidades</strong>
-            <button onClick={() => setForm('identity')}>Nova identidade</button>
-          </header>
-          {form === 'identity' && <IdentityForm initial={null} onDone={done} />}
-          {keychain.identities.length === 0 && form !== 'identity' && <p className="empty">Nenhuma identidade.</p>}
-          <ul className="project-list">
-            {keychain.identities.map((i) =>
-              typeof form === 'object' && form?.id === i.id ? (
-                <li key={i.id}>
-                  <IdentityForm initial={i} onDone={done} />
-                </li>
-              ) : (
-                <li key={i.id} data-testid="keychain-identity">
-                  <div>
-                    <strong>{i.name}</strong>
-                    <small>
-                      {i.username}
-                      {i.keyId && ` · chave ${keychain.keys.find((k) => k.id === i.keyId)?.name ?? '?'}`} · senha {SECRET_TEXT[i.password]}
-                    </small>
-                  </div>
-                  <div className="row-actions">
-                    <button onClick={() => setForm(i)}>Editar</button>
-                    <button onClick={() => void confirmDelete('identity', i.id, i.name)}>Excluir</button>
-                  </div>
-                </li>
-              ),
-            )}
-          </ul>
-        </section>
-        <div className="modal-actions">
-          <button className="primary" onClick={close}>
-            Fechar
-          </button>
-        </div>
+    <Modal testId="keychain" size="wide" title="Keychain" onClose={close}>
+      {!keychain.secretsAvailable && <p className="warn-text">O cofre do sistema não está disponível: senhas, frases-senha e chaves não podem ser salvas.</p>}
+      <section>
+        <header className="group-header">
+          <strong>Chaves</strong>
+          <span className="row-actions">
+            <button onClick={() => setForm('import')}>Importar</button>
+            <button onClick={() => setForm('generate')}>Gerar</button>
+          </span>
+        </header>
+        {form === 'import' && <ImportKeyForm onDone={done} />}
+        {form === 'generate' && <GenerateKeyForm onDone={done} />}
+        {keychain.keys.length === 0 && !form && <p className="empty">Nenhuma chave.</p>}
+        <ul className="project-list">
+          {keychain.keys.map((k) => (
+            <KeyRow key={k.id} k={k} />
+          ))}
+        </ul>
+      </section>
+      <section>
+        <header className="group-header">
+          <strong>Identidades</strong>
+          <button onClick={() => setForm('identity')}>Nova identidade</button>
+        </header>
+        {form === 'identity' && <IdentityForm initial={null} onDone={done} />}
+        {keychain.identities.length === 0 && form !== 'identity' && <p className="empty">Nenhuma identidade.</p>}
+        <ul className="project-list">
+          {keychain.identities.map((i) =>
+            typeof form === 'object' && form?.id === i.id ? (
+              <li key={i.id}>
+                <IdentityForm initial={i} onDone={done} />
+              </li>
+            ) : (
+              <li key={i.id} data-testid="keychain-identity">
+                <div>
+                  <strong>{i.name}</strong>
+                  <small>
+                    {i.username}
+                    {i.keyId && ` · chave ${keychain.keys.find((k) => k.id === i.keyId)?.name ?? '?'}`} · senha {SECRET_TEXT[i.password]}
+                  </small>
+                </div>
+                <div className="row-actions">
+                  <button onClick={() => setForm(i)}>Editar</button>
+                  <button onClick={() => void confirmDelete('identity', i.id, i.name)}>Excluir</button>
+                </div>
+              </li>
+            ),
+          )}
+        </ul>
+      </section>
+      <div className="modal-actions">
+        <button className="primary" onClick={close}>
+          Fechar
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

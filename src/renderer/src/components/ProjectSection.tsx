@@ -1,3 +1,4 @@
+import { FolderKanban, Pencil, RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import { projectRunnables } from '@shared/project-runnables';
 import { reanalyzeProject } from '../projects';
@@ -16,13 +17,15 @@ export function ProjectSection(): JSX.Element | null {
   return (
     <div className="project-section" data-testid="project-section">
       <header className="project-header">
-        <strong>◆ {project.name}</strong>
+        <strong className="icon-text">
+          <FolderKanban /> {project.name}
+        </strong>
         <span>
-          <button className="link small" title="Reanalisar projeto" aria-label="Reanalisar projeto" onClick={() => void reanalyzeProject(project)}>
-            ⟳
+          <button className="icon" title="Reanalisar projeto" aria-label="Reanalisar projeto" onClick={() => void reanalyzeProject(project)}>
+            <RefreshCw />
           </button>
-          <button className="link small" title="Editar projeto" aria-label="Editar projeto" onClick={() => useStore.setState({ projectsDialog: project })}>
-            ✎
+          <button className="icon" title="Editar projeto" aria-label="Editar projeto" onClick={() => useStore.setState({ projectsDialog: project })}>
+            <Pencil />
           </button>
         </span>
       </header>

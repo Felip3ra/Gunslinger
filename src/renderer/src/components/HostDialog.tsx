@@ -5,6 +5,7 @@ import { api } from '../api';
 import { useStore, EMPTY } from '../store';
 import { HostTunnels } from './TunnelsPanel';
 import { ColorPicker } from './ColorPicker';
+import { Modal } from './ui/modal';
 
 /** Texto do valor herdado: "ops (herdado de Produção)" ou "22 (padrão)". */
 function inheritedText(value: unknown, origin: FieldOrigin | undefined, format: (v: never) => string = String): string {
@@ -185,18 +186,7 @@ function HostForm({ initial }: { initial: Host }): JSX.Element {
   };
 
   return (
-    <form
-      className="modal wide"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="host-form-title"
-      data-testid="host-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <h2 id="host-form-title">{initial.id ? 'Editar host' : 'Novo host'}</h2>
+    <Modal testId="host-form" size="wide" title={initial.id ? 'Editar host' : 'Novo host'} onClose={close} onSubmit={() => void save()}>
       <div className="field-row">
         <label className="field">
           <span>Nome *</span>
@@ -255,7 +245,7 @@ function HostForm({ initial }: { initial: Host }): JSX.Element {
           Salvar
         </button>
       </div>
-    </form>
+    </Modal>
   );
 }
 
@@ -272,9 +262,7 @@ export function HostDialog(): JSX.Element | null {
   const host = useStore((s) => s.hostDialog);
   if (!host) return null;
   return (
-    <div className="modal-backdrop">
-      <HostForm key={host.id || 'novo'} initial={host} />
-    </div>
+    <HostForm key={host.id || 'novo'} initial={host} />
   );
 }
 
@@ -319,18 +307,7 @@ function GroupForm({ initial }: { initial: HostGroup }): JSX.Element {
   };
 
   return (
-    <form
-      className="modal wide"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="group-form-title"
-      data-testid="host-group-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <h2 id="group-form-title">{initial.id ? 'Editar grupo' : 'Novo grupo'}</h2>
+    <Modal testId="host-group-form" size="wide" title={initial.id ? 'Editar grupo' : 'Novo grupo'} onClose={close} onSubmit={() => void save()}>
       <div className="field-row">
         <label className="field">
           <span>Nome *</span>
@@ -361,7 +338,7 @@ function GroupForm({ initial }: { initial: HostGroup }): JSX.Element {
           Salvar
         </button>
       </div>
-    </form>
+    </Modal>
   );
 }
 
@@ -369,8 +346,6 @@ export function HostGroupDialog(): JSX.Element | null {
   const group = useStore((s) => s.hostGroupDialog);
   if (!group) return null;
   return (
-    <div className="modal-backdrop">
-      <GroupForm key={group.id || 'novo'} initial={group} />
-    </div>
+    <GroupForm key={group.id || 'novo'} initial={group} />
   );
 }

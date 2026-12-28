@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { looksSecret, parseVariablesText, variablesToText, type EnvironmentProfile } from '@shared/env-profiles';
 import type { SecretChange, SecretState } from '@shared/model';
@@ -108,8 +109,8 @@ export function EnvironmentEditor({ initial, onClose }: { initial: EnvironmentPr
               placeholder={!row.saved ? 'valor' : states[row.name] === 'unavailable' ? 'ilegível nesta máquina: informe de novo' : 'salvo (deixe vazio para manter)'}
               onChange={(e) => patchRow(row.key, { value: e.target.value })}
             />
-            <button type="button" aria-label={`Remover ${row.name || 'variável secreta'}`} onClick={() => setSecrets((rows) => rows.filter((r) => r.key !== row.key))}>
-              ×
+            <button className="icon" type="button" title="Remover" aria-label={`Remover ${row.name || 'variável secreta'}`} onClick={() => setSecrets((rows) => rows.filter((r) => r.key !== row.key))}>
+              <X />
             </button>
           </div>
         ))}

@@ -1,3 +1,4 @@
+import { Download, Upload } from 'lucide-react';
 import { useMemo } from 'react';
 import { formatEta, type TransferItem } from '@shared/sftp';
 import { formatBytes } from '@shared/tunnels';
@@ -14,7 +15,7 @@ function Row({ item, panelId }: { item: TransferItem; panelId: string }): JSX.El
   const eta = item.bytesPerSec > 0 ? formatEta((item.size - item.done) / item.bytesPerSec) : '';
   return (
     <li className="transfer-row" data-testid="transfer-row" data-status={item.status}>
-      <span aria-label={item.direction === 'upload' ? 'Envio' : 'Download'}>{item.direction === 'upload' ? '→' : '←'}</span>
+      {item.direction === 'upload' ? <Upload role="img" aria-label="Envio" /> : <Download role="img" aria-label="Download" />}
       <span className="transfer-name" title={item.name}>
         {item.name}
       </span>

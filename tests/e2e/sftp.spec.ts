@@ -90,7 +90,7 @@ test('painel restaurado desconectado; copiar pasta, conflito, cancelar, permissÃ
     await file(page, 'remote', 'app').dblclick();
     await expect(column(page, 'remote').getByLabel('Caminho (homolog)')).toHaveValue('/home/app');
     await file(page, 'remote', 'sub').click();
-    await column(page, 'remote').getByRole('button', { name: 'â† Baixar' }).click();
+    await column(page, 'remote').getByRole('button', { name: 'Baixar', exact: true }).click();
     await expect(file(page, 'local', 'sub')).toBeVisible();
     await expect.poll(() => existsSync(join(local, 'sub', 'a.bin'))).toBe(true);
 
@@ -104,7 +104,7 @@ test('painel restaurado desconectado; copiar pasta, conflito, cancelar, permissÃ
 
     // Conflito.
     await file(page, 'local', 'nota.txt').click();
-    await column(page, 'local').getByRole('button', { name: 'Enviar â†’' }).click();
+    await column(page, 'local').getByRole('button', { name: 'Enviar', exact: true }).click();
     await page.getByTestId('sftp-conflict').getByRole('button', { name: 'Manter os dois' }).click();
     await expect(file(page, 'remote', 'nota (1).txt')).toBeVisible();
     expect(readFileSync(join(home, 'nota.txt'), 'utf8')).toBe('servidor');
@@ -114,7 +114,7 @@ test('painel restaurado desconectado; copiar pasta, conflito, cancelar, permissÃ
     writeFileSync(join(local, 'build.zip'), randomBytes(12_000_000));
     await column(page, 'local').getByRole('button', { name: 'Atualizar (Este computador)' }).click();
     await file(page, 'local', 'build.zip').click();
-    await column(page, 'local').getByRole('button', { name: 'Enviar â†’' }).click();
+    await column(page, 'local').getByRole('button', { name: 'Enviar', exact: true }).click();
     await page.getByRole('button', { name: 'Cancelar build.zip' }).click();
     await expect(page.getByTestId('transfer-row').filter({ hasText: 'build.zip' })).toHaveAttribute('data-status', 'cancelled');
     fx.delayMs = 0;
