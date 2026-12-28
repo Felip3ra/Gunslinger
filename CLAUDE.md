@@ -36,6 +36,7 @@ Regra de dependência: de fora para dentro. `shared` não depende de nada; servi
   - `run-plan.ts` (decisões puras) + `run-command.ts` (orquestra diálogos e envio).
   - `styles.css`: aparência no estilo do shadcn, aplicada aos elementos (`button`, `input`, `select`…). As cores derivam das dez variáveis de `appearance.ui`; texto sobre o destaque usa `--accent-text`. Ao mudar `defaultUiColors`, passe as antigas para `PREVIOUS_UI_COLORS` e aumente `UI_DEFAULTS`, senão quem já usa o app não recebe as novas.
   - `components/ui/`: componentes do shadcn (Radix + Tailwind). Classes do Tailwind só funcionam aqui (ver `tailwind.css`). Janela nova usa `ui/modal.tsx`; menu, `ContextMenu` com `DropdownMenuItem`. Foco, Esc e empilhamento já vêm deles: não crie tratador de Esc na janela.
+  - Ícones: `lucide-react`, sem `size` (o padrão vem do `LucideProvider`), nunca símbolos de texto ou emoji. Botão só com ícone: classe `icon`, com `aria-label` e `title`.
   - `components/`: uma tela por arquivo (`settings/*` para as seções das configurações).
 - `resources/shell-integration`: scripts injetados nos shells.
 

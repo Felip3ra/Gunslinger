@@ -28,7 +28,7 @@ test('dividir à direita: uma aba, dois painéis independentes, foco e barra de 
 
     await page.keyboard.press('Alt+Shift+=');
     await expect(page.getByTestId('tab')).toHaveCount(1);
-    await expect(page.getByTestId('tab-panes')).toHaveText('▦2');
+    await expect(page.getByTestId('tab-panes')).toHaveText('2');
     await expect(page.locator('.terminal-group.active [data-testid="terminal-pane"], .terminal-group.active [data-testid="active-terminal"]')).toHaveCount(2);
     // O painel novo herda a pasta e recebe o foco.
     await expect(page.getByTestId('status-cwd')).toHaveText('C:\\Windows');
@@ -73,7 +73,7 @@ test('fechar painel: o vizinho ocupa a aba; abaixo + redimensionar pela divisór
     await expect(page.getByTestId('tab')).toHaveCount(2);
     await page.keyboard.press('Control+Tab');
     await expect(page.getByTestId('tab').first()).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('tab-panes')).toHaveText('▦2');
+    await expect(page.getByTestId('tab-panes')).toHaveText('2');
   } finally {
     await close();
   }

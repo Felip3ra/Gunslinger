@@ -1,3 +1,4 @@
+import { Copy, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import type { Host, TunnelRule } from '@shared/model';
 import { describeTunnel, formatBytes, isLoopback, TUNNEL_KIND_LABELS, type TunnelStatus } from '@shared/tunnels';
 import { EMPTY, useStore } from '../store';
@@ -18,7 +19,7 @@ export function TunnelRow({ rule }: { rule: TunnelRule }): JSX.Element {
         {rule.name} <small>{TUNNEL_KIND_LABELS[rule.kind]}</small>
         {!isLoopback(rule.bindAddress) && (
           <small className="tunnel-exposed" title="Outras máquinas da rede podem usar este túnel">
-            ⚠ visível na rede
+            <TriangleAlert className="inline-icon" /> visível na rede
           </small>
         )}
         <code className="tunnel-route">{describeTunnel(rule)}</code>
@@ -31,20 +32,20 @@ export function TunnelRow({ rule }: { rule: TunnelRule }): JSX.Element {
       <button type="button" className="small" onClick={() => void toggleTunnel(rule.id)}>
         {on ? 'Desligar' : status === 'error' ? 'Religar' : 'Ligar'}
       </button>
-      <button type="button" className="small" aria-label={`Editar túnel ${rule.name}`} title="Editar" onClick={() => useStore.setState({ tunnelDialog: rule })}>
-        ✎
+      <button type="button" className="icon" aria-label={`Editar túnel ${rule.name}`} title="Editar" onClick={() => useStore.setState({ tunnelDialog: rule })}>
+        <Pencil />
       </button>
       <button
         type="button"
-        className="small"
+        className="icon"
         aria-label={`Duplicar túnel ${rule.name}`}
         title="Duplicar"
         onClick={() => useStore.setState({ tunnelDialog: { ...rule, id: '', name: `${rule.name} (cópia)` } })}
       >
-        ⧉
+        <Copy />
       </button>
-      <button type="button" className="small" aria-label={`Excluir túnel ${rule.name}`} title="Excluir" onClick={() => void deleteTunnel(rule)}>
-        🗑
+      <button type="button" className="icon" aria-label={`Excluir túnel ${rule.name}`} title="Excluir" onClick={() => void deleteTunnel(rule)}>
+        <Trash2 />
       </button>
     </li>
   );
@@ -64,7 +65,7 @@ export function HostTunnels({ host }: { host: Pick<Host, 'id' | 'name'> }): JSX.
         </ul>
       )}
       <button type="button" className="link small" aria-label={`Novo túnel em ${host.name}`} onClick={() => useStore.setState({ tunnelDialog: newTunnel({ hostId: host.id }) })}>
-        + Novo túnel
+        <Plus /> Novo túnel
       </button>
     </>
   );

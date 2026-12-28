@@ -106,7 +106,7 @@ test('merge: os dois lados, os tipos de escolha, desfazer, editar e concluir', a
   expect(text()).toBe(before);
 
   // Voltar ao grafo e abrir de novo mantém tudo.
-  await button(page, '← Grafo').click();
+  await button(page, 'Grafo').click();
   await resolver(page).click();
   await expect(left(page)).toHaveText('Nenhum conflito pendente');
   expect(text()).toBe(before);

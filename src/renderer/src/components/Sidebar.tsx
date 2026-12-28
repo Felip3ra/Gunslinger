@@ -1,3 +1,4 @@
+import { ChevronRight, Copy, FolderKanban, Pencil, Play, Plus, Search, TextCursorInput, Trash2, TriangleAlert } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { globalCommands, groupByCategory } from '@shared/commands';
 import type { SavedCommand } from '@shared/model';
@@ -78,7 +79,7 @@ export function CommandRow({
         <span className="command-name">
           {warning && (
             <span className="warn-icon" title={warning}>
-              ⚠
+              <TriangleAlert />
             </span>
           )}
           {command.title}
@@ -87,40 +88,45 @@ export function CommandRow({
       </div>
       <div className="command-actions">
         <button
+          className="icon"
           aria-label={`Executar ${command.title}`}
           title="Executar"
           disabled={disabled}
           onClick={() => void runCommand(command, 'execute')}
         >
-          ▶
+          <Play />
         </button>
         <button
+          className="icon"
           aria-label={`Inserir ${command.title}`}
           title="Inserir sem executar"
           disabled={disabled}
           onClick={() => void runCommand(command, 'insert')}
         >
-          ⤓
+          <TextCursorInput />
         </button>
         {saved && (
           <>
             <button
+              className="icon"
               aria-label={`Editar ${command.title}`}
               title="Editar"
               onClick={() => useStore.setState({ editingCommand: saved })}
             >
-              ✎
+              <Pencil />
             </button>
             <button
+              className="icon"
               aria-label={`Duplicar ${command.title}`}
               title="Duplicar"
               onClick={() =>
                 useStore.setState({ editingCommand: { ...saved, id: '', name: `${saved.name} (cópia)` } })
               }
             >
-              ⧉
+              <Copy />
             </button>
             <button
+              className="icon"
               aria-label={`Excluir ${command.title}`}
               title="Excluir"
               onClick={async () => {
@@ -129,7 +135,7 @@ export function CommandRow({
                 if (!result.ok) useStore.getState().pushNotice('error', result.error);
               }}
             >
-              🗑
+              <Trash2 />
             </button>
           </>
         )}
@@ -154,7 +160,7 @@ export function Group({
     <section className="group" data-testid={testId}>
       <header className="group-header">
         <button className="group-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? '▾' : '▸'} {label}
+          <ChevronRight className="chevron" /> {label}
         </button>
         {actions}
       </header>
@@ -210,25 +216,25 @@ export function Sidebar({ projectSection }: { projectSection?: ReactNode }): JSX
   return (
     <aside className="sidebar" style={{ width: sidebar.width }} data-testid="sidebar">
       <div className="sidebar-toolbar">
-        <input
-          placeholder="Filtrar comandos"
-          aria-label="Filtrar comandos"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
+        <span className="search-field">
+          <Search />
+          <input placeholder="Filtrar comandos" aria-label="Filtrar comandos" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        </span>
         <button
+          className="icon"
           title="Novo comando"
           aria-label="Novo comando"
           onClick={() => useStore.setState({ editingCommand: newCommand() })}
         >
-          +
+          <Plus />
         </button>
         <button
+          className="icon"
           title="Projetos"
           aria-label="Projetos"
           onClick={() => useStore.setState({ projectsDialog: 'list' })}
         >
-          ◆
+          <FolderKanban />
         </button>
       </div>
       {projectSection}
@@ -244,12 +250,12 @@ export function Sidebar({ projectSection }: { projectSection?: ReactNode }): JSX
           actions={
             g.category && commands.some((c) => c.category === g.category) ? (
               <button
-                className="link small"
+                className="icon"
                 title="Renomear categoria"
                 aria-label={`Renomear ${g.label}`}
                 onClick={() => setRenaming({ from: g.category, to: g.category })}
               >
-                ✎
+                <Pencil />
               </button>
             ) : undefined
           }

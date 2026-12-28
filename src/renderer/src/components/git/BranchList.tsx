@@ -1,3 +1,4 @@
+import { Archive, Check, Cloud, FolderGit2, GitBranch, Package, Plus, Server, Tag } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { GitSubmodule, GitWorktree } from '@shared/git/repos';
 import type { GitRef, GitStash } from '@shared/git/types';
@@ -15,6 +16,7 @@ import { DropdownMenuItem } from '../ui/dropdown-menu';
 /** Mostradas por grupo; com mais que isso, a busca é o caminho. */
 const MAX_ROWS = 200;
 const MODULE_STATES: Record<GitSubmodule['state'], string> = { new: 'não baixado', ready: '', moved: 'em outro commit', conflict: 'em conflito' };
+const ICONS = { branch: <GitBranch />, remote: <Cloud />, tag: <Tag /> };
 const GROUPS = [
   { kind: 'branch', title: 'Locais' },
   { kind: 'remote', title: 'Remotas' },
@@ -70,8 +72,8 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
     <nav className="git-branches" aria-label="Branches" data-testid="git-branches">
       <div className="git-branches-head">
         <input type="search" placeholder="Buscar branch" aria-label="Buscar branch" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <button className="small" title="Nova branch a partir do commit atual" aria-label="Nova branch" disabled={busy || !status.head} onClick={() => open({ kind: 'branch', start: null })}>
-          +
+        <button className="icon" title="Nova branch a partir do commit atual" aria-label="Nova branch" disabled={busy || !status.head} onClick={() => open({ kind: 'branch', start: null })}>
+          <Plus />
         </button>
       </div>
       <div className="git-branches-list">
@@ -103,11 +105,10 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
                       setMenu({ branch: r, at: position(e) });
                     }}
                   >
-                    {current && '✓ '}
-                    {r.name}
+                    {current ? <Check /> : ICONS[kind]}
+                    <span>{r.name}</span>
                     {current && status.ahead !== null && (
                       <small>
-                        {' '}
                         ↑{status.ahead} ↓{status.behind}
                       </small>
                     )}
@@ -133,7 +134,8 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
                   setStashMenu({ stash, at: position(e) });
                 }}
               >
-                {stash.subject}
+                <Archive />
+                <span>{stash.subject}</span>
               </button>
             ))}
           </section>
@@ -141,8 +143,8 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
         <section>
           <h4 className="git-section">
             Worktrees
-            <button className="small" title="Nova worktree: outra pasta com outra branch, no mesmo repositório" aria-label="Nova worktree" disabled={busy || !status.head} onClick={() => open({ kind: 'worktree', branch: null })}>
-              +
+            <button className="icon" title="Nova worktree: outra pasta com outra branch, no mesmo repositório" aria-label="Nova worktree" disabled={busy || !status.head} onClick={() => open({ kind: 'worktree', branch: null })}>
+              <Plus />
             </button>
           </h4>
           {worktrees.length > 1 &&
@@ -158,8 +160,8 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
                   setTreeMenu({ tree, at: position(e) });
                 }}
               >
-                {tree.current && '✓ '}
-                {tree.path.split(/[\\/]/).pop()} <small>{tree.missing ? 'pasta não existe' : (tree.branch ?? (tree.head ? shortHash(tree.head) : 'sem commits'))}</small>
+                {tree.current ? <Check /> : <FolderGit2 />}
+                <span>{tree.path.split(/[\\/]/).pop()}</span> <small>{tree.missing ? 'pasta não existe' : (tree.branch ?? (tree.head ? shortHash(tree.head) : 'sem commits'))}</small>
               </button>
             ))}
         </section>
@@ -183,7 +185,8 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
                   setModuleMenu({ module, at: position(e) });
                 }}
               >
-                {module.path} <small>{MODULE_STATES[module.state]}</small>
+                <Package />
+                <span>{module.path}</span> <small>{MODULE_STATES[module.state]}</small>
               </button>
             ))}
           </section>
@@ -191,8 +194,8 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
         <section>
           <h4 className="git-section">
             Remotos
-            <button className="small" title="Adicionar remoto" aria-label="Adicionar remoto" disabled={busy} onClick={() => open({ kind: 'remote', name: null })}>
-              +
+            <button className="icon" title="Adicionar remoto" aria-label="Adicionar remoto" disabled={busy} onClick={() => open({ kind: 'remote', name: null })}>
+              <Plus />
             </button>
           </h4>
           {status.remotes.map((name) => (
@@ -207,7 +210,8 @@ export function BranchList({ tabKey }: { tabKey: string }): JSX.Element {
                 setRemoteMenu({ name, at: position(e) });
               }}
             >
-              {name}
+              <Server />
+              <span>{name}</span>
             </button>
           ))}
         </section>

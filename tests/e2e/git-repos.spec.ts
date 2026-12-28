@@ -100,7 +100,7 @@ test('iniciar em uma pasta sem repositório e clonar', async () => {
 test('worktree: criar, abrir em outro painel e remover com aviso', async () => {
   const page = await openPanel();
   const pane = page.locator('[data-testid="git-pane"]:visible');
-  if (!(await page.getByTestId('git-branches').isVisible())) await page.getByRole('button', { name: '☰' }).click();
+  if (!(await page.getByTestId('git-branches').isVisible())) await page.getByRole('button', { name: 'Mostrar ou esconder as branches' }).click();
   await button(page, 'Nova worktree').click();
   await page.getByTestId('git-form').getByLabel('Nome da branch').fill('feat/x');
   await expect(page.getByLabel('Pasta da worktree')).toHaveValue(`${repo}-feat-x`);

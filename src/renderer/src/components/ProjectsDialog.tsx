@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { packageManagers, type PackageManager, type Project, type ProjectAnalysis } from '@shared/model';
 import { packageLabel } from '@shared/project-runnables';
@@ -196,15 +197,16 @@ function ProjectForm({ initial }: { initial: Project }): JSX.Element {
             />
             <input aria-label="Valor da variável" value={value} onChange={(e) => setVar(key, e.target.value)} />
             <button
+              className="icon"
               type="button"
-              aria-label="Remover variável"
+              aria-label="Remover variável" title="Remover variável"
               onClick={() => {
                 const rest = { ...draft.variables };
                 delete rest[key];
                 setDraft({ ...draft, variables: rest });
               }}
             >
-              ×
+              <X />
             </button>
           </div>
         ))}

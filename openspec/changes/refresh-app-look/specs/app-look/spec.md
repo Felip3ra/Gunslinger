@@ -32,3 +32,17 @@ Com uma janela aberta, o foco SHALL ficar dentro dela. Esc SHALL fechar só a ja
 #### Scenario: Janela aberta pela paleta
 - **WHEN** o usuário abre uma janela pela paleta e a fecha
 - **THEN** o foco volta ao terminal
+
+### Requirement: Ícones com nome
+Um botão que mostra só um ícone SHALL ter nome para leitores de tela e dica ao passar o mouse.
+
+#### Scenario: Painel Git estreito
+- **WHEN** o painel Git divide a janela e os botões da barra ficam só com o ícone
+- **THEN** cada um continua com o nome e a dica
+
+### Requirement: Primeiro resultado da paleta
+Ao digitar na paleta, o primeiro resultado SHALL ficar selecionado, mesmo com o mouse parado sobre a lista.
+
+#### Scenario: Enter com o mouse sobre a lista
+- **WHEN** o usuário digita o nome de uma ação com o mouse parado sobre a lista e pressiona Enter
+- **THEN** o primeiro resultado é executado

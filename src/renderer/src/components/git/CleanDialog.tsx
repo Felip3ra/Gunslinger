@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CleanItem, CleanList } from '@shared/git/repos';
 import { api } from '../../api';
@@ -97,7 +98,7 @@ function Body({ tabKey }: { tabKey: string }): JSX.Element {
         </div>
       )}
       {list?.truncated && <small>Só os primeiros {items.length} aparecem.</small>}
-      {picked.some((i) => i.repo) && <p className="git-warning">⚠ Há um repositório Git entre os marcados. Confira se o histórico dele existe em outro lugar.</p>}
+      {picked.some((i) => i.repo) && <p className="git-warning"><TriangleAlert className="inline-icon" /> Há um repositório Git entre os marcados. Confira se o histórico dele existe em outro lugar.</p>}
       <div className="modal-actions">
         <button ref={cancel} onClick={close}>
           Cancelar

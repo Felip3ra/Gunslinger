@@ -51,7 +51,7 @@ test('salvar abas como workspace captura painéis, pastas e tamanhos', async () 
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('status-cwd')).toHaveText('C:\\Windows');
     await page.keyboard.press('Alt+Shift+=');
-    await expect(page.getByTestId('tab-panes')).toHaveText('▦2');
+    await expect(page.getByTestId('tab-panes')).toHaveText('2');
     await expect.poll(() => bufferText(page)).toMatch(/C:\\Windows>\s*$/);
     await page.keyboard.press('Control+T');
     await expect(page.getByTestId('tab')).toHaveCount(2);
@@ -87,7 +87,7 @@ test('abrir workspace: confirma comandos, abre abas e painéis e executa cada co
     await expect(dialog).toContainText('echo WS_DOIS');
     await dialog.getByRole('button', { name: 'Abrir e executar' }).click();
     await expect(page.getByTestId('tab')).toHaveCount(3);
-    await expect(page.getByTestId('tab').nth(2).getByTestId('tab-panes')).toHaveText('▦2');
+    await expect(page.getByTestId('tab').nth(2).getByTestId('tab-panes')).toHaveText('2');
     await expect(page.getByTestId('status-cwd')).toHaveText('C:\\Windows');
     await expect.poll(() => bufferText(page)).toMatch(/^WS_UM$/m);
     await page.getByTestId('tab').nth(2).click();

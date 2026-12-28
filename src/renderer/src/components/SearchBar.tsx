@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ISearchOptions } from '@xterm/addon-search';
 import { useStore } from '../store';
@@ -112,14 +113,14 @@ export function SearchBar(): JSX.Element | null {
       <span className="search-count" data-testid="search-count">
         {invalid ? 'Expressão inválida' : results && query ? (results.count > 0 ? `${results.index + 1} de ${results.count}` : 'Nenhum resultado') : ''}
       </span>
-      <button type="button" aria-label="Anterior" onClick={() => search('prev')}>
-        ↑
+      <button className="icon" type="button" aria-label="Anterior" title="Anterior (Shift+Enter)" onClick={() => search('prev')}>
+        <ArrowUp />
       </button>
-      <button type="button" aria-label="Próximo" onClick={() => search('next')}>
-        ↓
+      <button className="icon" type="button" aria-label="Próximo" title="Próximo (Enter)" onClick={() => search('next')}>
+        <ArrowDown />
       </button>
-      <button type="button" aria-label="Fechar busca" onClick={close}>
-        ×
+      <button className="icon" type="button" aria-label="Fechar busca" title="Fechar busca (Esc)" onClick={close}>
+        <X />
       </button>
     </div>
   );

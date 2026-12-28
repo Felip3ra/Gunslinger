@@ -1,15 +1,16 @@
+import { Circle, CircleAlert, CircleCheck, CircleMinus, CircleX, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import type { ReleaseRunView, ReleaseStepState } from '@shared/release/types';
 import { copyText } from '../../git';
 import { cancelRelease, finishRelease, openFolderTerminal, resolveConflict, resumeRelease, saveNotes, stopRelease } from '../../release';
 
-const STATES: Record<ReleaseStepState, [string, string]> = {
-  pending: ['○', 'não começou'],
-  running: ['…', 'em andamento'],
-  done: ['✓', 'pronta'],
-  failed: ['✗', 'falhou'],
-  conflict: ['!', 'em conflito'],
-  skipped: ['–', 'pulada'],
+const STATES: Record<ReleaseStepState, [JSX.Element, string]> = {
+  pending: [<Circle />, 'não começou'],
+  running: [<LoaderCircle className="spin" />, 'em andamento'],
+  done: [<CircleCheck />, 'pronta'],
+  failed: [<CircleX />, 'falhou'],
+  conflict: [<CircleAlert />, 'em conflito'],
+  skipped: [<CircleMinus />, 'pulada'],
 };
 
 export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): JSX.Element {
@@ -46,14 +47,14 @@ export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): 
         </pre>
       )}
       {!running && missing && <p className="field-error">A pasta {run.path} não existe mais.</p>}
-      {skipped.length > 0 && <p className="git-warning">⚠ Ficou de fora, porque a cópia foi pulada: {skipped.map((s) => s.label.replace('Copiar ', '')).join(', ')}. Confira as notas.</p>}
+      {skipped.length > 0 && <p className="git-warning"><TriangleAlert className="inline-icon" /> Ficou de fora, porque a cópia foi pulada: {skipped.map((s) => s.label.replace('Copiar ', '')).join(', ')}. Confira as notas.</p>}
       {testing && (
         <section data-testid="release-testing">
           <p>
             <strong>Montada em {run.path}.</strong> Teste antes de seguir: esta combinação de commits nunca rodou junta. Você pode fechar esta janela e voltar depois.
           </p>
-          {folder && folder.extra > 0 && <p className="git-warning">⚠ {folder.extra === 1 ? 'Um commit feito' : `${folder.extra} commits feitos`} nesta pasta também {folder.extra === 1 ? 'entra' : 'entram'} na release.</p>}
-          {folder && folder.dirty > 0 && <p className="git-warning">⚠ Há alterações não commitadas na pasta, que ficam fora da release.</p>}
+          {folder && folder.extra > 0 && <p className="git-warning"><TriangleAlert className="inline-icon" /> {folder.extra === 1 ? 'Um commit feito' : `${folder.extra} commits feitos`} nesta pasta também {folder.extra === 1 ? 'entra' : 'entram'} na release.</p>}
+          {folder && folder.dirty > 0 && <p className="git-warning"><TriangleAlert className="inline-icon" /> Há alterações não commitadas na pasta, que ficam fora da release.</p>}
         </section>
       )}
       {finished && (
@@ -63,7 +64,7 @@ export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): 
           </p>
           {run.adjusted.length > 0 && (
             <p className="git-warning">
-              ⚠ O ajuste feito nos conflitos existe só em {run.branch}: {run.adjusted.map((a) => a.replace('Copiar ', '')).join(', ')}. Confira se a sua branch também precisa dele.
+              <TriangleAlert className="inline-icon" /> O ajuste feito nos conflitos existe só em {run.branch}: {run.adjusted.map((a) => a.replace('Copiar ', '')).join(', ')}. Confira se a sua branch também precisa dele.
             </p>
           )}
           <div className="release-tools">

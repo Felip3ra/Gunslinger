@@ -1,3 +1,4 @@
+import { Minus, Plus, Undo2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { GitAction } from '@shared/git/actions';
 import type { GitChangeType, GitFile, GitFileGroup } from '@shared/git/types';
@@ -133,12 +134,12 @@ export function ChangedFiles({ tabKey }: { tabKey: string }): JSX.Element {
       <span className="spacer" />
       {group === 'staged' && count! > 0 && (
         <ActionButton tabKey={tabKey} className="small" disabled={busy} title="Desfazer o preparo de todos" testId="git-unstage-all" action={() => unstageAction(all('staged'))} onRun={() => run(unstageAction(all('staged')))}>
-          − todos
+          <Minus /> todos
         </ActionButton>
       )}
       {(group === 'unstaged' || group === 'untracked') && count! > 0 && (
         <ActionButton tabKey={tabKey} className="small" disabled={busy} title={group === 'unstaged' ? 'Preparar todos os não preparados' : 'Preparar todos os novos'} testId={`git-stage-all-${group}`} action={() => stageAction(all(group))} onRun={() => run(stageAction(all(group)))}>
-          + todos
+          <Plus /> todos
         </ActionButton>
       )}
     </>
@@ -192,18 +193,18 @@ export function ChangedFiles({ tabKey }: { tabKey: string }): JSX.Element {
               <span className={`git-type ${file.type}`}>{letter}</span>
               <span className="git-path">{name}</span>
               {canDiscard(file) && (
-                <button className="small" disabled={busy} title="Descartar…" aria-label={`Descartar ${file.path}`} onClick={(e) => { e.stopPropagation(); discard(targets(file)); }}>
-                  ↶
+                <button className="icon" disabled={busy} title="Descartar…" aria-label={`Descartar ${file.path}`} onClick={(e) => { e.stopPropagation(); discard(targets(file)); }}>
+                  <Undo2 />
                 </button>
               )}
               {file.group === 'staged' && (
-                <ActionButton tabKey={tabKey} className="small" disabled={busy} title="Desfazer o preparo" ariaLabel={`Desfazer o preparo de ${file.path}`} action={() => unstageAction(targets(file))} onRun={() => run(unstageAction(targets(file)))}>
-                  −
+                <ActionButton tabKey={tabKey} className="icon" disabled={busy} title="Desfazer o preparo" ariaLabel={`Desfazer o preparo de ${file.path}`} action={() => unstageAction(targets(file))} onRun={() => run(unstageAction(targets(file)))}>
+                  <Minus />
                 </ActionButton>
               )}
               {(file.group === 'unstaged' || file.group === 'untracked') && (
-                <ActionButton tabKey={tabKey} className="small" disabled={busy} title="Preparar para o commit" ariaLabel={`Preparar ${file.path}`} action={() => stageAction(targets(file))} onRun={() => run(stageAction(targets(file)))}>
-                  +
+                <ActionButton tabKey={tabKey} className="icon" disabled={busy} title="Preparar para o commit" ariaLabel={`Preparar ${file.path}`} action={() => stageAction(targets(file))} onRun={() => run(stageAction(targets(file)))}>
+                  <Plus />
                 </ActionButton>
               )}
             </div>

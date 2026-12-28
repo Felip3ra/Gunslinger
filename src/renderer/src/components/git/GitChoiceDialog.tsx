@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { GitAction, GitPreview } from '@shared/git/actions';
 import type { Picture as PictureData } from '@shared/git/join';
@@ -90,7 +91,7 @@ function Body({ choice }: { choice: GitChoice }): JSX.Element {
           <p data-testid="git-choice-text">{about.text}</p>
           {about.warnings?.map((w) => (
             <p key={w} className="git-warning">
-              ⚠ {w}
+              <TriangleAlert className="inline-icon" /> {w}
             </p>
           ))}
           {!about.nothing && about.picture && (

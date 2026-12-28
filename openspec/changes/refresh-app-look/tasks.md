@@ -9,7 +9,7 @@
 - [x] 2.2 Diálogos, configurações, paleta, menus e avisos
 
 ## 3. Etapa 3: telas
-- [ ] 3.1 Barra lateral, abas e barra de status
-- [ ] 3.2 Painel Git, editor de conflitos e Nova release
-- [ ] 3.3 SFTP, hosts, testes e Docker
-- [ ] 3.4 Imagens do site e do manual
+- [x] 3.1 Barra lateral, abas e barra de status
+- [x] 3.2 Painel Git, editor de conflitos e Nova release
+- [x] 3.3 SFTP, hosts, testes e Docker
+- [ ] 3.4 Imagens do site e do manual (na publicação: o site mostra a versão disponível para baixar)

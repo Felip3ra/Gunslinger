@@ -1,3 +1,4 @@
+import { CircleCheck, CircleMinus, CircleX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { TestCaseResult } from '@shared/test-results';
 import { joinWindows } from '@shared/project-runnables';
@@ -25,11 +26,11 @@ function StackLine({ line, baseDir }: { line: string; baseDir: string }): JSX.El
 }
 
 function TestRow({ test, onRunOnly, baseDir }: { test: TestCaseResult; onRunOnly: () => void; baseDir: string }): JSX.Element {
-  const icon = test.outcome === 'passed' ? '✓' : test.outcome === 'failed' ? '✗' : '○';
+  const Icon = test.outcome === 'passed' ? CircleCheck : test.outcome === 'failed' ? CircleX : CircleMinus;
   return (
     <li className={`test-row ${test.outcome}`} data-testid="test-row">
       <div className="test-head">
-        <span className={`test-icon ${test.outcome}`}>{icon}</span>
+        <Icon className={`test-icon ${test.outcome}`} />
         <span className="test-name">{test.name}</span>
         <small>{test.durationMs} ms</small>
         <button className="link small" onClick={onRunOnly}>

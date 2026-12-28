@@ -1,3 +1,4 @@
+import { Check, Tag } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { graphWidth, layoutGraph, LOCAL_COLOR, LOCAL_ROW, type GraphLine, type GraphRow } from '@shared/git/graph';
 import { withStashes } from '@shared/git/log';
@@ -68,8 +69,8 @@ function Labels({ tabKey, busy, refs, current, onSwitch }: { tabKey: string; bus
             onDoubleClick={() => onSwitch(r)}
             {...refDrag(tabKey, r, busy)}
           >
-            {isCurrent ? '✓ ' : r.kind === 'tag' ? '# ' : ''}
-            {r.name}
+            {isCurrent ? <Check size={11} /> : r.kind === 'tag' && <Tag size={11} />}
+            <span>{r.name}</span>
           </span>
         );
       })}
@@ -207,7 +208,7 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
                   <>
                     {isHead && !status.branch && (
                       <span className="git-ref current" title="Commit atual, sem branch">
-                        ✓ HEAD
+                        <Check size={11} /> HEAD
                       </span>
                     )}
                     {markOf(row.id) && (

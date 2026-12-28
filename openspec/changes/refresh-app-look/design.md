@@ -26,5 +26,11 @@ Foco preso, Esc só na janela de cima e devolução do foco ficam em `components
 ### 8. O que não veio do shadcn
 A paleta usa a janela do shadcn com a busca que já existia (o `cmdk` traria outra ordenação), e as listas de escolha dos formulários continuam nativas.
 
+### 9. Ícones (etapa 3)
+Os símbolos de texto (✎, ▦, 📁…) mudavam de desenho e cor conforme a fonte. Viraram ícones do lucide, com o tamanho definido uma vez no `LucideProvider`. Botão só com ícone usa a classe `icon` e tem `aria-label` e `title`. No painel Git estreito, os botões da barra ficam só com o ícone.
+
+### 10. Mouse parado na paleta
+O Chromium emite `mouseenter` com o mouse parado quando a lista muda por baixo dele. A marca chegava entre a digitação e a volta ao primeiro item, apontava para fora da lista nova e o Enter não fazia nada. A seleção agora segue só o movimento real, e volta ao início junto com o texto.
+
 ## Risks
 - Seletores de estado (`.on`, `.selected`) sobre botões sem fundo: conferidos por captura de tela das telas principais.

@@ -46,7 +46,6 @@ function OpenCommandHistory(): JSX.Element {
   const results = useMemo(() => rankItems(query, prepared, 500), [query, prepared]);
 
   useLayoutEffect(() => inputRef.current?.focus(), []);
-  useEffect(() => setSelected(0), [query]);
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
@@ -70,7 +69,11 @@ function OpenCommandHistory(): JSX.Element {
         placeholder="Buscar nos comandos digitados (Enter escreve no terminal, Ctrl+Enter executa)"
         aria-label="Buscar no histórico de comandos"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          // Juntas: num efeito, a marca do mouse podia chegar entre as duas e apontar para fora da lista nova.
+          setQuery(e.target.value);
+          setSelected(0);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault();
@@ -101,7 +104,8 @@ function OpenCommandHistory(): JSX.Element {
               className={`palette-item ${i === selected ? 'selected' : ''}`}
               data-testid="command-history-item"
               title={entry.cwd ?? undefined}
-              onMouseEnter={() => setSelected(i)}
+              // Não onMouseEnter: ele dispara com o mouse parado quando a lista muda por baixo.
+            onMouseMove={() => setSelected(i)}
               onClick={(e) => activate(i, e.ctrlKey)}
             >
               <span className={`palette-kind ${failed ? 'history-failed' : ''}`} title={failed ? `Saiu com código ${entry.exitCode}` : undefined}>

@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { GitBlame, GitFound, GitInquiryResult, GitQuery } from '@shared/git/inquiry';
 import { api } from '../../api';
@@ -213,7 +214,7 @@ export function Inquiry({ tabKey, view }: { tabKey: string; view: GitInquiryView
     <section className="git-inquiry" aria-label="Investigar o histórico" data-testid="git-inquiry">
       <header>
         <button className="small" title="Voltar ao grafo" onClick={() => show(tabKey, null)}>
-          ← Grafo
+          <ArrowLeft /> Grafo
         </button>
         {tab('search', 'Pesquisar')}
         {tab('reflog', 'Reflog')}

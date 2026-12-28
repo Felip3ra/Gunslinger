@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { moveNote, noteText, nudgeNote } from '@shared/release/notes';
 import { noteSections, type NoteItem, type NoteSection } from '@shared/release/types';
@@ -96,11 +97,11 @@ export function NotesPage({ draft, assembly: { notes, text, selection } }: PageP
                         <span title={subject(n.hash)}>{n.text ?? noteText(subject(n.hash))}</span>
                       )}
                       <div className="git-card-actions">
-                        <button className="small" aria-label="Mover para cima" title="Mover para cima" onClick={() => set(nudgeNote(notes, n.hash, true), n.hash)}>
-                          ↑
+                        <button className="icon" aria-label="Mover para cima" title="Mover para cima" onClick={() => set(nudgeNote(notes, n.hash, true), n.hash)}>
+                          <ArrowUp />
                         </button>
-                        <button className="small" aria-label="Mover para baixo" title="Mover para baixo" onClick={() => set(nudgeNote(notes, n.hash, false), n.hash)}>
-                          ↓
+                        <button className="icon" aria-label="Mover para baixo" title="Mover para baixo" onClick={() => set(nudgeNote(notes, n.hash, false), n.hash)}>
+                          <ArrowDown />
                         </button>
                         <button className="small" onClick={() => setEditing(n.hash)}>
                           Reescrever

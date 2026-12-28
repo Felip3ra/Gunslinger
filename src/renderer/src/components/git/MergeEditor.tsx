@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
 import type { EditorState, StateEffect, Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -233,7 +234,7 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
     >
       <header>
         <button className="small" title="Voltar ao grafo. O que você fez aqui fica guardado, mesmo se fechar o app." onClick={() => closeMerge(tabKey)}>
-          ← Grafo
+          <ArrowLeft /> Grafo
         </button>
         <strong className="git-path" title={path}>
           {path}
@@ -295,11 +296,11 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
       </div>
       {range && conflict && (
         <div className="merge-bar" role="group" aria-label={`Conflito ${current + 1} de ${ranges.length}`} data-testid="merge-bar">
-          <button className="small" title="Conflito anterior (Shift+F8)" aria-label="Conflito anterior" onClick={() => step(-1)}>
-            ↑
+          <button className="icon" title="Conflito anterior (Shift+F8)" aria-label="Conflito anterior" onClick={() => step(-1)}>
+            <ArrowUp />
           </button>
-          <button className="small" title="Próximo conflito (F8)" aria-label="Próximo conflito" onClick={() => step(1)}>
-            ↓
+          <button className="icon" title="Próximo conflito (F8)" aria-label="Próximo conflito" onClick={() => step(1)}>
+            <ArrowDown />
           </button>
           <span className="merge-where">
             Conflito {current + 1} de {ranges.length}

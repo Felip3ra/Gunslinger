@@ -1,3 +1,4 @@
+import { ArrowLeftRight, ChevronRight, Columns2, Copy, FolderPlus, Import, KeyRound, Pencil, Play, Plus, Rows2, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Host, HostGroup } from '@shared/model';
 import { formatTarget, parseQuickConnect } from '@shared/ssh-hosts';
@@ -104,23 +105,23 @@ function HostRow({ host }: { host: Host }): JSX.Element {
         </code>
       </div>
       <div className="command-actions">
-        <button aria-label={`Conectar a ${host.name}`} title="Conectar" onClick={() => connect(host)}>
-          ▶
+        <button className="icon" aria-label={`Conectar a ${host.name}`} title="Conectar" onClick={() => connect(host)}>
+          <Play />
         </button>
-        <button aria-label={`Conectar dividindo à direita: ${host.name}`} title="Conectar dividindo à direita" onClick={() => connect(host, 'row')}>
-          ◫
+        <button className="icon" aria-label={`Conectar dividindo à direita: ${host.name}`} title="Conectar dividindo à direita" onClick={() => connect(host, 'row')}>
+          <Columns2 />
         </button>
-        <button aria-label={`Conectar dividindo abaixo: ${host.name}`} title="Conectar dividindo abaixo" onClick={() => connect(host, 'column')}>
-          ⊟
+        <button className="icon" aria-label={`Conectar dividindo abaixo: ${host.name}`} title="Conectar dividindo abaixo" onClick={() => connect(host, 'column')}>
+          <Rows2 />
         </button>
-        <button aria-label={`Editar ${host.name}`} title="Editar" onClick={() => useStore.setState({ hostDialog: host })}>
-          ✎
+        <button className="icon" aria-label={`Editar ${host.name}`} title="Editar" onClick={() => useStore.setState({ hostDialog: host })}>
+          <Pencil />
         </button>
-        <button aria-label={`Duplicar ${host.name}`} title="Duplicar" onClick={async () => notify(await api.invoke('hosts:duplicate', { hostId: host.id }))}>
-          ⧉
+        <button className="icon" aria-label={`Duplicar ${host.name}`} title="Duplicar" onClick={async () => notify(await api.invoke('hosts:duplicate', { hostId: host.id }))}>
+          <Copy />
         </button>
-        <button aria-label={`Excluir ${host.name}`} title="Excluir" onClick={() => void deleteHost(host)}>
-          🗑
+        <button className="icon" aria-label={`Excluir ${host.name}`} title="Excluir" onClick={() => void deleteHost(host)}>
+          <Trash2 />
         </button>
       </div>
     </div>
@@ -135,17 +136,17 @@ function GroupNode({ group, groups, hosts, depth }: { group: HostGroup; groups: 
     <section className="group host-group" data-testid="host-group" style={{ marginLeft: depth * 10 }}>
       <header className="group-header">
         <button className="group-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? '▾' : '▸'} {group.name}
+          <ChevronRight className="chevron" /> {group.name}
         </button>
         <span className="row-actions">
-          <button className="link small" title="Novo host no grupo" aria-label={`Novo host em ${group.name}`} onClick={() => useStore.setState({ hostDialog: newHost({ groupId: group.id }) })}>
-            +
+          <button className="icon" title="Novo host no grupo" aria-label={`Novo host em ${group.name}`} onClick={() => useStore.setState({ hostDialog: newHost({ groupId: group.id }) })}>
+            <Plus />
           </button>
-          <button className="link small" title="Editar grupo" aria-label={`Editar grupo ${group.name}`} onClick={() => useStore.setState({ hostGroupDialog: group })}>
-            ✎
+          <button className="icon" title="Editar grupo" aria-label={`Editar grupo ${group.name}`} onClick={() => useStore.setState({ hostGroupDialog: group })}>
+            <Pencil />
           </button>
-          <button className="link small" title="Excluir grupo" aria-label={`Excluir grupo ${group.name}`} onClick={() => void deleteGroup(group)}>
-            🗑
+          <button className="icon" title="Excluir grupo" aria-label={`Excluir grupo ${group.name}`} onClick={() => void deleteGroup(group)}>
+            <Trash2 />
           </button>
         </span>
       </header>
@@ -199,29 +200,32 @@ export function HostsSection(): JSX.Element {
     <section className="group hosts-section" data-testid="hosts-section">
       <header className="group-header">
         <button className="group-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? '▾' : '▸'} Hosts
+          <ChevronRight className="chevron" /> Hosts
         </button>
         <span className="row-actions">
-          <button className="link small" title="Novo host" aria-label="Novo host" onClick={() => useStore.setState({ hostDialog: newHost() })}>
-            +
+          <button className="icon" title="Novo host" aria-label="Novo host" onClick={() => useStore.setState({ hostDialog: newHost() })}>
+            <Plus />
           </button>
-          <button className="link small" title="Novo grupo" aria-label="Novo grupo de hosts" onClick={() => useStore.setState({ hostGroupDialog: newHostGroup() })}>
-            ⊞
+          <button className="icon" title="Novo grupo" aria-label="Novo grupo de hosts" onClick={() => useStore.setState({ hostGroupDialog: newHostGroup() })}>
+            <FolderPlus />
           </button>
-          <button className="link small" title="Túneis" aria-label="Túneis SSH" onClick={() => useStore.setState({ overlay: 'tunnels' })}>
-            ⇄
+          <button className="icon" title="Túneis" aria-label="Túneis SSH" onClick={() => useStore.setState({ overlay: 'tunnels' })}>
+            <ArrowLeftRight />
           </button>
-          <button className="link small" title="Keychain" aria-label="Keychain" onClick={() => useStore.setState({ keychainOpen: true })}>
-            🔑
+          <button className="icon" title="Keychain" aria-label="Keychain" onClick={() => useStore.setState({ keychainOpen: true })}>
+            <KeyRound />
           </button>
-          <button className="link small" title="Importar do ~/.ssh/config" aria-label="Importar do OpenSSH" onClick={() => void startOpenSshImport()}>
-            ⇩
+          <button className="icon" title="Importar do ~/.ssh/config" aria-label="Importar do OpenSSH" onClick={() => void startOpenSshImport()}>
+            <Import />
           </button>
         </span>
       </header>
       {open && (
         <>
-          <input className="hosts-filter" placeholder="Buscar ou usuário@host:porta" aria-label="Buscar hosts" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <span className="search-field hosts-filter">
+            <Search />
+            <input placeholder="Buscar ou usuário@host:porta" aria-label="Buscar hosts" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          </span>
           {quick && (
             <div className="command-row quick-connect" data-testid="quick-connect">
               <div className="command-main">

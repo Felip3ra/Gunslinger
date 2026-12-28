@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import type { SshAnswer, SshPromptEvent } from '@shared/ssh';
 import { answerSshPrompt } from '../ssh';
@@ -56,7 +57,7 @@ function PromptBody({ event, secretsAvailable }: { event: SshPromptEvent; secret
     case 'hostKey-changed':
       return (
         <>
-          <h2 className="danger-text">⚠ A chave do servidor mudou</h2>
+          <h2 className="danger-text"><TriangleAlert className="inline-icon" /> A chave do servidor mudou</h2>
           <p>
             A chave apresentada por <strong>{where(prompt.host, prompt.port)}</strong> é diferente da gravada. Pode ser uma reinstalação do servidor, mas também
             pode ser alguém se passando por ele. Nenhuma credencial foi enviada.

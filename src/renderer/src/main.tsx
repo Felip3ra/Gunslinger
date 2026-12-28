@@ -4,6 +4,7 @@ import './styles.css';
 import './tailwind.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { LucideProvider } from 'lucide-react';
 import { compileRules } from '@shared/log-highlight';
 import { App } from './App';
 import { setFocusFallback } from './components/ui/focus-return';
@@ -144,7 +145,9 @@ async function bootstrap(): Promise<void> {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary area="Gunslinger">
-        <App />
+        <LucideProvider size={14}>
+          <App />
+        </LucideProvider>
       </ErrorBoundary>
     </StrictMode>,
   );

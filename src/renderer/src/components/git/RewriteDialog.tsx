@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GitAction } from '@shared/git/actions';
 import { joinCards, messageOf, moveCard, newCards, rewriteResult, type RewriteCard } from '@shared/git/rewrite';
@@ -151,11 +152,11 @@ function Body({ rewrite: { key, range } }: { rewrite: GitRewrite }): JSX.Element
                     <textarea autoFocus rows={4} aria-label="Mensagem do commit" value={message} onChange={(e) => rename(i, e.target.value)} onBlur={() => setEditing(null)} />
                   ) : (
                     <div className="git-card-actions">
-                      <button className="small" title="Mover para cima" aria-label="Mover para cima" disabled={i === cards.length - 1} onClick={() => move(i, i + 2)}>
-                        ↑
+                      <button className="icon" title="Mover para cima" aria-label="Mover para cima" disabled={i === cards.length - 1} onClick={() => move(i, i + 2)}>
+                        <ArrowUp />
                       </button>
-                      <button className="small" title="Mover para baixo" aria-label="Mover para baixo" disabled={i === 0} onClick={() => move(i, i - 1)}>
-                        ↓
+                      <button className="icon" title="Mover para baixo" aria-label="Mover para baixo" disabled={i === 0} onClick={() => move(i, i - 1)}>
+                        <ArrowDown />
                       </button>
                       <button className="small" disabled={i === 0 || card.dropped} onClick={() => join(i, i - 1)}>
                         Juntar ao de baixo
@@ -198,7 +199,7 @@ function Body({ rewrite: { key, range } }: { rewrite: GitRewrite }): JSX.Element
           {problem}
         </p>
       )}
-      {changed && pushed && <p className="git-warning">⚠ {PUSHED}</p>}
+      {changed && pushed && <p className="git-warning"><TriangleAlert className="inline-icon" /> {PUSHED}</p>}
       {changed && !problem && <small>Mudar a ordem ou remover pode gerar conflitos, que você resolve no painel. Depois, dá para voltar com Desfazer.</small>}
       <div className="modal-actions">
         <button onClick={close}>Cancelar</button>

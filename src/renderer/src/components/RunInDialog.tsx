@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatTarget } from '@shared/ssh-hosts';
 import { EMPTY, activeTab, useStore } from '../store';
@@ -113,7 +114,7 @@ function RunInForm({ command }: { command: RunnableCommand }): JSX.Element {
               <pre className="dialog-detail">{[item.cd, item.text].filter(Boolean).join('\n')}</pre>
               {item.warnings.map((w) => (
                 <small key={w} className="warning-text">
-                  ⚠ {w}
+                  <TriangleAlert className="inline-icon" /> {w}
                 </small>
               ))}
             </li>

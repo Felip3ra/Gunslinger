@@ -31,7 +31,7 @@ test('Git e versões na barra de status, atualizados por pasta, comando e altera
   const { page, close } = await launchApp({ userData: dir });
   try {
     await type(page, `cd /d "${repo}"`);
-    await expect(page.getByTestId('status-git')).toHaveText('⎇ main', { timeout: 5000 });
+    await expect(page.getByTestId('status-git')).toHaveText('main', { timeout: 5000 });
     await expect(page.getByTestId('status-git').locator('.dirty-dot')).toHaveCount(0);
     await expect(page.getByTestId('status-node')).toHaveText(/^Node v\d+\./);
 

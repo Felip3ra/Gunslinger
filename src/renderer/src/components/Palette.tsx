@@ -262,7 +262,6 @@ function OpenPalette(): JSX.Element {
   }, [query, prepared, recents]);
 
   useLayoutEffect(() => inputRef.current?.focus(), []);
-  useEffect(() => setSelected(0), [query]);
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
@@ -290,7 +289,11 @@ function OpenPalette(): JSX.Element {
         placeholder="Buscar comandos, scripts, projetos e ações"
         aria-label="Buscar na paleta"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          // Juntas: num efeito, a marca do mouse podia chegar entre as duas e apontar para fora da lista nova.
+          setQuery(e.target.value);
+          setSelected(0);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault();
@@ -315,7 +318,8 @@ function OpenPalette(): JSX.Element {
             className={`palette-item ${i === selected ? 'selected' : ''} ${r.item.disabled ? 'disabled' : ''}`}
             data-testid="palette-item"
             title={r.item.disabled ?? r.item.detail}
-            onMouseEnter={() => setSelected(i)}
+            // Não onMouseEnter: ele dispara com o mouse parado quando a lista muda por baixo.
+            onMouseMove={() => setSelected(i)}
             onClick={() => activate(i, 'execute')}
           >
             <span className="palette-kind">{r.item.kind}</span>
