@@ -54,6 +54,8 @@ describe('bisect', () => {
     expect(await r.run({ type: 'bisectMark', as: 'bad', hash: all[4]! })).toMatchObject({ ok: true, command: expect.stringContaining('bisect lento') });
     expect(await r.run({ type: 'bisectMark', as: 'good', hash: all[0]! })).toMatchObject({ ok: true });
     expect((await r.snap()).bisect).toMatchObject({ bad: all[4], good: [all[0]], count: 4 });
+    await r.run({ type: 'bisectMark', as: 'good', hash: all[3]! });
+    expect((await r.snap()).bisect).toMatchObject({ culprit: all[4], count: 1 });
   });
 });
 

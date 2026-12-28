@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -55,7 +55,7 @@ const file = (page: Page, group: string, name: string) => page.getByTestId(`git-
 const commitRow = (page: Page, subject: string) => page.getByTestId('git-commit').filter({ hasText: subject });
 
 test.beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'gs-git-e2e-'));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), 'gs-git-e2e-'))); // o nome curto (RUNNER~1) não é o que o Git devolve
   repo = join(base, 'loja');
   git(base, 'init', '-q', 'loja');
   write('a.txt', 'um\n');

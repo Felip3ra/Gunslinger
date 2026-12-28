@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GitAction } from '@shared/git/actions';
@@ -22,7 +22,7 @@ writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n\tname = Ana\n\temail = ana@exempl
 
 /** Repositório temporário `loja`, com o serviço aberto nele. */
 export class TestRepo {
-  readonly base = mkdtempSync(join(tmpdir(), 'gs-git-'));
+  readonly base = realpathSync.native(mkdtempSync(join(tmpdir(), 'gs-git-'))); // no macOS, /var é um atalho
   readonly dir = join(this.base, 'loja');
   /** Caminhos mandados para a Lixeira (que aqui apaga). */
   readonly trashed: string[] = [];

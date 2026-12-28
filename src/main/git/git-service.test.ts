@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,7 +44,7 @@ const open = async (cwd: string): Promise<string> => {
 };
 
 beforeEach(async () => {
-  base = mkdtempSync(join(tmpdir(), 'gs-git-'));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), 'gs-git-'))); // no macOS, /var é um atalho
   dir = join(base, 'loja');
   git(base, 'init', '-q', 'loja');
   service = new GitService({ git: new GitRunner(getPlatformAdapter(), () => env), watcher: new RepoWatcher(false), desktop: { trashItem }, onChanged });

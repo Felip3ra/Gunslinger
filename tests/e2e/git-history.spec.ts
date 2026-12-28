@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -50,7 +50,7 @@ const menu = async (page: Page, subject: string, item: string): Promise<void> =>
 };
 
 test.beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'gs-git-e2e-'));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), 'gs-git-e2e-'))); // o nome curto (RUNNER~1) não é o que o Git devolve
   repo = join(base, 'loja');
   git(base, 'init', '-q', 'loja');
   commit('inicial', 'a.txt', 'um\n');
@@ -151,7 +151,7 @@ test('stash: guardar, retirar, excluir o escolhido e troca de branch bloqueada',
   await page.getByTestId('git-form').getByRole('button', { name: 'Guardar' }).click();
   await expect(stash).toHaveText('On main: meio do caminho');
   await expect(page.getByTestId('git-stash-row')).toBeVisible();
-  expect(git(repo, 'status', '--porcelain')).toBe('');
+  await expect.poll(() => git(repo, 'status', '--porcelain')).toBe('');
   await stash.click();
   await expect(page.getByTestId('git-file-commit')).toHaveCount(2);
   await stash.click({ button: 'right' });
@@ -172,7 +172,8 @@ test('stash: guardar, retirar, excluir o escolhido e troca de branch bloqueada',
   write('a.txt', 'por fora\n');
   git(repo, 'stash', 'push', '-q', '-m', 'por fora');
   await button(page, 'Excluir').click();
-  await expect(stash).toHaveText('On feat: por fora');
+  // Em lista: por um instante os dois stashes aparecem, e um localizador único desistiria ali.
+  await expect(stash).toHaveText(['On feat: por fora']);
   expect(git(repo, 'stash', 'list', '--format=%gs')).toBe('On feat: por fora');
 });
 
@@ -208,7 +209,8 @@ test('levar a branch, reverter vários, copiar e push forçado', async () => {
   await button(page, 'Descartar e levar').click();
   await expect(page.getByTestId('git-local')).toContainText('nenhuma');
   await expect(page.getByTestId('git-stash-row')).toBeVisible();
-  expect(git(repo, 'log', '--format=%s')).toBe('dois\ninicial');
+  // São dois passos: o stash já aparece enquanto a branch ainda está no lugar antigo.
+  await expect.poll(() => git(repo, 'log', '--format=%s')).toBe('dois\ninicial');
 
   // Copiar de volta o que saiu (ainda está em origin/main) e reverter os dois de uma vez.
   await menu(page, 'tres', 'Copiar para main…');

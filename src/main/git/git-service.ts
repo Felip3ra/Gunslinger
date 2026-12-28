@@ -6,7 +6,7 @@ import { branchNameProblem, formatCommand, insertableCommand, isHunkAction, mask
 import { DIFF_MAX_BYTES, DIFF_MAX_LINES, parseDiff } from '@shared/git/diff';
 import { DETAILS_FORMAT, LOG_FORMAT, parseLog, parseRefs, parseStashes, REFS_FORMAT, STASH_FORMAT } from '@shared/git/log';
 import { hunkPatch, splitPatch } from '@shared/git/patch';
-import { parseSubmodules, parseWorktrees, type CleanList, type GitBisect, type GitSubmodule, type GitWorktree } from '@shared/git/repos';
+import { bisectCulprit, parseSubmodules, parseWorktrees, type CleanList, type GitBisect, type GitSubmodule, type GitWorktree } from '@shared/git/repos';
 import { REWRITE_DIR, rewriteTodo } from '@shared/git/rewrite';
 import { parseNameStatus, parseStatus } from '@shared/git/status';
 import { MIN_GIT_VERSION } from '@shared/git/types';
@@ -227,7 +227,7 @@ export class GitService {
       suspects = list.stdout.toString('utf8').split(/\r?\n/).filter((h) => h && !skipped.includes(h));
     }
     // O Git anota a conclusão no registro; ela só vale para a última marca.
-    const found = [...log.matchAll(/^# first bad commit: \[([0-9a-f]+)\]/gm)].pop()?.[1] ?? null;
+    const found = bisectCulprit(log);
     const culprit = found === bad ? found : null;
     return { bad, good, skipped, start, remaining: suspects.slice(0, MAX_SUSPECTS), count: suspects.length, culprit, unclear: !culprit && /^# only skipped commits left/m.test(log) };
   }

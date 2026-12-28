@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -46,7 +46,7 @@ const menu = async (page: Page, subject: string, item: string): Promise<void> =>
 };
 
 test.beforeEach(() => {
-  base = mkdtempSync(join(tmpdir(), 'gs-git-e2e-'));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), 'gs-git-e2e-'))); // o nome curto (RUNNER~1) não é o que o Git devolve
   repo = join(base, 'loja');
   git(base, 'init', '-q', 'loja');
   commit('inicial', 'a.txt', 'um\n');

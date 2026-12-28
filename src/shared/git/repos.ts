@@ -95,6 +95,12 @@ export function parseSubmodules(output: string): GitSubmodule[] {
   });
 }
 
+/**
+ * Commit apontado como culpado no registro do bisect. A palavra varia com os termos
+ * escolhidos, e o Git 2.55 passou a escrevê-la entre aspas.
+ */
+export const bisectCulprit = (log: string): string | null => [...log.matchAll(/^# first \S+ commit: \[([0-9a-f]+)\]/gm)].pop()?.[1] ?? null;
+
 /** Testes que ainda faltam, aproximadamente: cada um corta o intervalo pela metade. */
 export const bisectSteps = (count: number): number => Math.ceil(Math.log2(Math.max(1, count)));
 

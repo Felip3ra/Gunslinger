@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bisectSteps, clonePlan, folderFromUrl, folderNameProblem, parseSubmodules, parseWorktrees, worktreeFolder } from './repos';
+import { bisectCulprit, bisectSteps, clonePlan, folderFromUrl, folderNameProblem, parseSubmodules, parseWorktrees, worktreeFolder } from './repos';
 import { gitActionSchema, gitCloneSchema } from './schemas';
 
 const A = 'a'.repeat(40);
@@ -44,5 +44,17 @@ describe('listas do Git', () => {
     expect(gitActionSchema.safeParse({ type: 'clean', paths: ['../x'] }).success).toBe(false);
     expect(gitActionSchema.safeParse({ type: 'updateSubmodules', paths: ['C:/x'] }).success).toBe(false);
     expect(gitActionSchema.safeParse({ type: 'bisectMark', as: 'run', hash: A }).success).toBe(false);
+  });
+});
+
+describe('culpado do bisect', () => {
+  it.each([
+    ['Git até 2.54', `# first bad commit: [${A}] Muda o total`],
+    ['Git 2.55 ou mais novo', `# first 'bad' commit: [${A}] Muda o total`],
+    ['termos próprios', `# first 'lento' commit: [${A}] Muda o total`],
+  ])('%s', (_, line) => expect(bisectCulprit(`git bisect start\n${line}\n`)).toBe(A));
+
+  it('não confunde suspeitos nem marcas com o culpado', () => {
+    expect(bisectCulprit(`# bad: [${A}] x\n# possible first 'bad' commit: [${A}] x\n`)).toBeNull();
   });
 });
