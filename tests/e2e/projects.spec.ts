@@ -101,11 +101,21 @@ test('EF: nova migration usa as variáveis do projeto na pré-visualização', a
   try {
     await openLoja(page);
     await expect.poll(() => bufferText(page)).toMatch(/>\s*$/);
+    // Digita no instante em que o diálogo aparece: os valores do projeto não podem se perder.
+    await page.evaluate(() => {
+      new MutationObserver((_, observer) => {
+        const input = document.querySelector<HTMLInputElement>('[data-testid="variables-dialog"] input');
+        if (!input) return;
+        observer.disconnect();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'AddPedidos');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }).observe(document.body, { childList: true, subtree: true });
+    });
     await page.getByRole('button', { name: 'Inserir Nova migration' }).click();
     await skipMissingTool(page);
     const dialog = page.getByTestId('variables-dialog');
     await expect(dialog).toContainText('(do projeto)');
-    await dialog.getByLabel('Nome da migration').fill('AddPedidos');
+    await expect(dialog.getByLabel('Nome da migration')).toHaveValue('AddPedidos');
     await expect(page.getByTestId('variables-preview')).toHaveText(
       'dotnet ef migrations add AddPedidos --project "src/Loja.Infra/Loja.Infra.csproj" --startup-project "src/Loja.Api/Loja.Api.csproj"',
     );

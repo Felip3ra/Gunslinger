@@ -7,13 +7,18 @@ import { useArmedAfterKeyup, useBlockUnarmedKeys } from './use-armed';
 export function VariablesDialog(): JSX.Element | null {
   const prompt = useStore((s) => s.variablesPrompt);
   const [values, setValues] = useState<Record<string, string>>({});
+  // Antes de aparecer na tela: num efeito, quem digitasse logo na abertura apagaria os valores do projeto.
+  const [filled, setFilled] = useState<typeof prompt>(null);
+  if (prompt !== filled) {
+    setFilled(prompt);
+    setValues(prompt?.initial ?? {});
+  }
   const firstRef = useRef<HTMLInputElement & HTMLSelectElement>(null);
   const armed = useArmedAfterKeyup(!!prompt);
   useBlockUnarmedKeys(!!prompt, armed);
 
   useEffect(() => {
     if (!prompt) return;
-    setValues(prompt.initial);
     firstRef.current?.focus();
     // Esc cancela mesmo que o foco ainda esteja fora do diálogo (no terminal, por exemplo).
     const onKey = (e: KeyboardEvent): void => {
