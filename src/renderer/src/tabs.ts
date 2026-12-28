@@ -29,12 +29,16 @@ function sendState(tab: Tab | undefined, state: { cwd?: string; commandRunning?:
   if (tab?.sessionId) api.send('session:state', { sessionId: tab.sessionId, ...state });
 }
 
-function onCommandEnd(key: string, event: CommandEvent): void {
+/** Tempo para o terminal terminar de desenhar a linha do comando antes de ela ir para o histórico. */
+const LINE_SETTLE_MS = 150;
+
+function onCommandEnd(key: string, event: CommandEvent, reread: () => string): void {
   const store = useStore.getState();
   store.updateTab(key, { commandRunning: false });
   const tab = store.tabs.find((t) => t.key === key);
   sendState(tab, { commandRunning: false, lastExitCode: event.exitCode, commandFinished: true });
-  rememberCommand(event.command, tab?.cwd ?? null, event.exitCode);
+  const cwd = tab?.cwd ?? null;
+  setTimeout(() => rememberCommand(terminals.get(key) ? reread() : event.command, cwd, event.exitCode), LINE_SETTLE_MS);
   const settings = store.config?.settings.notifications.longCommand;
   if (tab?.sessionId && settings?.enabled && event.durationMs >= settings.thresholdSeconds * 1000) {
     // O main só mostra a notificação se a janela estiver fora de foco.
@@ -146,7 +150,7 @@ export async function openTab(options: OpenTabOptions = {}): Promise<string | nu
       useStore.getState().updateTab(key, { commandRunning: true });
       sendState(useStore.getState().tabs.find((t) => t.key === key), { commandRunning: true });
     },
-    onCommandEnd: (event) => onCommandEnd(key, event),
+    onCommandEnd: (event, reread) => onCommandEnd(key, event, reread),
     onNodeVersion: (nodeVersion) => useStore.getState().updateTab(key, { nodeVersion }),
   });
 

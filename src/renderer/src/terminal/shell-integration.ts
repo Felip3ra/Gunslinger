@@ -32,7 +32,8 @@ export interface PromptInput {
 export interface IntegrationEvents {
   onCwd(cwd: string): void;
   onCommandStart(): void;
-  onCommandEnd(event: CommandEvent): void;
+  /** `reread` lê a linha do comando de novo: a marca do fim pode chegar antes do desenho das últimas letras. */
+  onCommandEnd(event: CommandEvent, reread: () => string): void;
   /** Versão do Node ativa no shell (fnm), quando o script de integração a informa. */
   onNodeVersion?(version: string): void;
 }
@@ -201,8 +202,14 @@ export class ShellIntegrationTracker {
     this.startedAt = null;
     if (started === null) return;
     // Relê a linha agora: no Enter, o eco das últimas teclas podia ainda não ter chegado do shell.
-    const text = this.commandLineStart ? this.readCommandLine(this.commandLineStart) : '';
-    this.events.onCommandEnd({ command: (text || this.commandText).trim(), durationMs: this.now() - started, exitCode });
+    const line = this.commandLineStart;
+    const command = ((line && this.readCommandLine(line)) || this.commandText).trim();
+    // A linha pode já ser outra (tela limpa): só vale se continuar o que foi lido.
+    const reread = (): string => {
+      const text = line ? this.readCommandLine(line).trim() : '';
+      return command && text.startsWith(command) ? text : command;
+    };
+    this.events.onCommandEnd({ command, durationMs: this.now() - started, exitCode }, reread);
   }
 
   /** Texto digitado no prompt até o cursor (usado no Enter, para descartar linhas vazias). */

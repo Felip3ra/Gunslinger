@@ -32,7 +32,7 @@ export interface TerminalCallbacks {
   onTitle(title: string): void;
   onCwd(cwd: string): void;
   onCommandStart(): void;
-  onCommandEnd(event: CommandEvent): void;
+  onCommandEnd(event: CommandEvent, reread: () => string): void;
   onNodeVersion(version: string): void;
 }
 

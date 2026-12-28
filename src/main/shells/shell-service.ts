@@ -23,8 +23,12 @@ function wslDefaultShellIsBash(wslExe: string, distro: string): Promise<boolean>
   });
 }
 
+/** Na primeira abertura, quanto a janela espera pela procura dos shells (o WSL parado pode demorar). */
+const FIRST_DETECTION_MS = 5_000;
+
 export class ShellService {
   private detected: DetectedShell[] = [];
+  private firstDetection: Promise<unknown> = Promise.resolve();
   private readonly customAvailability = new Map<string, boolean>();
   private pluginProfiles: CustomProfile[] = [];
   /** Imagens dos ícones por arquivo, por caminho. */
@@ -41,7 +45,8 @@ export class ShellService {
   init(): void {
     const cached = this.config.getState().detectedProfiles.filter(isDetectedShell);
     this.detected = cached.length > 0 ? cached : [this.platform.fallbackShell(this.env.current().env)];
-    void this.redetect();
+    const detection = this.redetect().catch(() => undefined);
+    if (cached.length === 0) this.firstDetection = Promise.race([detection, new Promise((r) => setTimeout(r, FIRST_DETECTION_MS))]);
     this.config.onChange(() => void this.refreshCustomAvailability().then(() => this.emit()));
     this.env.onChange(() => void this.redetect());
   }
@@ -82,6 +87,12 @@ export class ShellService {
     const paths = new Set(this.resolved().map((p) => p.icon).filter(isIconFile));
     this.icons.clear();
     await Promise.all([...paths].map(async (path) => this.icons.set(path, await loadIconData(path))));
+  }
+
+  /** Perfis para abrir a janela. Sem cache, espera a primeira procura: senão a aba abriria no shell reserva. */
+  async listWhenReady(): Promise<ShellProfile[]> {
+    await this.firstDetection;
+    return this.list();
   }
 
   list(): ShellProfile[] {

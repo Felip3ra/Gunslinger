@@ -29,9 +29,17 @@ function setup() {
   const buf = fakeBuffer();
   let t = 0;
   const ends: CommandEvent[] = [];
-  const events = { onCwd: vi.fn(), onCommandStart: vi.fn(), onCommandEnd: (e: CommandEvent) => void ends.push(e) };
+  const rereads: (() => string)[] = [];
+  const events = {
+    onCwd: vi.fn(),
+    onCommandStart: vi.fn(),
+    onCommandEnd: (e: CommandEvent, reread: () => string) => {
+      ends.push(e);
+      rereads.push(reread);
+    },
+  };
   const tracker = new ShellIntegrationTracker(buf.reader, events, () => t);
-  return { buf, tracker, events, ends, advance: (ms: number) => void (t += ms) };
+  return { buf, tracker, events, ends, rereads, advance: (ms: number) => void (t += ms) };
 }
 
 describe('parseOsc99', () => {
@@ -43,6 +51,24 @@ describe('parseOsc99', () => {
 });
 
 describe('ShellIntegrationTracker', () => {
+  it('última letra desenhada depois da marca do fim: a releitura completa; tela limpa mantém o lido', () => {
+    const { buf, tracker, ends, rereads } = setup();
+    buf.lines[0] = 'C:\\>';
+    tracker.osc133('A');
+    buf.setCursor(4, 0);
+    tracker.osc133('B');
+    tracker.beforeInput('d');
+    buf.lines[0] = 'C:\\>echo ol';
+    buf.setCursor(11, 0);
+    tracker.enter();
+    tracker.osc133('A');
+    expect(ends[0]!.command).toBe('echo ol');
+    buf.lines[0] = 'C:\\>echo ola';
+    expect(rereads[0]!()).toBe('echo ola');
+    buf.lines[0] = 'C:\\>';
+    expect(rereads[0]!()).toBe('echo ol');
+  });
+
   it('PowerShell/CMD (sem marca C): Enter inicia, prompt seguinte termina com o código da marca D', () => {
     const { buf, tracker, events, ends, advance } = setup();
     buf.lines[0] = 'PS C:\\> ';
