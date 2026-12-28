@@ -1,13 +1,24 @@
 # Site do Gunslinger
 
-Página estática (HTML + CSS, sem build) para a Vercel: `index.html` (landing e download) e `manual.html`.
+Duas páginas para a Vercel, a inicial (com o download) e o manual, em React, Tailwind e [shadcn/ui](https://ui.shadcn.com). O build grava o HTML já pronto (`prerender.mjs`), então elas abrem e aparecem nos buscadores sem depender do JavaScript.
+
+```bash
+cd site
+npm ci
+npm run dev                        # http://localhost:5173 e /manual
+npm run build && npm run preview   # como vai ao ar
+npx shadcn@latest add dialog       # acrescenta um componente em src/components/ui
+```
 
 | Arquivo | O que é |
 |---|---|
-| `config.js` | link do instalador e da API de releases do GitHub (troque `Felip3ra/Gunslinger` se o repositório tiver outro nome) |
-| `style.css`, `site.js` | estilo e comportamento comuns às duas páginas |
-| `logo.svg` | logo; os PNGs e o `og-image.png` são gerados a partir dele |
-| `img/` | prints reais do app (Windows) |
+| `src/home/` | página inicial; as perguntas ficam em `faq.tsx` |
+| `src/manual/content.html` | texto do manual, em HTML simples. Uma seção nova (`<h2 id>`) entra também em `toc.ts`; o build falha se faltar |
+| `src/components/ui/` | componentes do shadcn |
+| `src/index.css` | cores do tema e estilo do texto do manual |
+| `config.js` | versão de reserva (gravada pelo workflow de release), link do instalador e da API de releases do GitHub (troque `Felip3ra/Gunslinger` se o repositório tiver outro nome) |
+| `public/logo.svg` | logo; os PNGs e o `og-image.png` são gerados a partir dele |
+| `public/img/` | prints reais do app (Windows) |
 | `capture/` | script que gera logo em PNG, `og-image.png` e prints (não vai para o deploy) |
 
 ## Atualizar as imagens
@@ -20,7 +31,7 @@ Faz o build do app, abre o Gunslinger com um projeto de demonstração (.NET + N
 
 ## Downloads por sistema
 
-A seção de download consulta a última release do GitHub. O botão do Windows sempre aparece; os de Linux (`Gunslinger-linux-x86_64.AppImage`, `Gunslinger-linux-amd64.deb`) e macOS (`Gunslinger-mac-arm64.dmg`, `Gunslinger-mac-x64.dmg`) só aparecem quando a release tem o arquivo com esse nome, e aí os textos “para Windows 10 e 11” viram “Windows, Linux e macOS”. Os nomes vêm do `artifactName` em `electron-builder.yml`.
+A seção de download consulta a última release do GitHub. Dela saem a versão e o tamanho dos arquivos. Os botões apontam sempre para a última release, por nomes que não mudam (`Gunslinger-Setup.exe`, `Gunslinger-linux-x86_64.AppImage`, `Gunslinger-linux-amd64.deb`, `Gunslinger-mac-arm64.dmg`, `Gunslinger-mac-x64.dmg`); o workflow não publica sem todos eles. Os nomes vêm do `artifactName` em `electron-builder.yml`.
 
 ## 1. Publicar os instaladores (GitHub Releases)
 
@@ -32,7 +43,7 @@ O repositório precisa ser **público** para o download funcionar sem login.
 
 ## 2. Publicar o site (Vercel)
 
-Pelo painel: **Add New → Project**, importe o repositório e defina **Root Directory = `site`** e **Framework Preset = Other** (sem comando de build). Cada `git push` na branch principal publica o site.
+Pelo painel: **Add New → Project**, importe o repositório e defina **Root Directory = `site`** (o build está no `vercel.json`). Cada `git push` na branch principal publica o site.
 
 Pela CLI:
 

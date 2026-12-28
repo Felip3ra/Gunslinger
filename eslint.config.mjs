@@ -4,11 +4,11 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['out/**', 'dist/**', 'node_modules/**', 'openspec/**', 'test-results/**', 'resources/**', 'site/capture/.demo/**'] },
+  { ignores: ['out/**', 'dist/**', 'node_modules/**', 'openspec/**', 'test-results/**', 'resources/**', 'site/capture/.demo/**', 'site/dist/**', 'site/.ssr/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/main/**/*.ts', 'src/preload/**/*.ts', 'src/shared/**/*.ts', 'tests/**/*.ts', 'site/capture/**/*.ts', '*.config.ts'],
+    files: ['src/main/**/*.ts', 'src/preload/**/*.ts', 'src/shared/**/*.ts', 'tests/**/*.ts', 'site/capture/**/*.ts', '*.config.ts', 'site/*.{ts,mjs}'],
     languageOptions: { globals: globals.node },
   },
   {
@@ -18,7 +18,7 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
-    files: ['src/renderer/**/*.{ts,tsx}', 'site/*.js'],
+    files: ['src/renderer/**/*.{ts,tsx}', 'site/*.js', 'site/src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
