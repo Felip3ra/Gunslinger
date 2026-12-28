@@ -119,6 +119,7 @@ async function readLoginEnvironment(current: Env): Promise<Env> {
 export const posixAdapter: PlatformAdapter = {
   name: 'posix',
   pathDelimiter: ':',
+  watchesTrees: process.platform === 'darwin',
 
   detectShells(env) {
     return detectPosixShells({

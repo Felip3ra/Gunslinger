@@ -4,7 +4,7 @@ import { api } from './api';
 import { panesOf, removePane, type LayoutNode } from './layout/layout';
 import { analyzeProject } from './projects';
 import { askDialog, useStore } from './store';
-import { openSshTab, openTab, waitForSshConnected } from './tabs';
+import { openGitTab, openSftpTab, openSshTab, openTab, waitForSshConnected } from './tabs';
 import { terminals } from './terminal/terminal-registry';
 
 /**
@@ -12,8 +12,8 @@ import { terminals } from './terminal/terminal-registry';
  * conexões rápidas ficam de fora (não há host cadastrado para reabrir).
  */
 export function captureOpenTabs(): Workspace['tabs'] {
-  const { groups, tabs } = useStore.getState();
-  const quick = new Set(tabs.filter((t) => t.kind === 'ssh' && t.sshTarget?.kind !== 'host').map((t) => t.key));
+  const { groups, tabs, sftpPanels } = useStore.getState();
+  const quick = new Set(tabs.filter((t) => (t.kind === 'ssh' || t.kind === 'sftp') && t.sshTarget?.kind !== 'host').map((t) => t.key));
   return groups.flatMap((g) => {
     let root: LayoutNode | null = g.root;
     for (const key of quick) root = root ? removePane(root, key) : null;
@@ -21,8 +21,13 @@ export function captureOpenTabs(): Workspace['tabs'] {
     return [
       captureLayout(root as KeyTree, (key): WorkspacePane => {
         const tab = tabs.find((t) => t.key === key);
-        if (tab?.kind === 'ssh' && tab.sshTarget?.kind === 'host') return { profileId: null, cwd: null, projectId: null, command: null, hostId: tab.sshTarget.hostId };
-        return { profileId: tab?.profileId ?? null, cwd: tab?.cwd ?? null, projectId: tab?.projectId ?? null, command: null, hostId: null };
+        if (tab?.kind === 'ssh' && tab.sshTarget?.kind === 'host') return { profileId: null, cwd: null, projectId: null, command: null, hostId: tab.sshTarget.hostId, sftp: null, git: null };
+        if (tab?.kind === 'sftp' && tab.sshTarget?.kind === 'host') {
+          const panel = sftpPanels[key];
+          return { profileId: null, cwd: null, projectId: null, command: null, hostId: null, sftp: { hostId: tab.sshTarget.hostId, localPath: panel?.local.path ?? null, remotePath: panel?.remote.path ?? null }, git: null };
+        }
+        if (tab?.kind === 'git') return { profileId: null, cwd: null, projectId: null, command: null, hostId: null, sftp: null, git: tab.cwd ? { cwd: tab.cwd } : null };
+        return { profileId: tab?.profileId ?? null, cwd: tab?.cwd ?? null, projectId: tab?.projectId ?? null, command: null, hostId: null, sftp: null, git: null };
       }),
     ];
   });
@@ -62,6 +67,11 @@ export async function openWorkspace(workspace: Workspace): Promise<void> {
   let first: string | null = null;
   for (const layout of workspace.tabs) {
     const tree = await buildKeyTree(layout, async (pane) => {
+      if (pane.git) return openGitTab(pane.git.cwd, { detached: true });
+      if (pane.sftp) {
+        const { hostId, localPath, remotePath } = pane.sftp;
+        return openSftpTab({ kind: 'host', hostId }, { detached: true, connect: false, localPath, remotePath });
+      }
       if (pane.hostId) {
         // SSH: só conecta se há comando a executar (já confirmado); senão fica "Desconectado".
         const command = runCommands ? pane.command?.trim() : '';

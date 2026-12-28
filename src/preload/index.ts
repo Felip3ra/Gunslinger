@@ -1,8 +1,9 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import { eventChannels, invokeChannels, sendChannels } from '@shared/ipc-channels';
 import type { GunslingerApi } from '@shared/ipc-contract';
 
 const api: GunslingerApi = {
+  pathForFile: (file) => webUtils.getPathForFile(file),
   async invoke(channel, ...req) {
     if (!invokeChannels.has(channel)) throw new Error(`Canal não permitido: ${channel}`);
     const result = (await ipcRenderer.invoke(channel, req[0])) as

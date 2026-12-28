@@ -1,4 +1,5 @@
-import type { Host, HostDefaults, HostGroup, HostsFile, Identity, KeychainFile, SshKey } from './model';
+import type { Host, HostDefaults, HostGroup, HostsFile, Identity, KeychainFile, SshKey, TunnelRule } from './model';
+import { isLoopback, tunnelProblem } from './tunnels';
 import { findJumpProblem, groupChain, resolveHost } from './ssh-hosts';
 import type { ConflictAction, ConflictDecision, ExportedIdentity, ExportedKey, ExportFile, ImportItem, ImportResult } from './transfer';
 
@@ -8,7 +9,7 @@ export interface HostsData {
   keychain: KeychainFile;
 }
 
-export type HostsExport = Pick<ExportFile, 'hostGroups' | 'hosts' | 'identities' | 'sshKeys'>;
+export type HostsExport = Pick<ExportFile, 'hostGroups' | 'hosts' | 'tunnels' | 'identities' | 'sshKeys'>;
 
 const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -53,7 +54,7 @@ export function exportHosts(data: HostsData, hostIds: readonly string[]): HostsE
   const sshKeys: ExportedKey[] = data.keychain.keys
     .filter((k) => keyIds.has(k.id) && k.source === 'file' && k.filePath)
     .map((k) => ({ id: k.id, name: k.name, type: k.type, fingerprint: k.fingerprint, publicKey: k.publicKey, comment: k.comment, filePath: k.filePath!, encrypted: k.encrypted }));
-  return { hostGroups: exportedGroups, hosts: exportedHosts, identities, sshKeys };
+  return { hostGroups: exportedGroups, hosts: exportedHosts, tunnels: data.hosts.tunnels.filter((t) => included.has(t.hostId)), identities, sshKeys };
 }
 
 function hostConflict(existing: readonly Host[], h: Host): Host | undefined {
@@ -96,6 +97,8 @@ export function previewHostItems(data: HostsData, file: ExportFile): ImportItem[
     const notes: string[] = [];
     if (h.keyId && !fileKeyIds.has(h.keyId) && !localKeyIds.has(h.keyId)) notes.push('A chave privada não vai no arquivo: o host fica sem chave até você importá-la.');
     if (h.jumpHostId && !knownHostIds.has(h.jumpHostId)) notes.push('O host de salto não está no arquivo: o host fica sem salto.');
+    const tunnels = file.tunnels.filter((t) => t.hostId === h.id);
+    if (tunnels.length > 0) notes.push(`Túneis: ${tunnels.map((t) => t.name).join(', ')}. Entram desligados e escutando só em 127.0.0.1.`);
     items.push({
       key: `host:${h.id}`,
       kind: 'host',
@@ -240,6 +243,21 @@ export function applyHostImport(
     }
   }
 
+  // Túneis: escuta na rede e início automático são decisões de quem importa, não do arquivo.
+  const tunnels = [...data.hosts.tunnels];
+  const imported = new Map(plans.map((p) => [p.host.id, p.targetId]));
+  for (const t of file.tunnels) {
+    const hostId = imported.get(t.hostId);
+    if (!hostId) continue;
+    const rule: TunnelRule = { ...t, hostId, bindAddress: isLoopback(t.bindAddress) ? t.bindAddress : '127.0.0.1', autoStart: false };
+    const same = tunnels.findIndex((e) => e.id === t.id && e.hostId === hostId);
+    if (same < 0) rule.id = freeId(t.id, tunnels);
+    // Porta já usada por outra regra: a existente fica.
+    if (tunnelProblem(rule, tunnels, false)) continue;
+    if (same >= 0) tunnels[same] = rule;
+    else tunnels.push(rule);
+  }
+
   // Saltos que formam ciclo depois da importação são retirados.
   for (let problem = findJumpProblem(hosts, groups); problem; problem = findJumpProblem(hosts, groups)) {
     const index = hosts.findIndex((h) => h.id === problem!.hostId);
@@ -249,7 +267,7 @@ export function applyHostImport(
   }
 
   return {
-    hosts: { ...data.hosts, groups, hosts },
+    hosts: { ...data.hosts, groups, hosts, tunnels },
     keychain: { ...data.keychain, keys, identities },
     result,
   };

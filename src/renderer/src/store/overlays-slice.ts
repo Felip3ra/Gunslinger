@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { Project, SavedCommand, Workspace } from '@shared/model';
 import type { ImportPreview } from '@shared/transfer';
+import type { RunnableCommand } from '@shared/runnable';
 import type { VariablesPrompt } from '../run-command';
 
 export interface Notice {
@@ -13,6 +14,9 @@ export interface DialogButton {
   label: string;
   value: string;
   primary?: boolean;
+  /** Recebe o foco inicial no lugar do botão principal (confirmações de algo que se perde). */
+  focus?: boolean;
+  danger?: boolean;
 }
 
 export interface DialogRequest {
@@ -27,10 +31,12 @@ export interface DialogRequest {
 export interface OverlaysSlice {
   notices: Notice[];
   dialog: DialogRequest | null;
-  overlay: 'palette' | 'commandHistory' | 'settings' | 'dockerPorts' | null;
+  overlay: 'palette' | 'commandHistory' | 'settings' | 'dockerPorts' | 'tunnels' | null;
   /** Seção a abrir nas configurações (consumida pelo diálogo). */
   settingsSection: 'historico' | 'plugins' | 'sobre' | null;
   variablesPrompt: VariablesPrompt | null;
+  /** Comando em "Executar em…". */
+  runIn: RunnableCommand | null;
   /** Comando em edição no formulário (null = fechado; id vazio = novo). */
   editingCommand: SavedCommand | null;
   selectedCommandId: string | null;
@@ -51,6 +57,7 @@ export const createOverlaysSlice: StateCreator<OverlaysSlice, [], [], OverlaysSl
   overlay: null,
   settingsSection: null,
   variablesPrompt: null,
+  runIn: null,
   editingCommand: null,
   selectedCommandId: null,
   projectsDialog: null,
@@ -63,5 +70,5 @@ export const createOverlaysSlice: StateCreator<OverlaysSlice, [], [], OverlaysSl
 
 /** true quando algum modal está aberto (as teclas são dele, não dos atalhos globais). */
 export function hasModalOpen(s: OverlaysSlice): boolean {
-  return !!(s.dialog || s.overlay || s.variablesPrompt || s.editingCommand || s.projectsDialog || s.transferDialog || s.workspacesDialog);
+  return !!(s.dialog || s.overlay || s.variablesPrompt || s.runIn || s.editingCommand || s.projectsDialog || s.transferDialog || s.workspacesDialog);
 }

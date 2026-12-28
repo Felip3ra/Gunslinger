@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ShellProfile } from '@shared/model';
 import type { RunnableCommand } from '@shared/runnable';
-import { initialValues, planCwd, planTarget, type PlanContext } from './run-plan';
+import { initialValues, planCwd, planMultiTarget, planTarget, type MultiTarget, type PlanContext } from './run-plan';
 
 const profile = (id: string, shellType: ShellProfile['shellType'], available = true): ShellProfile => ({
   id, name: id, shellType, executable: 'x', args: [], cwd: null, color: '#000000', icon: 'x', source: 'detected', hidden: false, available, shellIntegration: true,
@@ -40,6 +40,31 @@ describe('planTarget', () => {
   it('aba encerrada não recebe comandos', () => {
     const activeTab = { key: 'tab-1', profileId: 'builtin.cmd', projectId: null, running: false, cwd: null };
     expect(planTarget(cmd(), ctx({ activeTab })).target).toMatchObject({ tabKey: null });
+  });
+});
+
+describe('planMultiTarget', () => {
+  const paneTarget = (over: object = {}): MultiTarget => ({ kind: 'pane', key: 'tab-1', label: 'CMD', cwd: 'C:\\', profileId: 'builtin.cmd', projectId: null, busy: false, ...over });
+  const host: MultiTarget = { kind: 'host', hostId: 'h', label: 'hml' };
+  const context = { profiles, projects: ctx().projects };
+
+  it('variáveis do projeto por alvo; as outras, uma vez para todos', () => {
+    const command = cmd({ text: 'dotnet {project} {env}' });
+    const plan = planMultiTarget(command, [paneTarget({ projectId: 'p1' }), host], context, { project: 'x', env: 'hml' });
+    expect(plan.items.map((i) => i.text)).toEqual(['dotnet a.csproj hml', 'dotnet x hml']);
+    expect(plan).toMatchObject({ ask: ['project', 'env'], missing: [] });
+    // Só painéis do projeto: o valor dele basta.
+    expect(planMultiTarget(command, [paneTarget({ projectId: 'p1' })], context, {})).toMatchObject({ ask: ['env'], missing: ['env'] });
+  });
+  it('painel aberto fica no shell e na pasta em que está, com aviso', () => {
+    const [item] = planMultiTarget(cmd({ targetProfileId: 'builtin.gitbash', cwd: 'C:\\src' }), [paneTarget()], context, {}).items;
+    expect(item).toMatchObject({ cd: null, warnings: ['Este painel usa builtin.cmd; o comando foi definido para builtin.gitbash'] });
+  });
+  it('a pasta do comando vale no host novo só se for do servidor', () => {
+    expect(planMultiTarget(cmd({ cwd: '/srv/app' }), [host], context, {}).items[0]).toMatchObject({ cd: "cd '/srv/app'", warnings: [] });
+    const [local] = planMultiTarget(cmd({ cwd: 'C:\\src' }), [host], context, {}).items;
+    expect(local!.cd).toBeNull();
+    expect(local!.warnings).toHaveLength(1);
   });
 });
 

@@ -66,6 +66,13 @@ export const uiColorVars: Record<keyof UiColors, string> = {
   success: '--success',
 };
 
+export const autocompleteSchema = z.object({
+  enabled: z.boolean(),
+  /** Continuação esmaecida depois do cursor, por tipo de shell. */
+  inline: z.object({ powershell: z.boolean(), bash: z.boolean(), cmd: z.boolean(), other: z.boolean() }),
+  sources: z.object({ history: z.boolean(), saved: z.boolean(), project: z.boolean(), specs: z.boolean(), git: z.boolean(), paths: z.boolean() }),
+});
+
 export const actionIds = [
   'tab.new',
   'tab.close',
@@ -73,6 +80,7 @@ export const actionIds = [
   'tab.prev',
   'palette.open',
   'terminal.find',
+  'terminal.suggest',
   'sidebar.toggle',
   'terminal.copy',
   'terminal.paste',
@@ -96,6 +104,10 @@ export const actionIds = [
   'hosts.new',
   'keychain.open',
   'hosts.importOpenSsh',
+  'tunnels.open',
+  'sftp.open',
+  'pane.broadcastToggle',
+  'git.openPanel',
 ] as const;
 export type ActionId = (typeof actionIds)[number];
 
@@ -106,6 +118,7 @@ export const defaultKeybindings: Record<ActionId, string | null> = {
   'tab.prev': 'Ctrl+Shift+Tab',
   'palette.open': 'Ctrl+P',
   'terminal.find': 'Ctrl+F',
+  'terminal.suggest': 'Ctrl+Space',
   'sidebar.toggle': 'Ctrl+B',
   'terminal.copy': 'Ctrl+Shift+C',
   'terminal.paste': 'Ctrl+Shift+V',
@@ -129,6 +142,10 @@ export const defaultKeybindings: Record<ActionId, string | null> = {
   'hosts.new': null,
   'keychain.open': null,
   'hosts.importOpenSsh': null,
+  'tunnels.open': null,
+  'sftp.open': null,
+  'pane.broadcastToggle': 'Ctrl+Shift+I',
+  'git.openPanel': 'Ctrl+Shift+G',
 };
 
 export const settingsSchema = z.object({
@@ -161,6 +178,8 @@ export const settingsSchema = z.object({
     commandHistory: z.boolean(),
     /** Processos iniciados pela aba que saíram da árvore dela (`start`, daemons), ao fechar a aba. */
     detachedProcesses: z.enum(['ask', 'kill', 'keep']),
+    /** Sugestões enquanto digita no prompt. */
+    autocomplete: autocompleteSchema,
   }),
   /** Reabre as abas e painéis da última sessão ao iniciar. */
   session: z.object({ restore: z.boolean() }),
@@ -193,7 +212,17 @@ export const defaultSettings: Settings = {
   editor: { command: 'code', args: ['-g', '{file}:{line}:{column}'] },
   notifications: { longCommand: { enabled: true, thresholdSeconds: 10 } },
   keybindings: { ...defaultKeybindings },
-  terminal: { copyOnCtrlCWithSelection: true, commandHistory: true, detachedProcesses: 'ask' },
+  terminal: {
+    copyOnCtrlCWithSelection: true,
+    commandHistory: true,
+    detachedProcesses: 'ask',
+    autocomplete: {
+      enabled: true,
+      // O PSReadLine já mostra a própria previsão.
+      inline: { powershell: false, bash: true, cmd: true, other: true },
+      sources: { history: true, saved: true, project: true, specs: true, git: true, paths: true },
+    },
+  },
   session: { restore: true },
   updates: { auto: true },
   logHighlight: defaultLogHighlight,

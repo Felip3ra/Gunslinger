@@ -23,6 +23,7 @@ export function DialogHost(): JSX.Element | null {
   }, [dialog]);
 
   if (!dialog) return null;
+  const focused = dialog.buttons.find((b) => b.focus) ?? dialog.buttons.find((b) => b.primary);
   return (
     <div className="modal-backdrop">
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid="dialog">
@@ -31,7 +32,7 @@ export function DialogHost(): JSX.Element | null {
         {dialog.detail && <pre className="dialog-detail">{dialog.detail}</pre>}
         <div className="modal-actions">
           {dialog.buttons.map((b) => (
-            <button key={b.value} ref={b.primary ? primaryRef : undefined} className={b.primary ? 'primary' : ''} onClick={() => dialog.resolve(b.value)}>
+            <button key={b.value} ref={b === focused ? primaryRef : undefined} className={b.primary ? 'primary' : b.danger ? 'danger' : ''} onClick={() => dialog.resolve(b.value)}>
               {b.label}
             </button>
           ))}

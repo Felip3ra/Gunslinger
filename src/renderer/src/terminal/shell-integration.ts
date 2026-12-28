@@ -15,6 +15,18 @@ export interface BufferReader {
   cursor(): Position;
   lineText(y: number, fromX?: number): string | null;
   isWrapped(y: number): boolean;
+  /** Texto entre duas colunas, com os espaços do fim. */
+  textBetween(y: number, fromX: number, toX?: number): string;
+  /** O que há a partir da coluna: texto de verdade e se há previsão esmaecida do próprio shell. */
+  after(y: number, x: number): { text: string; ghost: boolean };
+}
+
+/** O que está digitado no prompt. */
+export interface PromptInput {
+  text: string;
+  cursorAtEnd: boolean;
+  /** O shell mostra uma previsão própria depois do cursor. */
+  ghost: boolean;
 }
 
 export interface IntegrationEvents {
@@ -49,6 +61,10 @@ export class ShellIntegrationTracker {
   private sawCommandStartMark = false;
   private startedAt: number | null = null;
   private inputLineStart: Position | null = null;
+  /** Nada foi digitado desde a marca B: o cursor ainda está no fim do prompt. */
+  private inputPristine = false;
+  /** Há texto digitado no prompt atual (que ainda não foi enviado com Enter nem descartado com Ctrl+C). */
+  private typed = false;
   private commandLineStart: Position | null = null;
   private commandText = '';
   private readonly promptWaiters: (() => void)[] = [];
@@ -85,6 +101,8 @@ export class ShellIntegrationTracker {
         break;
       case 'B':
         this.inputLineStart = this.buffer.cursor();
+        // Prompt redesenhado com texto já digitado (Ctrl+L): a marca chega no lugar certo.
+        this.inputPristine = !this.typed;
         break;
       case 'C':
         this.sawCommandStartMark = true;
@@ -104,8 +122,48 @@ export class ShellIntegrationTracker {
     return node !== null;
   }
 
+  /**
+   * Entrada prestes a ir para o shell. Em ConPTYs antigos (Windows 10, Server 2022) a marca B chega
+   * antes do texto do prompt; na primeira tecla o prompt já foi desenhado, e o cursor diz onde ele acaba.
+   */
+  beforeInput(data = ''): void {
+    if (!this.promptReady) return;
+    this.typed = data !== '\x03';
+    if (!this.inputPristine) return;
+    this.inputPristine = false;
+    this.inputLineStart = this.buffer.cursor();
+  }
+
+  /** Texto digitado até o cursor, lido do buffer; null fora do prompt ou sem a marca B. */
+  currentInput(): PromptInput | null {
+    const start = this.inputLineStart;
+    if (!this.promptReady || !start) return null;
+    if (this.inputPristine) return { text: '', cursorAtEnd: true, ghost: false };
+    const cursor = this.buffer.cursor();
+    if (cursor.y < start.y || (cursor.y === start.y && cursor.x < start.x)) return null;
+    let text = '';
+    for (let y = start.y; y <= cursor.y; y++) {
+      // Só linhas quebradas pela largura: edição em várias linhas fica sem sugestões.
+      if (y > start.y && !this.buffer.isWrapped(y)) return null;
+      text += this.buffer.textBetween(y, y === start.y ? start.x : 0, y === cursor.y ? cursor.x : undefined);
+    }
+    let { text: rest, ghost } = this.buffer.after(cursor.y, cursor.x);
+    for (let y = cursor.y + 1; this.buffer.isWrapped(y); y++) {
+      const more = this.buffer.after(y, 0);
+      rest += more.text;
+      ghost ||= more.ghost;
+    }
+    return { text, cursorAtEnd: rest.trim() === '', ghost };
+  }
+
+  /** true enquanto o cursor não saiu da coluna 0 depois da marca A (prompt ainda não desenhado). */
+  get isPromptPending(): boolean {
+    return this.promptReady && this.buffer.cursor().x === 0;
+  }
+
   /** Enter digitado pelo usuário. */
   enter(): void {
+    this.typed = false;
     // Shells sem marca C (PowerShell, CMD): o Enter no prompt marca o início do comando.
     if (!this.sawCommandStartMark && this.promptReady && this.startedAt === null) this.start();
   }
@@ -119,6 +177,9 @@ export class ShellIntegrationTracker {
     this.promptReady = false;
     this.sawCommandStartMark = false;
     this.startedAt = null;
+    this.inputLineStart = null;
+    this.inputPristine = false;
+    this.typed = false;
   }
 
   private start(): void {

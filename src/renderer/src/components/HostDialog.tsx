@@ -3,6 +3,7 @@ import { isValidHostAddress, type Host, type HostDefaults, type HostGroup, type 
 import { groupChain, resolveHost, resolveJumpChain, type FieldOrigin } from '@shared/ssh-hosts';
 import { api } from '../api';
 import { useStore, EMPTY } from '../store';
+import { HostTunnels } from './TunnelsPanel';
 import { ColorPicker } from './ColorPicker';
 
 /** Texto do valor herdado: "ops (herdado de Produção)" ou "22 (padrão)". */
@@ -239,6 +240,12 @@ function HostForm({ initial }: { initial: Host }): JSX.Element {
           </button>
         )}
       </div>
+      {initial.id && (
+        <fieldset className="variables">
+          <legend>Túneis</legend>
+          <HostTunnels host={initial} />
+        </fieldset>
+      )}
       {error && <p className="field-error">{error}</p>}
       <div className="modal-actions">
         <button type="button" onClick={close}>

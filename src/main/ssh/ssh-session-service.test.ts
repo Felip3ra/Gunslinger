@@ -30,7 +30,7 @@ function waitFor(check: () => boolean, ms = 5000): Promise<void> {
 
 beforeEach(async () => {
   server = await startTestServer({ password: 'x' });
-  hosts = { version: 1, groups: [], hosts: [{ id: 'vm', name: 'VM teste', address: '127.0.0.1', port: server.port, username: 'deploy', groupId: null, color: null, tags: [] }] };
+  hosts = { version: 1, tunnels: [], groups: [], hosts: [{ id: 'vm', name: 'VM teste', address: '127.0.0.1', port: server.port, username: 'deploy', groupId: null, color: null, tags: [] }] };
   data = {};
   exits = {};
   states = [];

@@ -48,6 +48,23 @@ export function About(): JSX.Element {
         )}
         <button onClick={() => void api.invoke('shell:openExternal', { url: RELEASES_URL })}>Ver todas as versões</button>
       </div>
+      <div className="row-actions diagnostics">
+        <button
+          data-testid="copy-diagnostics"
+          onClick={() =>
+            void api.invoke('diagnostics:copy').then(
+              () => useStore.getState().pushNotice('info', 'Diagnóstico copiado. Confira o texto antes de compartilhar.'),
+              (err: Error) => useStore.getState().pushNotice('error', err.message),
+            )
+          }
+        >
+          Copiar diagnóstico
+        </button>
+        <button onClick={() => void api.invoke('diagnostics:openLog').then((r) => !r.ok && useStore.getState().pushNotice('error', r.error ?? 'Não foi possível abrir a pasta.'))}>
+          Abrir pasta do log
+        </button>
+      </div>
+      <p className="hint">O log fica só nesta máquina. O diagnóstico leva versões, shells, avisos de configuração e o fim do log.</p>
       <label className="checkline">
         <input type="checkbox" checked={auto} onChange={(e) => void update(['updates', 'auto'], e.target.checked)} />
         Procurar e baixar atualizações automaticamente (a instalação acontece ao reiniciar)

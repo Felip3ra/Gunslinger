@@ -74,13 +74,34 @@ export const hostSchema = hostDefaultsSchema.extend({
 });
 export type Host = z.infer<typeof hostSchema>;
 
+export const tunnelKinds = ['local', 'remote', 'dynamic'] as const;
+export type TunnelKind = (typeof tunnelKinds)[number];
+
+/** Port forwarding salvo por host (`ssh -L`, `-R` e `-D`). */
+export const tunnelRuleSchema = z.object({
+  id: z.string().min(1),
+  hostId: z.string().min(1),
+  name: z.string().trim().min(1).max(120),
+  kind: z.enum(tunnelKinds),
+  /** Escuta: nesta máquina (local e dinâmico) ou no servidor (remoto). */
+  bindAddress: hostAddressSchema,
+  bindPort: portSchema,
+  /** Destino: visto pelo servidor (local) ou por esta máquina (remoto); vazio no dinâmico. */
+  targetHost: hostAddressSchema.optional(),
+  targetPort: portSchema.optional(),
+  /** Liga ao abrir uma aba do host. */
+  autoStart: z.boolean(),
+});
+export type TunnelRule = z.infer<typeof tunnelRuleSchema>;
+
 export const hostsFileSchema = z.object({
   version: z.literal(1),
   groups: z.array(hostGroupSchema),
   hosts: z.array(hostSchema),
+  tunnels: z.array(tunnelRuleSchema).default([]),
 });
 export type HostsFile = z.infer<typeof hostsFileSchema>;
-export const defaultHostsFile: HostsFile = { version: 1, groups: [], hosts: [] };
+export const defaultHostsFile: HostsFile = { version: 1, groups: [], hosts: [], tunnels: [] };
 
 /** Configurações gerais de SSH (settings.json, seção `ssh`). */
 export const sshSettingsSchema = z.object({

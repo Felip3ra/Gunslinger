@@ -13,8 +13,7 @@ permissions:
 
 jobs:
   windows:
-    # windows-2022 + Python 3.11: o node-gyp 9 (do @electron/rebuild) só reconhece o Visual Studio até
-    # o 2022 e não funciona com o Python 3.12+ (sem distutils).
+    # Versões fixas do Visual Studio e do Python, para a compilação dos módulos nativos não mudar sozinha.
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +22,7 @@ jobs:
           python-version: '3.11'
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - name: Tag igual à versão do package.json
         shell: bash
@@ -38,6 +37,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Os e2e de Windows precisam passar antes de a release existir (Linux e macOS dependem deste job).
+      - run: npx playwright test
       - name: Instalador e publicação
         run: npx electron-builder --win --publish always
         env:
@@ -51,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - name: Shells e ferramentas usados pelos testes
         run: sudo apt-get update && sudo apt-get install -y zsh fish lsof xvfb
@@ -86,7 +87,7 @@ jobs:
           python-version: '3.11'
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test

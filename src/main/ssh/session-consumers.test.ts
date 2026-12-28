@@ -5,6 +5,7 @@ import type { PlatformAdapter } from '../platform/types';
 import { PtyManager, type SessionInfo } from '../pty/pty-manager';
 import type { TerminalBackend } from '../pty/terminal-backend';
 import { PortService } from '../services/port-service';
+import { RepoWatcher } from '../git/repo-watcher';
 import { StatusService } from '../status/status-service';
 
 const sshInfo: SessionInfo = {
@@ -63,7 +64,7 @@ describe('sessões SSH nos consumidores do SessionInfo', () => {
     const { platform, calls } = spyPlatform();
     const send = vi.fn();
     const env = { current: () => ({ env: {}, generation: 1 }), onChange: () => () => undefined } as unknown as EnvironmentService;
-    const status = new StatusService({ platform, env, send, projects: () => ({ version: 1, projects: [] }) });
+    const status = new StatusService({ platform, env, send, projects: () => ({ version: 1, projects: [] }), git: {} as never, watcher: new RepoWatcher(false) });
     status.onSessionEvent(sshInfo, 'created');
     status.onSessionEvent({ ...sshInfo, cwd: '/srv' }, 'state');
     status.activate('s1');

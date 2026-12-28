@@ -55,7 +55,7 @@ export class HostService {
     return saved.ok ? { ok: true, hostId: copy.id } : saved;
   }
 
-  /** Exclui o host; hosts e grupos que o usavam como salto deixam de usá-lo. */
+  /** Exclui o host; hosts e grupos que o usavam como salto deixam de usá-lo, e os túneis dele saem junto. */
   deleteHost(hostId: string): Promise<SaveResult> {
     return this.mutate((f) => {
       if (!f.hosts.some((h) => h.id === hostId)) throw new Error('Host não encontrado.');
@@ -67,6 +67,7 @@ export class HostService {
       return {
         ...f,
         hosts: f.hosts.filter((h) => h.id !== hostId).map(unjump),
+        tunnels: f.tunnels.filter((t) => t.hostId !== hostId),
         groups: f.groups.map((g) => ({ ...g, defaults: unjump(g.defaults) })),
       };
     });
@@ -125,6 +126,7 @@ export class HostService {
         ...f,
         groups: f.groups.filter((g) => !ids.has(g.id)).map((g) => ({ ...g, defaults: unjump(g.defaults) })),
         hosts: f.hosts.filter((h) => !removed.has(h.id)).map(unjump),
+        tunnels: f.tunnels.filter((t) => !removed.has(t.hostId)),
       };
     });
   }

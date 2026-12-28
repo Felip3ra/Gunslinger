@@ -3,14 +3,19 @@ import { prepareItems, rankItems, type SearchItem } from '@shared/fuzzy';
 import type { ActionId } from '@shared/model';
 import { disabledEfRunnables, projectRunnables } from '@shared/project-runnables';
 import { fromSavedCommand, type RunnableCommand } from '@shared/runnable';
-import { actions } from '../actions';
+import { actions, unavailableReason } from '../actions';
 import { canElevate, openElevated } from '../elevation';
 import { applyEnvironment, openWithEnvironment } from '../environments';
 import { openProject } from '../projects';
 import { openWorkspace } from '../workspaces';
 import { runCommand, type RunMode } from '../run-command';
-import { activeTab, useStore, EMPTY } from '../store';
-import { openSshTab, openTab } from '../tabs';
+import { canBroadcast } from '@shared/broadcast';
+import { panesOfGroup } from '../broadcast';
+import { activeTab, groupOf, useStore, EMPTY } from '../store';
+import { askClone } from '../git-repos';
+import { openGitForActive, openSftpTab, openSshTab, openTab } from '../tabs';
+import { describeTunnel } from '@shared/tunnels';
+import { isTunnelOn, toggleTunnel } from '../tunnels';
 import { terminals } from '../terminal/terminal-registry';
 
 type Kind = 'Comando' | 'Script' | 'Projeto' | 'Ação' | 'Perfil' | 'Host';
@@ -35,18 +40,27 @@ function commandItem(c: RunnableCommand): PaletteItem {
   };
 }
 
+function runInItem(c: RunnableCommand): PaletteItem {
+  return { id: `run-in:${c.id}`, kind: 'Ação', title: `Executar em…: ${c.title}`, secondary: '', detail: c.text, shortcut: null, disabled: null, run: () => useStore.setState({ runIn: c }) };
+}
+
 function useItems(): PaletteItem[] {
   const config = useStore((s) => s.config);
   const profiles = useStore((s) => s.profiles);
   const tab = useStore(activeTab);
   const analyses = useStore((s) => s.projectAnalyses);
   const plugins = useStore((s) => s.plugins);
+  const tunnelStates = useStore((s) => s.tunnelStates);
+  const broadcastable = useStore((s) => {
+    const group = groupOf(s.groups, s.activeKey);
+    return !!group && canBroadcast(panesOfGroup(s, group));
+  });
   return useMemo(() => {
     if (!config) return [];
     const items: PaletteItem[] = [];
     const commands = config.commands.commands;
     for (const c of commands.filter((c) => c.projectId === null))
-      items.push(commandItem(fromSavedCommand(c)));
+      items.push(commandItem(fromSavedCommand(c)), runInItem(fromSavedCommand(c)));
     for (const c of plugins?.contributions.commands ?? [])
       if (c.projectId === null) items.push(commandItem(fromSavedCommand(c)));
 
@@ -73,10 +87,30 @@ function useItems(): PaletteItem[] {
         secondary: '',
         detail: '',
         shortcut: keybindings[action.id as ActionId] ?? null,
-        disabled: null,
+        disabled: unavailableReason(action.id, tab?.kind, broadcastable),
         run: () => void action.run(),
       });
     }
+    items.push({
+      id: 'action:git-tab',
+      kind: 'Ação',
+      title: 'Painel Git em uma aba nova',
+      secondary: '',
+      detail: '',
+      shortcut: null,
+      disabled: unavailableReason('git.openPanel', tab?.kind),
+      run: () => void openGitForActive(true),
+    });
+    items.push({
+      id: 'action:git-clone',
+      kind: 'Ação',
+      title: 'Clonar repositório Git',
+      secondary: '',
+      detail: '',
+      shortcut: null,
+      disabled: null,
+      run: () => askClone(),
+    });
     items.push({
       id: 'action:projects',
       kind: 'Ação',
@@ -155,6 +189,29 @@ function useItems(): PaletteItem[] {
         disabled: null,
         run: () => void openSshTab({ kind: 'host', hostId: h.id }),
       });
+      items.push({
+        id: `sftp:${h.id}`,
+        kind: 'Host',
+        title: `SFTP: ${h.name}`,
+        secondary: h.username ? `${h.username}@${h.address}` : h.address,
+        detail: '',
+        shortcut: null,
+        disabled: null,
+        run: () => void openSftpTab({ kind: 'host', hostId: h.id }),
+      });
+    }
+    for (const t of config.hosts.tunnels) {
+      const on = isTunnelOn(tunnelStates[t.id]);
+      items.push({
+        id: `tunnel:${t.id}`,
+        kind: 'Ação',
+        title: `${on ? 'Desligar' : 'Ligar'} túnel: ${t.name}`,
+        secondary: `${config.hosts.hosts.find((h) => h.id === t.hostId)?.name ?? ''} · ${describeTunnel(t)}`,
+        detail: '',
+        shortcut: null,
+        disabled: null,
+        run: () => void toggleTunnel(t.id),
+      });
     }
     for (const p of config.projects.projects) {
       items.push({
@@ -169,7 +226,7 @@ function useItems(): PaletteItem[] {
       });
     }
     return items;
-  }, [config, profiles, tab?.projectId, analyses, plugins]);
+  }, [config, profiles, tab?.projectId, tab?.kind, analyses, plugins, tunnelStates, broadcastable]);
 }
 
 function Highlighted({ text, indexes }: { text: string; indexes: number[] }): JSX.Element {
@@ -203,7 +260,7 @@ export function Palette(): JSX.Element | null {
     if (open) {
       setQuery('');
       setSelected(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
+      inputRef.current?.focus();
     }
   }, [open]);
   useEffect(() => setSelected(0), [query]);

@@ -1,8 +1,20 @@
 import { formatTarget, resolveHost } from '@shared/ssh-hosts';
+import { formatTunnelCount } from '@shared/tunnels';
 import { activeTab, hostOf, useStore, type Tab } from '../store';
-import { restartTab, profileName } from '../tabs';
+import { openGitForActive, openSftpForActive, restartTab, profileName } from '../tabs';
 import { reloadEnvironment } from '../actions';
 import { api } from '../api';
+
+/** Quantos túneis estão ativos; o clique abre o painel. */
+function TunnelsIndicator(): JSX.Element | null {
+  const active = useStore((s) => Object.values(s.tunnelStates).filter((t) => t.status === 'active').length);
+  if (active === 0) return null;
+  return (
+    <button className="status-item link" data-testid="status-tunnels" title="Abrir o painel de túneis" onClick={() => useStore.setState({ overlay: 'tunnels' })}>
+      ⇄ {formatTunnelCount(active)}
+    </button>
+  );
+}
 
 /** Aba SSH: `usuário@endereço` no lugar de projeto, pasta, Git e versões locais. */
 function SshStatusBar({ tab }: { tab: Tab }): JSX.Element {
@@ -18,14 +30,36 @@ function SshStatusBar({ tab }: { tab: Tab }): JSX.Element {
   } else if (tab.sshTarget?.kind === 'quick') {
     target = formatTarget(tab.sshTarget.username, tab.sshTarget.address, tab.sshTarget.port);
   }
-  const connected = tab.status === 'running' && !!tab.sessionId;
+  const connected = tab.status === 'running' && (tab.kind === 'sftp' || !!tab.sessionId);
   return (
     <div className="statusbar" data-testid="statusbar">
       <span className="status-item" data-testid="status-ssh" title={host?.name}>
         <span className="host-dot" style={{ background: host?.color ?? 'var(--text-muted)' }} aria-hidden /> {target}
       </span>
-      <span className="status-item">{connected ? 'SSH conectado' : tab.status === 'starting' ? 'Conectando…' : 'Desconectado'}</span>
+      <span className="status-item">{connected ? `${tab.kind === 'sftp' ? 'SFTP' : 'SSH'} conectado` : tab.status === 'starting' ? 'Conectando…' : 'Desconectado'}</span>
       <span className="spacer" />
+      {tab.kind === 'ssh' && (
+        <button className="status-item link" data-testid="open-sftp" title="Arquivos deste servidor, ao lado do terminal" onClick={openSftpForActive}>
+          Abrir SFTP
+        </button>
+      )}
+      <TunnelsIndicator />
+    </div>
+  );
+}
+
+/** Painel Git: o repositório e a branch dele, que não dependem da pasta de nenhum terminal. */
+function GitStatusBar({ tab }: { tab: Tab }): JSX.Element {
+  const status = useStore((s) => s.gitPanels[tab.key]?.snapshot?.status);
+  return (
+    <div className="statusbar" data-testid="statusbar">
+      <span className="status-item">{profileName(tab)}</span>
+      <span className="status-item status-cwd" title={tab.cwd ?? undefined}>
+        {tab.cwd}
+      </span>
+      {status && <span className="status-item">⎇ {status.branch ?? status.head?.slice(0, 7) ?? 'sem commits'}</span>}
+      <span className="spacer" />
+      <TunnelsIndicator />
     </div>
   );
 }
@@ -42,7 +76,8 @@ export function StatusBar(): JSX.Element {
   // fnm por sessão: a versão informada pelo shell vale mais que a do ambiente do app.
   const nodeVersion = tab?.nodeVersion ?? status?.node?.version ?? null;
 
-  if (tab?.kind === 'ssh') return <SshStatusBar tab={tab} />;
+  if (tab?.kind === 'git') return <GitStatusBar tab={tab} />;
+  if (tab && tab.kind !== 'local') return <SshStatusBar tab={tab} />;
 
   return (
     <div className="statusbar" data-testid="statusbar">
@@ -68,12 +103,13 @@ export function StatusBar(): JSX.Element {
         </span>
       )}
       {status?.git && (
-        <span className="status-item" data-testid="status-git">
+        <button className="status-item link" data-testid="status-git" title="Abrir o painel Git ao lado (Ctrl+clique: em uma aba nova)" onClick={(e) => void openGitForActive(e.ctrlKey || e.metaKey)}>
           ⎇ {status.git.branch ?? status.git.detachedSha}
           {status.git.dirty && <span className="dirty-dot" title="Alterações locais" />}
-        </span>
+        </button>
       )}
       <span className="spacer" />
+      <TunnelsIndicator />
       {(status?.node || tab?.nodeVersion) && (
         <button
           className="status-item link"

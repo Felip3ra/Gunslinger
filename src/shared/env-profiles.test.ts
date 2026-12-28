@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { envCommands, parseVariablesText, variablesToText } from './env-profiles';
+import { envCommands, looksSecret, parseVariablesText, variablesToText } from './env-profiles';
 
 const vars = { ASPNETCORE_ENVIRONMENT: 'Development', MSG: "it's a test" };
 
@@ -9,6 +9,12 @@ describe('perfis de ambiente', () => {
     expect(envCommands('pwsh', vars)).toEqual(["$env:ASPNETCORE_ENVIRONMENT = 'Development'", "$env:MSG = 'it''s a test'"]);
     expect(envCommands('gitbash', vars)).toEqual(["export ASPNETCORE_ENVIRONMENT='Development'", String.raw`export MSG='it'\''s a test'`]);
     expect(envCommands('custom', vars)).toBeNull();
+  });
+
+  it('reconhece valores com cara de segredo', () => {
+    for (const [n, v] of [['DB_PASSWORD', 'x'], ['ConnectionStrings__Default', 'x'], ['GITHUB_TOKEN', 'x'], ['DATABASE_URL', 'postgres://app:s3nha@db/loja'], ['DB', 'Server=db;Password=x']] as const)
+      expect(looksSecret(n, v), n).toBe(true);
+    for (const [n, v] of [['ASPNETCORE_ENVIRONMENT', 'Staging'], ['API_URL', 'https://api.exemplo.com']] as const) expect(looksSecret(n, v), n).toBe(false);
   });
 
   it('lê e escreve o texto NOME=valor', () => {

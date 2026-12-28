@@ -14,7 +14,7 @@ export function VariablesDialog(): JSX.Element | null {
   useEffect(() => {
     if (!prompt) return;
     setValues(prompt.initial);
-    requestAnimationFrame(() => firstRef.current?.focus());
+    firstRef.current?.focus();
     // Esc cancela mesmo que o foco ainda esteja fora do diálogo (no terminal, por exemplo).
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;

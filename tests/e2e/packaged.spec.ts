@@ -40,6 +40,14 @@ test('app empacotado abre um terminal com integração ativa', async () => {
     await page.keyboard.type(target.command);
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('status-cwd')).toHaveText(target.cwd, { timeout: 15_000 });
+    if (process.platform === 'win32') {
+      // Ctrl+Shift+I é o atalho das DevTools no menu padrão do Electron: aqui vale o do app.
+      await page.keyboard.press('Alt+Shift+=');
+      await expect(page.getByTestId('tab-panes')).toContainText('2');
+      await page.keyboard.press('Control+Shift+I');
+      await expect(page.getByTestId('broadcast-badge')).toHaveCount(2);
+      expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.isDevToolsOpened())).toBe(false);
+    }
   } finally {
     await app.evaluate(({ dialog }) => {
       dialog.showMessageBox = (async () => ({ response: 0, checkboxChecked: false })) as never;

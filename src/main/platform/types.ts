@@ -39,6 +39,8 @@ export interface PlatformAdapter {
   readonly name: 'win32' | 'posix';
   /** Separador da variável PATH. */
   readonly pathDelimiter: string;
+  /** O sistema observa uma árvore inteira de pastas com um observador só (no Linux, seria um por pasta). */
+  readonly watchesTrees: boolean;
   detectShells(env: Env): Promise<DetectedShell[]>;
   /** Shell usado quando a detecção não está disponível ou nenhum perfil existe. */
   fallbackShell(env: Env): DetectedShell;

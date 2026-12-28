@@ -1,4 +1,5 @@
-import { connect as netConnect, type AddressInfo } from 'node:net';
+import { connect as netConnect, createServer, type AddressInfo, type Server as NetServer } from 'node:net';
+import { serveSftp, type SftpFixture } from './sftp-test-server';
 import { Server, utils, type AuthContext, type Connection, type ServerChannel } from 'ssh2';
 
 /** Servidor SSH de teste (só para testes unitários e e2e). */
@@ -12,8 +13,10 @@ export interface TestServerOptions {
   /** Usa keyboard-interactive para a senha, como o PAM. */
   passwordViaKeyboard?: boolean;
   hostKey?: string;
-  /** Aceita encaminhamento TCP (direct-tcpip), para servir de host de salto. */
+  /** Aceita encaminhamento TCP (direct-tcpip), para servir de host de salto, e a escuta remota (`-R`). */
   allowForwarding?: boolean;
+  /** Oferece o subsistema SFTP sobre uma pasta local. */
+  sftp?: SftpFixture;
   /** Algoritmos oferecidos pelo servidor (para testar recusa de algoritmos fracos). */
   algorithms?: ConstructorParameters<typeof Server>[0]['algorithms'];
 }
@@ -27,6 +30,8 @@ export interface TestServer {
   received: string[];
   /** Encerra todas as conexões abertas (simula queda). */
   dropAll(): void;
+  /** Conexões abertas agora. */
+  connections(): number;
   close(): Promise<void>;
 }
 
@@ -95,6 +100,10 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
     client.on('ready', () => {
       client.on('session', (accept) => {
         const session = accept();
+        if (options.sftp) {
+          const fixture = options.sftp;
+          session.on('sftp', (acceptSftp) => serveSftp(acceptSftp(), fixture));
+        }
         session.on('pty', (acceptPty) => acceptPty?.());
         session.on('window-change', (acceptChange) => acceptChange?.());
         session.on('shell', (acceptShell) => {
@@ -129,6 +138,28 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
           });
           socket.on('error', () => reject?.());
         });
+        const listeners = new Map<number, NetServer>();
+        client.on('close', () => listeners.forEach((l) => l.close()));
+        client.on('request', (accept, reject, name, info) => {
+          if (name === 'tcpip-forward') {
+            const listener = createServer({ allowHalfOpen: true }, (socket) => {
+              client.forwardOut(info.bindAddr, info.bindPort, socket.remoteAddress ?? '', socket.remotePort ?? 0, (err, channel) => {
+                if (err) return socket.destroy();
+                socket.on('error', () => channel.close());
+                return channel.pipe(socket).pipe(channel);
+              });
+            });
+            listener.on('error', () => reject?.());
+            listener.listen(info.bindPort, '127.0.0.1', () => {
+              listeners.set(info.bindPort, listener);
+              accept?.();
+            });
+          } else if (name === 'cancel-tcpip-forward') {
+            listeners.get(info.bindPort)?.close();
+            listeners.delete(info.bindPort);
+            accept?.();
+          } else reject?.();
+        });
       }
     });
   });
@@ -140,6 +171,7 @@ export async function startTestServer(options: TestServerOptions = {}): Promise<
     hostKey,
     authAttempts,
     received,
+    connections: () => clients.size,
     dropAll: () => {
       for (const c of clients) c.end();
     },

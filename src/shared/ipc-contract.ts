@@ -8,6 +8,7 @@ import type {
   SavedCommand,
   SaveResult,
   ShellProfile,
+  ShellType,
   StatusInfo,
   ToolStatus,
   UiState,
@@ -18,10 +19,21 @@ import type {
   KeychainUsage,
   KnownHostView,
   SecretChange,
+  SecretState,
   Host,
   HostGroup,
+  TunnelRule,
 } from './model';
 import type { SshAnswer, SshPromptEvent, SshSessionState, SshTarget } from './ssh';
+import type { ChmodScope, ConflictChoice, FileSide, ListResult, SftpConflict, SftpEditChange, SftpState, TransferItem } from './sftp';
+import type { TunnelState } from './tunnels';
+import type { GitAction, GitPreview } from './git/actions';
+import type { GitBlame, GitInquiryResult, GitQuery } from './git/inquiry';
+import type { CleanList, CloneRequest, GitSetupResult } from './git/repos';
+import type { GitRange } from './git/rewrite';
+import type { GitCommitDetails, GitDiff, GitDiffTarget, GitOpenResult, GitRemote, GitRunResult, GitSnapshot } from './git/types';
+import type { PathEntry } from './autocomplete/suggest';
+import type { EnvironmentProfile } from './env-profiles';
 import type { ElevationInfo } from './elevation';
 import type { TestRunResult, TestTarget } from './test-results';
 import type { DockerAction, DockerListResult } from './docker';
@@ -70,6 +82,72 @@ export interface InvokeMap {
   'update:install': { req: void; res: void };
   'config:get': { req: void; res: ConfigSnapshot };
   'settings:update': { req: { path: (string | number)[]; value: unknown }; res: SaveResult };
+  /** Salva o ambiente e os valores das variáveis secretas novas (cifrados; nunca são devolvidos). */
+  'environments:save': { req: { environment: EnvironmentProfile; secrets: Record<string, SecretChange> }; res: SaveResult };
+  'environments:delete': { req: { id: string }; res: SaveResult };
+  'environments:secretStates': { req: { id: string }; res: Record<string, SecretState> };
+  /** Copia versões, shells, problemas de configuração e o fim do log para a área de transferência. */
+  /** Estado das regras que já foram ligadas; as demais estão paradas. */
+  'tunnels:list': { req: void; res: TunnelState[] };
+  /** `confirmedExposure`: o usuário aceitou escutar fora de 127.0.0.1. */
+  'tunnels:save': { req: { rule: TunnelRule; confirmedExposure: boolean }; res: SaveResult };
+  'tunnels:delete': { req: { id: string }; res: SaveResult };
+  'tunnels:start': { req: { id: string }; res: void };
+  'tunnels:stop': { req: { id: string }; res: void };
+  /** Abre um painel SFTP ou, com `panelId`, reconecta o que caiu. */
+  'sftp:open': { req: { target: SshTarget; panelId: string | null }; res: { panelId: string; home: string } };
+  'sftp:close': { req: { panelId: string }; res: void };
+  /** O que se perde ao fechar o painel. */
+  'sftp:busy': { req: { panelId: string }; res: { transfers: number; edits: string[] } };
+  /** `path` null: pasta inicial; '' na coluna local do Windows: unidades. Só leitura. */
+  'sftp:list': { req: { panelId: string; side: FileSide; path: string | null }; res: ListResult };
+  'sftp:mkdir': { req: { panelId: string; side: FileSide; dir: string; name: string }; res: SaveResult };
+  'sftp:rename': { req: { panelId: string; side: FileSide; path: string; name: string }; res: SaveResult };
+  'sftp:count': { req: { panelId: string; side: FileSide; paths: string[] }; res: number };
+  /** Local vai para a Lixeira; remoto é definitivo. */
+  'sftp:delete': { req: { panelId: string; side: FileSide; paths: string[] }; res: SaveResult };
+  'sftp:chmod': { req: { panelId: string; paths: string[]; mode: number; recursive: ChmodScope | null }; res: SaveResult };
+  'sftp:start': { req: { panelId: string; direction: 'upload' | 'download'; sources: string[]; targetDir: string }; res: { queued: number; skipped: { name: string; reason: string }[] } };
+  /** `answer` null cancela a transferência inteira. */
+  'sftp:resolveConflict': { req: { conflictId: string; answer: { choice: ConflictChoice; applyToAll: boolean } | null }; res: void };
+  /** `id` null: todas do painel. */
+  'sftp:cancel': { req: { panelId: string; id: string | null }; res: void };
+  'sftp:retry': { req: { panelId: string; id: string | null }; res: void };
+  'sftp:clearFinished': { req: { panelId: string }; res: void };
+  'sftp:edit': { req: { panelId: string; path: string }; res: SaveResult };
+  'sftp:resolveEdit': {
+    req: { editId: string; action: 'push' | 'overwrite' | 'beside' };
+    res: { status: 'sent' | 'conflict' | 'downloaded' } | { status: 'error'; error: string };
+  };
+  /** Liga um painel Git ao repositório da pasta. Só lê. */
+  'git:open': { req: { cwd: string }; res: GitOpenResult };
+  'git:close': { req: { panelId: string }; res: void };
+  /** `limit`: quantos commits, do mais novo para o mais antigo. */
+  'git:snapshot': { req: { panelId: string; scope: 'all' | 'head'; limit: number }; res: GitSnapshot };
+  'git:details': { req: { panelId: string; hash: string }; res: GitCommitDetails };
+  'git:diff': { req: { panelId: string; target: GitDiffTarget; force: boolean }; res: GitDiff };
+  /** Pesquisa, histórico de arquivo e reflog. */
+  'git:query': { req: { panelId: string; query: GitQuery }; res: GitInquiryResult };
+  'git:blame': { req: { panelId: string; path: string; hash: string | null }; res: GitBlame };
+  /** Commits do escolhido até o atual, para reorganizar. */
+  'git:range': { req: { panelId: string; hash: string }; res: GitRange };
+  'git:remotes': { req: { panelId: string }; res: GitRemote[] };
+  /** O comando que `git:run` executaria e o que se perde com ele, para a confirmação. */
+  'git:preview': { req: { panelId: string; action: GitAction }; res: GitPreview };
+  /** Linha para escrever (sem executar) no prompt; null se não cabe numa linha com segurança. */
+  'git:insertable': { req: { panelId: string; action: GitAction; shell: ShellType }; res: string | null };
+  'git:run': { req: { panelId: string; action: GitAction }; res: GitRunResult };
+  'git:cancel': { req: { panelId: string }; res: void };
+  /** Arquivos novos e, se pedido, os ignorados, com o tamanho. */
+  'git:cleanList': { req: { panelId: string; ignored: boolean }; res: CleanList };
+  'git:init': { req: { cwd: string }; res: GitSetupResult };
+  'git:clone': { req: CloneRequest; res: GitSetupResult };
+  'git:cancelClone': { req: void; res: void };
+  'complete:paths': { req: { cwd: string; prefix: string }; res: PathEntry[] };
+  /** Branches locais do repositório da pasta; vazio se o git demorar ou a pasta não for um repositório. */
+  'complete:gitBranches': { req: { cwd: string }; res: string[] };
+  'diagnostics:copy': { req: void; res: void };
+  'diagnostics:openLog': { req: void; res: OpenResult };
   'settings:openFile': { req: void; res: OpenResult };
   'commands:save': { req: SavedCommand; res: SaveResult };
   'commands:delete': { req: { id: string }; res: SaveResult };
@@ -171,6 +249,8 @@ export interface SendMap {
     commandFinished?: boolean;
   };
   'session:activate': { sessionId: string | null };
+  /** Erro da janela, gravado no log local. */
+  'log:error': { source: string; message: string };
 }
 
 /** Eventos main → renderer. */
@@ -192,6 +272,15 @@ export interface EventMap {
   /** A pergunta foi respondida, expirou ou foi cancelada pelo main: o diálogo fecha. */
   'ssh:promptClosed': { promptId: string };
   'ssh:state': SshSessionState;
+  'tunnels:changed': TunnelState[];
+  'sftp:state': SftpState;
+  /** Só os itens que mudaram, a cada 250 ms. */
+  'sftp:transfer': TransferItem[];
+  'sftp:conflict': SftpConflict;
+  'sftp:editChanged': SftpEditChange;
+  /** O repositório mudou (pelo app ou por fora): o painel relê. */
+  'git:changed': { panelId: string };
+  'git:cloneProgress': { line: string };
 }
 
 export type InvokeChannel = keyof InvokeMap;
@@ -208,6 +297,8 @@ export interface IpcError {
 
 /** API exposta em window.gunslinger pelo preload. */
 export interface GunslingerApi {
+  /** Caminho de um arquivo solto na janela (arrastado do Explorer). */
+  pathForFile(file: File): string;
   invoke<K extends InvokeChannel>(channel: K, ...req: InvokeReq<K> extends void ? [] : [InvokeReq<K>]): Promise<InvokeRes<K>>;
   send<K extends SendChannel>(channel: K, payload: SendMap[K]): void;
   on<K extends EventChannel>(channel: K, listener: (payload: EventMap[K]) => void): () => void;

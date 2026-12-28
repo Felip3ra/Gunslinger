@@ -26,10 +26,11 @@ export class SecretStore {
   constructor(
     private readonly dir: string,
     private readonly port: SecretPort,
+    private readonly fileName = SECRETS_FILE,
   ) {}
 
   get path(): string {
-    return join(this.dir, SECRETS_FILE);
+    return join(this.dir, this.fileName);
   }
 
   async load(): Promise<void> {
@@ -64,7 +65,7 @@ export class SecretStore {
   /** Por que não dá para gravar, em português (null quando dá). */
   storeError(): string | null {
     if (!this.port.isAvailable()) return 'O cofre do sistema não está disponível; o segredo não pode ser salvo.';
-    if (!this.readable) return `${SECRETS_FILE} está ilegível; restaure ${SECRETS_FILE}.bak ou apague o arquivo para salvar segredos de novo.`;
+    if (!this.readable) return `${this.fileName} está ilegível; restaure ${this.fileName}.bak ou apague o arquivo para salvar segredos de novo.`;
     return null;
   }
 
@@ -86,9 +87,17 @@ export class SecretStore {
     const error = this.storeError();
     if (error) throw new Error(error);
     const id = randomUUID();
-    this.secrets.set(id, this.port.encrypt(plain));
-    await this.persist();
+    await this.put(id, plain);
     return id;
+  }
+
+  /** Grava (ou substitui) o segredo de um id escolhido por quem chama. */
+  async put(id: string, plain: string): Promise<void> {
+    const error = this.storeError();
+    if (error) throw new Error(error);
+    this.secrets.set(id, this.port.encrypt(plain));
+    this.unavailable.delete(id);
+    await this.persist();
   }
 
   async remove(ids: (string | undefined)[]): Promise<void> {
@@ -122,7 +131,7 @@ export class SecretStore {
   }
 
   private persist(): Promise<void> {
-    if (!this.readable) return Promise.reject(new Error(this.storeError() ?? 'secrets.json ilegível'));
+    if (!this.readable) return Promise.reject(new Error(this.storeError() ?? `${this.fileName} ilegível`));
     const text = JSON.stringify({ version: 1, secrets: Object.fromEntries(this.secrets) }, null, 2) + '\n';
     const next = this.write.then(() => writeFileAtomic(this.path, text, { backup: true }));
     this.write = next.catch(() => undefined);

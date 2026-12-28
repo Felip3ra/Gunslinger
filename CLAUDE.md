@@ -1,10 +1,10 @@
 # Gunslinger
 
-Terminal desktop para Windows, com versões para Linux e macOS (Electron + TypeScript + React + xterm.js + node-pty), com foco em .NET e Node.js. Planejamento em `openspec/` (change ativa: `openspec/changes/add-gunslinger-mvp`).
+Terminal desktop para Windows, com versões para Linux e macOS (Electron + TypeScript + React + xterm.js + node-pty), com foco em .NET e Node.js. Planejamento em `openspec/`: especificações dos recursos prontos em `openspec/specs`, changes abertas em `openspec/changes` e concluídas em `openspec/changes/archive`.
 
 ## Comandos
 
-- `npm run dev`: app em modo dev (HMR no renderer)
+- `npm run dev`: app em modo dev (HMR no renderer). Requer Node 22.12+
 - `npm run build`: build de main, preload e renderer em `out/`
 - `npm test`: testes unitários (Vitest, `src/**/*.test.ts`)
 - `npm run test:e2e`: build + Playwright (`tests/e2e`), um worker
@@ -21,7 +21,7 @@ Regra de dependência: de fora para dentro. `shared` não depende de nada; servi
 
 - `src/shared`: **domínio**. Schemas zod (`model/*.ts`, reexportados por `model.ts`), contrato de IPC e regras puras (variáveis, comandos de EF/Node, `cd` por shell, importação, busca). Sem Electron nem Node.
 - `src/main`: processo principal. Único dono de PTY, sistema de arquivos, ambiente e configuração.
-  - `services/` e módulos de recurso (`pty/`, `env/`, `shells/`, `config/`, `projects/`, `status/`, `transfer/`, `tools/`, `editor/`, `elevation/`, `tests/`, `history/`, `plugins/`, `update/`, `session/`, `ssh/`): **aplicação**. Dependem de `ports.ts`, nunca do Electron.
+  - `services/` e módulos de recurso (`pty/`, `env/`, `shells/`, `config/`, `projects/`, `status/`, `transfer/`, `tools/`, `editor/`, `elevation/`, `tests/`, `history/`, `plugins/`, `update/`, `session/`, `ssh/`, `tunnels/`, `sftp/`, `git/`, `completion/`, `log/`): **aplicação**. Dependem de `ports.ts`, nunca do Electron.
   - `ports.ts`: interfaces de diálogo, notificação, área de transferência, desktop e janela. `adapters/`: implementações Electron.
   - `platform/`: `PlatformAdapter` (`win32.ts`; `posix.ts` para Linux e macOS: shells em `shells/detect-posix.ts`, ambiente do shell de login, portas pelo `lsof`/`ss`). Só aqui é permitido testar `process.platform` (lint). `job-tracker.ts` + `win32-job-helper.ts`: grupo de processos por aba (Job Object via auxiliar em PowerShell).
   - `ipc/handlers/*.ts`: **entrada**, um arquivo por recurso; validam (zod, em `ipc/registry.ts`) e delegam a serviços, sem regra de negócio.
@@ -29,7 +29,8 @@ Regra de dependência: de fora para dentro. `shared` não depende de nada; servi
 - `src/preload`: expõe `window.gunslinger` via `contextBridge`, com lista branca de canais. Roda em sandbox.
 - `src/renderer`: React.
   - `store.ts` compõe fatias (`store/*-slice.ts`); um recurso novo ganha a sua fatia.
-  - `terminal/`: `TerminalRegistry` (instâncias do xterm fora do React), `shell-integration.ts` (rastreador puro das marcas OSC), `keyboard.ts`, `file-links.ts`.
+  - `terminal/`: `TerminalRegistry` (instâncias do xterm fora do React), `shell-integration.ts` (rastreador puro das marcas OSC), `keyboard.ts`, `file-links.ts`, `autocomplete.ts`. A transmissão entre painéis (`broadcast.ts`) é repassada pelo registro; envios que devem ficar num painel só usam `terminals.localOnly`.
+  - `git.ts` + `components/git/`: painel Git. O renderer só pede operações nomeadas (`GitAction`); os argumentos são montados em `src/shared/git/actions.ts`, a mesma função usada na prévia e na execução. `git-history.ts`: stash, conflitos e o que muda o histórico; confirmações com antes e depois usam `gitChoice`. Leituras de investigação (pesquisa, blame, reflog) ficam em `git-inquiry.ts` no main; iniciar e clonar, que não têm painel, em `git-setup.ts`.
   - `run-plan.ts` (decisões puras) + `run-command.ts` (orquestra diálogos e envio).
   - `components/`: uma tela por arquivo (`settings/*` para as seções das configurações).
 - `resources/shell-integration`: scripts injetados nos shells.
@@ -46,6 +47,8 @@ Regra de dependência: de fora para dentro. `shared` não depende de nada; servi
 - Toda operação privilegiada passa por um canal declarado em `src/shared/ipc-contract.ts` e validado no main. O renderer nunca envia executáveis ou ambiente para rodar.
 - Nenhum comando salvo é enviado a um terminal sem ação explícita do usuário.
 - Ferramentas externas (`git`, `node`, `dotnet`) rodam com o ambiente do `EnvironmentService`, nunca com `process.env` direto, e sempre com timeout.
+- Segredos (SSH e variáveis secretas de ambiente) só em `SecretStore`, cifrados pelo cofre do sistema; nunca em `settings.json`, no log ou de volta ao renderer.
+- Arquivos vindos de um servidor só abrem no editor configurado, nunca pelo programa padrão do sistema (executaria um `.bat`).
 - Gravação de configuração é atômica (tmp + rename + `.bak`). Arquivo inválido nunca é sobrescrito.
 - Idioma: identificadores e código em inglês; textos da UI, mensagens ao usuário e comentários em português.
 - Lógica pura vai para `src/shared` ou módulos do main com dependências injetadas, com teste Vitest ao lado (`*.test.ts`).

@@ -10,7 +10,7 @@ export function wireSessionSaving(): void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = '';
   useStore.subscribe((s, prev) => {
-    if (s.groups === prev.groups && s.tabs === prev.tabs) return;
+    if (s.groups === prev.groups && s.tabs === prev.tabs && s.sftpPanels === prev.sftpPanels) return;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       const tabs = captureOpenTabs();

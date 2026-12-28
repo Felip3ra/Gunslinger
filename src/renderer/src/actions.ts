@@ -1,8 +1,10 @@
 import type { ActionId } from '@shared/model';
 import { api } from './api';
+import { toggleBroadcast } from './broadcast';
 import { eventToAccelerator } from './keyboard';
-import { hasModalOpen, useStore } from './store';
-import { closeTab, cyclePane, cycleTab, openTab, splitActive } from './tabs';
+import { activeTab, hasModalOpen, useStore, type Tab } from './store';
+import { closeTab, cyclePane, cycleTab, openGitForActive, openSftpForActive, openTab, splitActive } from './tabs';
+import { autocomplete } from './terminal/autocomplete';
 import { terminals } from './terminal/terminal-registry';
 import { newHost } from './store/hosts-slice';
 
@@ -68,6 +70,7 @@ export const actions: Record<ActionId, Action> = {
     title: 'Buscar no terminal',
     run: () => void window.dispatchEvent(new CustomEvent('gunslinger:find')),
   },
+  'terminal.suggest': { id: 'terminal.suggest', title: 'Sugestões para o que está digitado', run: () => autocomplete.toggleList() },
   'sidebar.toggle': {
     id: 'sidebar.toggle',
     title: 'Alternar painel lateral',
@@ -89,7 +92,7 @@ export const actions: Record<ActionId, Action> = {
       const key = activeTerminalKey();
       if (!key) return;
       const text = await api.invoke('clipboard:read');
-      if (text) terminals.paste(key, text);
+      if (text) terminals.userPaste(key, text);
     },
   },
   'env.reload': { id: 'env.reload', title: 'Recarregar ambiente', run: () => void reloadEnvironment() },
@@ -110,6 +113,8 @@ export const actions: Record<ActionId, Action> = {
   },
   'pane.focusNext': { id: 'pane.focusNext', title: 'Próximo painel', run: () => cyclePane(1) },
   'pane.focusPrev': { id: 'pane.focusPrev', title: 'Painel anterior', run: () => cyclePane(-1) },
+  'pane.broadcastToggle': { id: 'pane.broadcastToggle', title: 'Transmitir para todos os painéis (liga/desliga)', run: () => toggleBroadcast() },
+  'git.openPanel': { id: 'git.openPanel', title: 'Painel Git do repositório atual', run: () => void openGitForActive() },
   'workspace.save': {
     id: 'workspace.save',
     title: 'Salvar abas como workspace',
@@ -169,6 +174,8 @@ export const actions: Record<ActionId, Action> = {
   },
   'data.import': { id: 'data.import', title: 'Importar comandos e perfis', run: () => void startImport() },
   'hosts.new': { id: 'hosts.new', title: 'Novo host SSH', run: () => useStore.setState({ hostDialog: newHost() }) },
+  'tunnels.open': { id: 'tunnels.open', title: 'Túneis SSH', run: () => useStore.setState({ overlay: 'tunnels' }) },
+  'sftp.open': { id: 'sftp.open', title: 'Abrir SFTP', run: () => openSftpForActive() },
   'keychain.open': { id: 'keychain.open', title: 'Keychain (chaves e identidades SSH)', run: () => useStore.setState({ keychainOpen: true }) },
   'hosts.importOpenSsh': { id: 'hosts.importOpenSsh', title: 'Importar hosts do ~/.ssh/config', run: () => void startOpenSshImport() },
 };
@@ -178,6 +185,13 @@ export async function startOpenSshImport(): Promise<void> {
   const preview = await api.invoke('transfer:previewOpenSsh');
   if ('error' in preview) useStore.getState().pushNotice('error', preview.error);
   else useStore.setState({ transferDialog: { kind: 'import', preview } });
+}
+
+/** Por que a ação não vale agora (paleta), ou null. */
+export function unavailableReason(id: ActionId, kind: Tab['kind'] | undefined, canBroadcast = true): string | null {
+  if (id === 'pane.broadcastToggle' && !canBroadcast) return 'Divida a aba em dois ou mais terminais';
+  if (id === 'git.openPanel' && kind !== 'local') return 'Só em terminais locais';
+  return id.startsWith('terminal.') && (kind === 'sftp' || kind === 'git') ? 'Só em painéis de terminal' : null;
 }
 
 /** Ação associada ao atalho do evento, segundo os keybindings atuais. */
@@ -200,7 +214,8 @@ export function installGlobalShortcuts(): () => void {
     // Com um modal aberto (diálogo, formulário, configurações, paleta), as teclas são dele.
     if (hasModalOpen(useStore.getState())) return;
     const action = actionForEvent(e);
-    if (!action) return;
+    // Nos painéis SFTP e Git, Ctrl+C, Ctrl+V e afins ficam para os campos de texto dele.
+    if (!action || unavailableReason(action.id, activeTab(useStore.getState())?.kind)) return;
     e.preventDefault();
     e.stopPropagation();
     void action.run();

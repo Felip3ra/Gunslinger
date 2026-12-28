@@ -44,7 +44,7 @@ export function CommandHistoryPalette(): JSX.Element | null {
     if (open) {
       setQuery('');
       setSelected(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
+      inputRef.current?.focus();
     }
   }, [open]);
   useEffect(() => setSelected(0), [query]);

@@ -2,7 +2,7 @@ import type { Project, VersionInfo } from '@shared/model';
 import type { Env } from '../env/env-utils';
 import type { PlatformAdapter } from '../platform/types';
 import { runTool } from '../tools/run-tool';
-import { WSL_UNC } from './git-status-provider';
+import { WSL_UNC } from '../git/git-runner';
 import { findRelevance } from './relevance';
 
 const TIMEOUT_MS = 5000;

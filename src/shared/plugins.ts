@@ -22,7 +22,7 @@ export const pluginManifestSchema = z.object({
       profiles: z.array(customProfileSchema.extend({ id: itemId })).default([]),
     })
     .strict()
-    .default({}),
+    .prefault({}),
 });
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 

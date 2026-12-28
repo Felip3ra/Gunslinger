@@ -40,13 +40,16 @@ export const electronNotifier: NotifierPort = {
 };
 
 export const electronClipboard: ClipboardPort = {
-  readText: () => clipboard.readText(),
-  writeText: (text) => clipboard.writeText(text),
+  readText: async () => clipboard.readText(),
+  writeText: async (text) => {
+    await clipboard.writeText(text);
+  },
 };
 
 export const electronDesktop: DesktopPort = {
   openPath: (path) => shell.openPath(path),
   openExternal: (url) => openExternalSafe(url),
+  trashItem: (path) => shell.trashItem(path),
 };
 
 /** safeStorage: DPAPI no Windows (só disponível depois do evento `ready` do app). */

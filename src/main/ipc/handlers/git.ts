@@ -1,0 +1,26 @@
+import type { GitInquiry } from '../../git/git-inquiry';
+import type { GitService } from '../../git/git-service';
+import type { GitSetup } from '../../git/git-setup';
+import type { IpcRegistry } from '../registry';
+
+/** Painel Git: leituras do repositório e operações nomeadas. */
+export function registerGitHandlers(ipc: IpcRegistry, deps: { git: GitService; inquiry: GitInquiry; setup: GitSetup }): void {
+  const { git, inquiry, setup } = deps;
+  ipc.handle('git:open', ({ cwd }) => git.open(cwd));
+  ipc.handle('git:close', ({ panelId }) => git.close(panelId));
+  ipc.handle('git:snapshot', ({ panelId, scope, limit }) => git.snapshot(panelId, scope, limit));
+  ipc.handle('git:details', ({ panelId, hash }) => git.details(panelId, hash));
+  ipc.handle('git:diff', ({ panelId, target, force }) => git.diff(panelId, target, force));
+  ipc.handle('git:query', ({ panelId, query }) => inquiry.query(panelId, query));
+  ipc.handle('git:blame', ({ panelId, path, hash }) => inquiry.blame(panelId, path, hash));
+  ipc.handle('git:range', ({ panelId, hash }) => inquiry.range(panelId, hash));
+  ipc.handle('git:remotes', ({ panelId }) => git.remotes(panelId));
+  ipc.handle('git:preview', ({ panelId, action }) => git.preview(panelId, action));
+  ipc.handle('git:insertable', ({ panelId, action, shell }) => git.insertable(panelId, action, shell));
+  ipc.handle('git:run', ({ panelId, action }) => git.run(panelId, action));
+  ipc.handle('git:cancel', ({ panelId }) => git.cancel(panelId));
+  ipc.handle('git:cleanList', ({ panelId, ignored }) => git.cleanList(panelId, ignored));
+  ipc.handle('git:init', ({ cwd }) => setup.init(cwd));
+  ipc.handle('git:clone', (request) => setup.clone(request));
+  ipc.handle('git:cancelClone', () => setup.cancel());
+}

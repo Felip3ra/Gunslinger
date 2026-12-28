@@ -14,6 +14,8 @@ const DECORATIONS: ISearchOptions['decorations'] = {
 export function SearchBar(): JSX.Element | null {
   const activeKey = useStore((s) => s.activeKey);
   const [open, setOpen] = useState(false);
+  /** Muda a cada Ctrl+F: com a barra já aberta, o foco volta para o campo. */
+  const [focusRequest, setFocusRequest] = useState(0);
   const [query, setQuery] = useState('');
   const [opts, setOpts] = useState({ caseSensitive: false, wholeWord: false, regex: false });
   const [results, setResults] = useState<{ index: number; count: number } | null>(null);
@@ -23,14 +25,18 @@ export function SearchBar(): JSX.Element | null {
   useEffect(() => {
     const onFind = (): void => {
       setOpen(true);
-      requestAnimationFrame(() => {
-        inputRef.current?.focus();
-        inputRef.current?.select();
-      });
+      setFocusRequest((n) => n + 1);
     };
     window.addEventListener('gunslinger:find', onFind);
     return () => window.removeEventListener('gunslinger:find', onFind);
   }, []);
+
+  // Depois de o campo estar no DOM: um requestAnimationFrame no evento podia rodar antes de o React montar a barra.
+  useEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [open, focusRequest]);
 
   const addon = activeKey ? terminals.searchAddon(activeKey) : undefined;
   useEffect(() => {

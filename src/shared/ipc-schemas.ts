@@ -1,15 +1,19 @@
 import { z } from 'zod';
 import type { InvokeChannel, SendChannel } from './ipc-contract';
+import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema } from './git/schemas';
+import { environmentProfileSchema } from './env-profiles';
 import { commandHistoryEntrySchema } from './command-history';
 import {
   customProfileSchema,
   hostAddressSchema,
   hostGroupSchema,
   hostSchema,
+  tunnelRuleSchema,
   portSchema,
   profileOverrideSchema,
   projectSchema,
   savedCommandSchema,
+  shellTypes,
   workspaceLayoutSchema,
   workspaceSchema,
 } from './model';
@@ -17,9 +21,26 @@ import {
 const id = z.string().min(1).max(200);
 const dims = { cols: z.number().int().min(1).max(1000), rows: z.number().int().min(1).max(500) };
 const filePath = z.string().min(1).max(4096);
+/** Caminho no painel SFTP: sem byte nulo, que cortaria o nome em algumas APIs. */
+const sftpPath = z
+  .string()
+  .max(4096)
+  .refine((p) => !p.includes('\0'), 'caminho inválido');
+const sftpPaths = z.array(sftpPath.min(1)).min(1).max(5000);
+const side = z.enum(['local', 'remote']);
+const sshTarget = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('host'), hostId: id }),
+  z.object({ kind: z.literal('quick'), username: z.string().trim().min(1).max(256).nullable(), address: hostAddressSchema, port: portSchema }),
+]);
 const name = z.string().trim().min(1).max(120);
 /** Senha ou frase-senha: só trafega do renderer para o main, nunca de volta. */
 const secret = z.string().min(1).max(4096);
+
+const secretChange = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('keep') }),
+  z.object({ action: z.literal('set'), value: secret }),
+  z.object({ action: z.literal('clear') }),
+]);
 
 /** Schemas das requisições invoke; o main valida antes de executar o handler. */
 export const invokeSchemas = {
@@ -41,6 +62,51 @@ export const invokeSchemas = {
   'update:install': z.undefined(),
   'config:get': z.undefined(),
   'settings:update': z.object({ path: z.array(z.union([z.string(), z.number()])).min(1), value: z.unknown() }),
+  'environments:save': z.object({ environment: environmentProfileSchema, secrets: z.record(z.string().max(200), secretChange) }),
+  'environments:delete': z.object({ id }),
+  'environments:secretStates': z.object({ id }),
+  'tunnels:list': z.undefined(),
+  'tunnels:save': z.object({ rule: tunnelRuleSchema, confirmedExposure: z.boolean() }),
+  'tunnels:delete': z.object({ id }),
+  'tunnels:start': z.object({ id }),
+  'tunnels:stop': z.object({ id }),
+  'sftp:open': z.object({ target: sshTarget, panelId: id.nullable() }),
+  'sftp:close': z.object({ panelId: id }),
+  'sftp:busy': z.object({ panelId: id }),
+  'sftp:list': z.object({ panelId: id, side, path: sftpPath.nullable() }),
+  'sftp:mkdir': z.object({ panelId: id, side, dir: sftpPath, name: sftpPath.min(1).max(255) }),
+  'sftp:rename': z.object({ panelId: id, side, path: sftpPath.min(1), name: sftpPath.min(1).max(255) }),
+  'sftp:count': z.object({ panelId: id, side, paths: sftpPaths }),
+  'sftp:delete': z.object({ panelId: id, side, paths: sftpPaths }),
+  'sftp:chmod': z.object({ panelId: id, paths: sftpPaths, mode: z.number().int().min(0).max(0o7777), recursive: z.enum(['files', 'dirs', 'all']).nullable() }),
+  'sftp:start': z.object({ panelId: id, direction: z.enum(['upload', 'download']), sources: sftpPaths, targetDir: sftpPath.min(1) }),
+  'sftp:resolveConflict': z.object({ conflictId: id, answer: z.object({ choice: z.enum(['replace', 'skip', 'keepBoth']), applyToAll: z.boolean() }).nullable() }),
+  'sftp:cancel': z.object({ panelId: id, id: id.nullable() }),
+  'sftp:retry': z.object({ panelId: id, id: id.nullable() }),
+  'sftp:clearFinished': z.object({ panelId: id }),
+  'sftp:edit': z.object({ panelId: id, path: sftpPath.min(1) }),
+  'sftp:resolveEdit': z.object({ editId: id, action: z.enum(['push', 'overwrite', 'beside']) }),
+  'git:open': z.object({ cwd: filePath }),
+  'git:close': z.object({ panelId: id }),
+  'git:snapshot': z.object({ panelId: id, scope: z.enum(['all', 'head']), limit: z.number().int().min(1).max(100_000) }),
+  'git:details': z.object({ panelId: id, hash: gitHashSchema }),
+  'git:diff': z.object({ panelId: id, target: gitDiffTargetSchema, force: z.boolean() }),
+  'git:query': z.object({ panelId: id, query: gitQuerySchema }),
+  'git:blame': z.object({ panelId: id, path: gitPathSchema, hash: gitHashSchema.nullable() }),
+  'git:range': z.object({ panelId: id, hash: gitHashSchema }),
+  'git:remotes': z.object({ panelId: id }),
+  'git:preview': z.object({ panelId: id, action: gitActionSchema }),
+  'git:insertable': z.object({ panelId: id, action: gitActionSchema, shell: z.enum(shellTypes) }),
+  'git:run': z.object({ panelId: id, action: gitActionSchema }),
+  'git:cancel': z.object({ panelId: id }),
+  'git:cleanList': z.object({ panelId: id, ignored: z.boolean() }),
+  'git:init': z.object({ cwd: filePath }),
+  'git:clone': gitCloneSchema,
+  'git:cancelClone': z.undefined(),
+  'complete:paths': z.object({ cwd: filePath, prefix: z.string().max(4096) }),
+  'complete:gitBranches': z.object({ cwd: filePath }),
+  'diagnostics:copy': z.undefined(),
+  'diagnostics:openLog': z.undefined(),
   'settings:openFile': z.undefined(),
   'commands:save': savedCommandSchema,
   'commands:delete': z.object({ id }),
@@ -138,11 +204,7 @@ export const invokeSchemas = {
     name,
     username: z.string().trim().min(1).max(256),
     keyId: id.nullable(),
-    password: z.discriminatedUnion('action', [
-      z.object({ action: z.literal('keep') }),
-      z.object({ action: z.literal('set'), value: secret }),
-      z.object({ action: z.literal('clear') }),
-    ]),
+    password: secretChange,
   }),
   'keychain:usage': z.object({ kind: z.enum(['key', 'identity']), id }),
   'keychain:delete': z.object({ kind: z.enum(['key', 'identity']), id }),
@@ -159,13 +221,7 @@ export const invokeSchemas = {
   'hosts:groupContents': z.object({ groupId: id }),
   'hosts:deleteGroup': z.object({ groupId: id, contents: z.enum(['moveUp', 'deleteHosts']) }),
   'transfer:previewOpenSsh': z.undefined(),
-  'ssh:connect': z.object({
-    target: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('host'), hostId: id }),
-      z.object({ kind: z.literal('quick'), username: z.string().trim().min(1).max(256).nullable(), address: hostAddressSchema, port: portSchema }),
-    ]),
-    ...dims,
-  }),
+  'ssh:connect': z.object({ target: sshTarget, ...dims }),
   'ssh:reconnect': z.object({ sessionId: id, ...dims }),
   'ssh:answer': z.object({
     promptId: id,
@@ -177,7 +233,7 @@ export const invokeSchemas = {
     ]),
   }),
   'ssh:state': z.object({ sessionId: id }),
-} satisfies Record<InvokeChannel, z.ZodTypeAny>;
+} satisfies Record<InvokeChannel, z.ZodType>;
 
 export const sendSchemas = {
   'pty:write': z.object({ sessionId: id, data: z.string().max(1_000_000) }),
@@ -191,4 +247,5 @@ export const sendSchemas = {
     commandFinished: z.boolean().optional(),
   }),
   'session:activate': z.object({ sessionId: id.nullable() }),
-} satisfies Record<SendChannel, z.ZodTypeAny>;
+  'log:error': z.object({ source: z.string().max(200), message: z.string().max(10_000) }),
+} satisfies Record<SendChannel, z.ZodType>;

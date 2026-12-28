@@ -1,4 +1,4 @@
-import type { ZodTypeAny } from 'zod';
+import type { ZodType } from 'zod';
 import type { InvokeChannel, InvokeReq, InvokeRes, IpcError, SendChannel, SendMap } from '@shared/ipc-contract';
 import { invokeSchemas, sendSchemas } from '@shared/ipc-schemas';
 
@@ -18,7 +18,7 @@ export type InvokeHandler<K extends InvokeChannel> = (req: InvokeReq<K>) => Prom
 /** Valida e executa uma requisição; nunca lança: devolve um resultado tipado. */
 export async function runInvoke<K extends InvokeChannel>(
   channel: K,
-  schema: ZodTypeAny,
+  schema: ZodType,
   handler: InvokeHandler<K>,
   arg: unknown,
 ): Promise<InvokeResult<InvokeRes<K>>> {
@@ -39,12 +39,12 @@ export class IpcRegistry {
   constructor(private readonly ipc: IpcMainLike) {}
 
   handle<K extends InvokeChannel>(channel: K, handler: InvokeHandler<K>): void {
-    const schema: ZodTypeAny = invokeSchemas[channel];
+    const schema: ZodType = invokeSchemas[channel];
     this.ipc.handle(channel, (_event, arg) => runInvoke(channel, schema, handler, arg));
   }
 
   on<K extends SendChannel>(channel: K, listener: (payload: SendMap[K]) => void): void {
-    const schema: ZodTypeAny = sendSchemas[channel];
+    const schema: ZodType = sendSchemas[channel];
     this.ipc.on(channel, (_event, arg) => {
       const parsed = schema.safeParse(arg);
       // Mensagens fire-and-forget inválidas são descartadas: não há a quem responder.

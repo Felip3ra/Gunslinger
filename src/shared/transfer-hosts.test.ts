@@ -8,6 +8,7 @@ const host = (id: string, extra: Partial<Host> = {}): Host => ({ id, name: id, a
 
 const hosts: HostsFile = {
   version: 1,
+  tunnels: [{ id: 't1', hostId: 'bastion', name: 'Postgres', kind: 'local', bindAddress: '0.0.0.0', bindPort: 5432, targetHost: 'db', targetPort: 5432, autoStart: true }],
   groups: [
     { id: 'clientes', name: 'Clientes', parentId: null, defaults: {} },
     { id: 'prod', name: 'Produção', parentId: 'clientes', defaults: { identityId: 'ops' } },
@@ -46,7 +47,7 @@ describe('exportação de hosts', () => {
 });
 
 describe('importação de hosts', () => {
-  const empty: DataSnapshot = { ...data, hosts: { version: 1, groups: [], hosts: [] }, keychain: { version: 1, keys: [], identities: [] } };
+  const empty: DataSnapshot = { ...data, hosts: { version: 1, groups: [], hosts: [], tunnels: [] }, keychain: { version: 1, keys: [], identities: [] } };
   const file = buildExport(data, { ...selection, hostIds: ['db'] });
 
   it('avisa da chave que não veio e da senha que não é exportada', () => {
@@ -75,6 +76,16 @@ describe('importação de hosts', () => {
   it('"Substituir" na identidade preserva a senha salva', () => {
     const applied = applyImport(data, file, [{ key: 'identity:ops', action: 'replace' }], () => 'novo');
     expect(applied.keychain.identities[0]).toMatchObject({ id: 'ops', passwordSecretId: 'SEGREDO-SENHA' });
+  });
+
+  it('túneis vão com o host e entram desligados, só em 127.0.0.1; porta já usada fica de fora', () => {
+    const exported = buildExport(data, { ...selection, hostIds: ['bastion'] });
+    expect(exported.tunnels.map((t) => t.id)).toEqual(['t1']);
+    expect(buildExport(data, { ...selection, hostIds: ['outro'] }).tunnels).toEqual([]);
+    const clean: DataSnapshot = { ...data, hosts: { version: 1, groups: [], hosts: [], tunnels: [] } };
+    expect(applyImport(clean, exported, [], () => 'novo').hosts.tunnels).toEqual([{ ...hosts.tunnels[0], bindAddress: '127.0.0.1', autoStart: false }]);
+    const copies = applyImport(data, exported, [{ key: 'host:bastion', action: 'keepBoth' }], () => 'novo').hosts;
+    expect(copies.tunnels).toEqual(hosts.tunnels);
   });
 
   it('"Manter ambos" cria cópias com outro nome e outro id', () => {
@@ -107,7 +118,7 @@ describe('importação do OpenSSH', () => {
   it('importar de novo não duplica o grupo', () => {
     let n = 0;
     const first = openSshToImport(parseSshConfig(text, ctx), new Map([[keyPath, info]]), () => `a${++n}`).file;
-    const empty: DataSnapshot = { ...data, hosts: { version: 1, groups: [], hosts: [] }, keychain: { version: 1, keys: [], identities: [] } };
+    const empty: DataSnapshot = { ...data, hosts: { version: 1, groups: [], hosts: [], tunnels: [] }, keychain: { version: 1, keys: [], identities: [] } };
     const once = applyImport(empty, first, [], () => `b${++n}`);
     const second = openSshToImport(parseSshConfig(text, ctx), new Map([[keyPath, info]]), () => `c${++n}`).file;
     const twice = applyImport({ ...empty, hosts: once.hosts, keychain: once.keychain }, second, [], () => `d${++n}`);

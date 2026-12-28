@@ -20,6 +20,19 @@ export async function applyEnvironment(envProfileId: string): Promise<boolean> {
   const tab = activeTab(store);
   if (!env || !tab || tab.status !== 'running') return false;
   const shell = store.profiles.find((p) => p.id === tab.profileId);
+  if (env.secrets.length > 0) {
+    // Digitar o segredo o deixaria na tela, no scrollback e no histórico do shell.
+    const choice = await askDialog({
+      title: `Ambiente com variáveis secretas: ${env.name}`,
+      message: `${env.secrets.join(', ')}: variáveis secretas não são digitadas no terminal. Abra uma aba nova que já nasce com o ambiente.`,
+      buttons: [
+        { label: 'Cancelar', value: 'cancel' },
+        { label: `Abrir aba com ${env.name}`, value: 'open', primary: true },
+      ],
+    });
+    if (choice === 'open') await openWithEnvironment(envProfileId);
+    return false;
+  }
   const commands = shell ? envCommands(shell.shellType, env.variables) : null;
   if (!commands) {
     store.pushNotice('warning', 'Este shell não é reconhecido: use "Nova aba com ambiente".');
@@ -37,10 +50,13 @@ export async function applyEnvironment(envProfileId: string): Promise<boolean> {
     ],
   });
   if (choice !== 'ok') return false;
-  for (const command of commands) {
-    terminals.paste(tab.key, command);
-    terminals.input(tab.key, '\r');
-  }
+  // Só na aba escolhida, mesmo com a transmissão ligada.
+  terminals.localOnly(() => {
+    for (const command of commands) {
+      terminals.paste(tab.key, command);
+      terminals.input(tab.key, '\r');
+    }
+  });
   useStore.getState().updateTab(tab.key, { envProfileId });
   return true;
 }
