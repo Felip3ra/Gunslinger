@@ -1,17 +1,10 @@
 import { history, invertedEffects, isolateHistory } from '@codemirror/commands';
 import { EditorState, StateEffect, StateField, type ChangeDesc, type Extension, type Transaction, type TransactionSpec } from '@codemirror/state';
-import { joinText, type MergeConflict, type MergePart } from '@shared/git/merge';
+import { joinText, type MergeChoice, type MergeConflict, type MergeDraft, type MergePart, type MergeRange } from '@shared/git/merge';
 
 /** O resultado de um merge: o texto e o que foi decidido em cada conflito. Sem tela, para testar. */
 
-export type MergeChoice = 'ours' | 'theirs' | 'oursFirst' | 'theirsFirst' | 'ignored' | 'edited';
-export interface MergeRange {
-  /** Posições no resultado, sempre em começo de linha (ou no fim do texto). */
-  from: number;
-  to: number;
-  /** null: ainda não decidido. */
-  choice: MergeChoice | null;
-}
+export type { MergeChoice, MergeRange };
 
 const choose = StateEffect.define<{ index: number; choice: MergeChoice; to: number }>();
 /** Desfazer e refazer devolvem as faixas junto com o texto. */
@@ -59,8 +52,8 @@ export const mergeRanges = StateField.define<readonly MergeRange[]>({
   },
 });
 
-/** Texto inicial (a base em cada conflito) e onde os conflitos ficam nele. */
-export function createMergeState(parts: readonly MergePart[], extensions: Extension = []): EditorState {
+/** Texto inicial (a base em cada conflito) e onde os conflitos ficam nele, ou o que um rascunho guardou. */
+export function createMergeState(parts: readonly MergePart[], extensions: Extension = [], draft: Pick<MergeDraft, 'text' | 'ranges'> | null = null): EditorState {
   let doc = '';
   const ranges: MergeRange[] = [];
   for (const p of parts) {
@@ -68,10 +61,12 @@ export function createMergeState(parts: readonly MergePart[], extensions: Extens
     doc += typeof p === 'string' ? p : p.base;
     if (typeof p !== 'string') ranges.push({ from, to: doc.length, choice: null });
   }
+  // De outra versão do app, os conflitos poderiam ter sido divididos de outro jeito.
+  const kept = draft?.ranges.length === ranges.length ? draft : null;
   return EditorState.create({
-    doc,
+    doc: kept?.text ?? doc,
     extensions: [
-      mergeRanges.init(() => ranges),
+      mergeRanges.init(() => kept?.ranges ?? ranges),
       history(),
       invertedEffects.of((tr) => (tr.docChanged || tr.effects.some((e) => e.is(choose)) ? [restore.of({ ranges: tr.startState.field(mergeRanges), order: ++order })] : [])),
       extensions,

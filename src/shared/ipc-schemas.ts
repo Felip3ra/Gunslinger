@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { InvokeChannel, SendChannel } from './ipc-contract';
 import { releaseDraftSchema, releaseRequestSchema, releaseSeenSchema } from './release/schemas';
-import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema } from './git/schemas';
+import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema, mergeDraftSchema } from './git/schemas';
 import { environmentProfileSchema } from './env-profiles';
 import { commandHistoryEntrySchema } from './command-history';
 import {
@@ -108,7 +108,7 @@ export const invokeSchemas = {
     text: z.string().max(8 * 1024 * 1024),
     format: z.object({ eol: z.enum(['\n', '\r\n']), bom: z.boolean(), encoding: z.enum(['utf-8', 'windows-1252']) }),
   }),
-  'git:mergeUnsaved': z.object({ panelId: id, paths: z.array(gitPathSchema).max(1000) }),
+  'git:mergeDraft': z.object({ panelId: id, path: gitPathSchema, draft: mergeDraftSchema.nullable() }),
   'git:cleanList': z.object({ panelId: id, ignored: z.boolean() }),
   'git:init': z.object({ cwd: filePath }),
   'git:clone': gitCloneSchema,

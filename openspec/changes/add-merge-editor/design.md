@@ -54,6 +54,14 @@ Binário, submódulo, link simbólico, arquivo excluído de um lado, mais de 2 M
 ### 9. Refazer (etapa 2)
 `git checkout --merge -- <arquivo>` recria o conflito de um arquivo já concluído enquanto a operação está aberta. Apaga a solução, então pergunta antes.
 
+O Git guarda as versões para refazer até depois do commit. Em um rebase de vários passos, o conflito de um passo anterior seria refeito com o conteúdo errado. Por isso o painel só oferece refazer quando os dois lados guardados são os da operação atual (`HEAD` e o commit que está sendo aplicado). Um conflito de stash não tem operação aberta e não pode ser refeito pelo painel.
+
+### 10. Rascunho (etapa 2)
+Um arquivo por conflito em `merge-drafts/`, na pasta de dados do app, gravado de forma atômica 300 ms depois da última mudança. Guarda o texto, as escolhas e a identificação da leitura; o histórico de desfazer não é guardado. Se a identificação não é a mesma na volta, o rascunho não é aplicado: a janela avisa e permite copiá-lo. É apagado ao concluir, ao ler de novo e depois de 30 dias. Se o disco recusar a gravação, fechar o painel ou o app avisa.
+
+### 11. Cores (etapa 2)
+Pacotes de linguagem do CodeMirror, cada um carregado só quando um arquivo dela é aberto. C# usa o modo antigo (`legacy-modes`), que é o que existe. Sem as cores, o editor funciona igual.
+
 ## Risks / Trade-offs
 
 - **Dependência nova** → versões fixas, só os pacotes usados e carregamento sob demanda; o tempo de abertura do app é conferido pelo teste que já existe.

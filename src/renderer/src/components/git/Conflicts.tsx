@@ -1,7 +1,7 @@
 import type { GitAction } from '@shared/git/actions';
 import type { GitFile } from '@shared/git/types';
 import { loadDiff, runGit } from '../../git';
-import { abortOp, editFile, markResolved, skipOp, takeSide } from '../../git-history';
+import { abortOp, editFile, markResolved, redoConflict, skipOp, takeSide } from '../../git-history';
 import { useStore } from '../../store';
 import { ActionButton } from './ActionButton';
 
@@ -11,7 +11,7 @@ const MAX_FILES = 100;
 
 /** Operação interrompida: o que falta resolver, de quem é cada lado, e continuar ou abortar. */
 export function Conflicts({ tabKey }: { tabKey: string }): JSX.Element | null {
-  const { status, sides } = useStore((s) => s.gitPanels[tabKey]!.snapshot)!;
+  const { status, sides, resolved } = useStore((s) => s.gitPanels[tabKey]!.snapshot)!;
   const busy = useStore((s) => !!s.gitPanels[tabKey]!.running);
   const { ongoing } = status;
   const files = status.files.filter((f) => f.group === 'conflict');
@@ -72,6 +72,21 @@ export function Conflicts({ tabKey }: { tabKey: string }): JSX.Element | null {
           </div>
         </div>
       ))}
+      {resolved.length > 0 && (
+        <details className="git-resolved" data-testid="git-resolved">
+          <summary>{resolved.length === 1 ? '1 arquivo já resolvido' : `${resolved.length} arquivos já resolvidos`}</summary>
+          {resolved.map((path) => (
+            <div key={path} className="git-conflict">
+              <span className="git-path">{path}</span>
+              <div>
+                <ActionButton tabKey={tabKey} className="small" disabled={busy} title="Descartar a solução e voltar aos dois lados" ariaLabel={`Refazer: ${path}`} action={() => ({ type: 'redoConflict', path })} onRun={() => void redoConflict(tabKey, path)}>
+                  Refazer…
+                </ActionButton>
+              </div>
+            </div>
+          ))}
+        </details>
+      )}
     </div>
   );
 }

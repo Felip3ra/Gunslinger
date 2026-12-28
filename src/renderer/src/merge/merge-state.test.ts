@@ -127,3 +127,13 @@ it('mapScroll acompanha trecho a trecho', () => {
   expect(mapScroll([0, 100, 200], [0, 50, 250], 150)).toBe(150);
   expect(mapScroll([0, 0, 200], [0, 80, 280], 0)).toBe(80);
 });
+
+it('rascunho: texto e escolhas voltam; dividido de outro jeito, começa de novo', () => {
+  start();
+  pick(0, 'theirs');
+  const draft = { text: doc(), ranges: state.field(mergeRanges).map((r) => ({ ...r })) };
+  state = createMergeState(parts, [], draft);
+  expect(view()).toEqual([['a2\na3\n', 'theirs'], ['', null]]);
+  state = createMergeState(parts, [], { ...draft, ranges: [] });
+  expect(doc()).toBe('topo\na\nmeio\nfim\n');
+});

@@ -1,14 +1,15 @@
 import { defaultKeymap, historyKeymap } from '@codemirror/commands';
-import { EditorState, StateEffect, StateField, type Extension, type Range, type Text } from '@codemirror/state';
+import { Compartment, EditorState, StateEffect, StateField, type Extension, type Range, type Text } from '@codemirror/state';
 import { Decoration, drawSelection, EditorView, keymap, lineNumbers, WidgetType, type DecorationSet } from '@codemirror/view';
 import { locate, wordDiff, type LineRange, type MergeConflict, type MergePart, type MergeSources, type TextRange } from '@shared/git/merge';
 import { mergeRanges, type MergeChoice } from './merge-state';
 
 /** Partes do CodeMirror que mostram conflitos: os dois lados (só leitura) e o resultado. */
 
-export type Side = 'ours' | 'theirs';
+export type Side = 'ours' | 'base' | 'theirs';
 export interface MergeNames {
   ours: string;
+  base: string;
   theirs: string;
 }
 export type Pick = (index: number, choice: Exclude<MergeChoice, 'edited'>) => void;
@@ -31,7 +32,7 @@ const currentField = StateField.define<number>({
 class SideHeader extends WidgetType {
   constructor(
     readonly index: number,
-    readonly side: Side,
+    readonly side: Exclude<Side, 'base'>,
     readonly choice: MergeChoice | null,
     readonly name: string,
     readonly removed: boolean,
@@ -72,6 +73,24 @@ class SideHeader extends WidgetType {
   }
 }
 
+class BaseHeader extends WidgetType {
+  constructor(
+    readonly index: number,
+    readonly empty: boolean,
+  ) {
+    super();
+  }
+  override eq(o: BaseHeader): boolean {
+    return o.index === this.index && o.empty === this.empty;
+  }
+  override toDOM(): HTMLElement {
+    const dom = document.createElement('div');
+    dom.className = 'merge-head';
+    dom.append(Object.assign(document.createElement('span'), { textContent: `Conflito ${this.index + 1}: antes${this.empty ? ' (nenhuma linha)' : ''}` }));
+    return dom;
+  }
+}
+
 class ResultHeader extends WidgetType {
   constructor(
     readonly index: number,
@@ -103,7 +122,11 @@ function conflictMarks(doc: Text, from: number, to: number, classes: string, hea
   return out;
 }
 
-const shared = (label: string): Extension => [lineNumbers(), drawSelection(), EditorState.tabSize.of(4), EditorView.contentAttributes.of({ 'aria-label': label }), EditorView.theme({}, { dark: true })];
+/** As cores chegam depois, quando a linguagem termina de carregar. */
+const colors = new Compartment();
+export const setLanguage = (view: EditorView, language: Extension): void => view.dispatch({ effects: colors.reconfigure(language) });
+
+const shared = (label: string): Extension => [colors.of([]), lineNumbers(), drawSelection(), EditorState.tabSize.of(4), EditorView.contentAttributes.of({ 'aria-label': label }), EditorView.theme({}, { dark: true })];
 
 export interface SideInput {
   side: Side;
@@ -118,7 +141,7 @@ export interface SideInput {
 export function sideState({ side, names, sources, parts, choices, pick }: SideInput): { state: EditorState; anchors: number[] } {
   const conflicts = parts.filter((p): p is MergeConflict => typeof p !== 'string');
   const lines: LineRange[] = locate(parts, sources[side], side);
-  const words: TextRange[][] = conflicts.map((c) => wordDiff(c.ours, c.theirs)[side]);
+  const words: TextRange[][] = conflicts.map((c) => (side === 'base' ? [] : wordDiff(c.ours, c.theirs)[side]));
   const chosen = StateField.define<readonly (MergeChoice | null)[]>({
     create: () => choices,
     update: (value, tr) => tr.effects.reduce((v, e) => (e.is(setChoices) ? e.value : v), value),
@@ -130,9 +153,9 @@ export function sideState({ side, names, sources, parts, choices, pick }: SideIn
     const current = state.field(currentField);
     const marks = positions(doc).flatMap(({ from, to }, i) => {
       const choice = all[i] ?? null;
-      const used = choice === side || choice === 'oursFirst' || choice === 'theirsFirst';
+      const used = side === 'base' ? choice === 'ignored' : choice === side || choice === 'oursFirst' || choice === 'theirsFirst';
       const classes = ['merge-line', choice ? (used ? 'used' : 'unused') : '', i === current ? 'current' : ''].join(' ');
-      const header = new SideHeader(i, side, choice, names[side], from === to, pick);
+      const header = side === 'base' ? new BaseHeader(i, from === to) : new SideHeader(i, side, choice, names[side], from === to, pick);
       const diff = words[i]!.map((w) => ({ from: from + w.from, to: Math.min(from + w.to, doc.length) })).filter((w) => w.from < w.to);
       return [...conflictMarks(doc, from, to, classes, header), ...diff.map((w) => Decoration.mark({ class: 'merge-word' }).range(w.from, w.to))];
     });
@@ -145,7 +168,7 @@ export function sideState({ side, names, sources, parts, choices, pick }: SideIn
   });
   const state = EditorState.create({
     doc: sources[side],
-    extensions: [shared(`Versão de ${names[side]}`), EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.contentAttributes.of({ tabindex: '0', role: 'group' }), keymap.of(defaultKeymap), currentField, chosen, marks],
+    extensions: [shared(side === 'base' ? 'Texto de antes dos dois lados' : `Versão de ${names[side]}`), EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.contentAttributes.of({ tabindex: '0', role: 'group' }), keymap.of(defaultKeymap), currentField, chosen, marks],
   });
   return { state, anchors: positions(state.doc).flatMap((p) => [p.from, p.to]) };
 }

@@ -22,6 +22,8 @@ import { RepoState } from './repo-state';
 import type { RepoWatcher } from './repo-watcher';
 
 const MAX_FILES = 5000;
+/** Conflitos já resolvidos oferecidos para refazer. */
+const MAX_RESOLVED = 100;
 /** Rede: servidores lentos. Commit: hooks podem rodar testes. */
 const TIMEOUTS: Record<GitPlan['kind'], number> = { local: 60_000, network: 5 * 60_000, commit: 15 * 60_000 };
 /** Commits listados numa confirmação. */
@@ -196,6 +198,7 @@ export class GitService {
       hasMore: commits.length > limit,
       stashes,
       sides: repo.state.sides(status, status.ongoing, refs, (hash) => commits.find((c) => c.hash === hash)?.subject),
+      resolved: await this.resolved(repo, status),
       undo: this.canUndo(repo, status) ? repo.undo : null,
       worktrees,
       submodules,
@@ -219,6 +222,30 @@ export class GitService {
     if (!existsSync(join(repo.location.toplevel, '.gitmodules'))) return [];
     const r = await this.read(repo, ['submodule', 'status']);
     return r.exitCode === 0 ? parseSubmodules(r.stdout.toString('utf8')) : [];
+  }
+
+  /**
+   * Conflitos já resolvidos que o Git ainda sabe refazer. Ele guarda as versões até depois do commit: num
+   * rebase, um conflito de um passo anterior seria refeito com o conteúdo errado, então as duas versões têm
+   * de ser as da operação de agora.
+   */
+  private async resolved(repo: Repo, { ongoing, files }: GitRepoStatus): Promise<string[]> {
+    if (!ongoing) return [];
+    const r = await this.read(repo, ['ls-files', '--resolve-undo', '--full-name', '-z']);
+    const found = new Map<string, Record<string, string>>();
+    for (const entry of r.stdout.toString('utf8').split('\0')) {
+      const m = /^\d+ ([0-9a-f]+) ([123])\t([\s\S]+)$/.exec(entry);
+      if (m) found.set(m[3]!, { ...found.get(m[3]!), [m[2]!]: m[1]! });
+    }
+    const paths = [...found.keys()].filter((p) => found.get(p)!['2'] && found.get(p)!['3'] && !files.some((f) => f.path === p && f.group === 'conflict')).slice(0, MAX_RESOLVED);
+    if (paths.length === 0) return [];
+    const blobs = async (revision: string): Promise<Map<string, string>> => {
+      const tree = await this.read(repo, ['--literal-pathspecs', 'ls-tree', '-r', '-z', '--full-tree', revision, '--', ...paths]);
+      const entries = tree.stdout.toString('utf8').split('\0').map((l) => /^\d+ blob ([0-9a-f]+)\t([\s\S]+)$/.exec(l));
+      return new Map(entries.flatMap((m) => (m ? [[m[2]!, m[1]!] as const] : [])));
+    };
+    const [own, other] = await Promise.all([blobs('HEAD'), blobs({ merge: 'MERGE_HEAD', rebase: 'REBASE_HEAD', cherryPick: 'CHERRY_PICK_HEAD', revert: 'REVERT_HEAD^' }[ongoing])]);
+    return paths.filter((p) => own.get(p) === found.get(p)!['2'] && other.get(p) === found.get(p)!['3']).sort();
   }
 
   private async bisect(repo: Repo): Promise<GitBisect | null> {
@@ -667,6 +694,8 @@ export class GitService {
         const file = status.files.find((f) => f.path === action.path && f.group === 'conflict');
         return file?.sides && file.sides[action.side] !== action.remove ? null : this.refused('stale', 'O conflito mudou desde que a lista foi mostrada. Confira e tente de novo.');
       }
+      case 'redoConflict':
+        return (await this.resolved(repo, status)).includes(action.path) ? null : this.refused('stale', 'O conflito deste arquivo não pode mais ser refeito.');
       case 'markResolved':
         return action.paths.every((p) => status.files.some((f) => f.path === p && f.group === 'conflict')) ? null : this.refused('stale', 'Os arquivos mudaram desde que a lista foi mostrada. Confira e tente de novo.');
       case 'continueOp':

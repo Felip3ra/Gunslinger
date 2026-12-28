@@ -17,8 +17,8 @@
 
 ## 3. Etapa 2
 
-- [ ] 3.1 Mostrar a base
-- [ ] 3.2 Cores por linguagem, carregadas conforme o arquivo (C#, TypeScript/JavaScript, JSON, HTML/XML, CSS, SQL, YAML)
-- [ ] 3.3 Refazer com `git checkout --merge`, com confirmação e testes
-- [ ] 3.4 Rascunho guardado ao fechar o app, descartado se o conflito mudou
-- [ ] 3.5 e2e, manual do site quando a versão sair e suítes no CI
+- [x] 3.1 Mostrar a base
+- [x] 3.2 Cores por linguagem, carregadas conforme o arquivo (C#, TypeScript/JavaScript, JSON, HTML/XML, CSS, SQL, YAML)
+- [x] 3.3 Refazer com `git checkout --merge`, com confirmação e testes
+- [x] 3.4 Rascunho guardado ao fechar o app, descartado se o conflito mudou
+- [ ] 3.5 e2e (feitos), manual do site quando a versão sair e suítes no CI

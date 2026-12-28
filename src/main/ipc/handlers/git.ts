@@ -25,7 +25,7 @@ export function registerGitHandlers(ipc: IpcRegistry, deps: { git: GitService; i
   ipc.handle('git:cancel', ({ panelId }) => git.cancel(panelId));
   ipc.handle('git:mergeRead', ({ panelId, path }) => merge.read(panelId, path));
   ipc.handle('git:mergeSave', ({ panelId, ...request }) => merge.save(panelId, request));
-  ipc.handle('git:mergeUnsaved', ({ panelId, paths }) => merge.setUnsaved(panelId, paths));
+  ipc.handle('git:mergeDraft', ({ panelId, path, draft }) => merge.keep(panelId, path, draft));
   ipc.handle('git:cleanList', ({ panelId, ignored }) => git.cleanList(panelId, ignored));
   ipc.handle('git:init', ({ cwd }) => setup.init(cwd));
   ipc.handle('git:clone', (request) => setup.clone(request));

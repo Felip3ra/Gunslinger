@@ -23,6 +23,24 @@ export interface MergeFormat {
   encoding: 'utf-8' | 'windows-1252';
 }
 
+export type MergeChoice = 'ours' | 'theirs' | 'oursFirst' | 'theirsFirst' | 'ignored' | 'edited';
+export interface MergeRange {
+  /** Posições no resultado, sempre em começo de linha (ou no fim do texto). */
+  from: number;
+  to: number;
+  /** null: ainda não decidido. */
+  choice: MergeChoice | null;
+}
+/** Trabalho não concluído, guardado para depois. */
+export interface MergeDraft {
+  /** `id` da leitura de que ele partiu. */
+  id: string;
+  /** De onde: das duas versões ou do arquivo já mexido. */
+  from: 'fresh' | 'current';
+  text: string;
+  ranges: MergeRange[];
+}
+
 export type MergeReadResult =
   | {
       ok: true;
@@ -34,6 +52,8 @@ export type MergeReadResult =
       current: MergePart[] | null;
       format: MergeFormat;
       markerSize: number;
+      /** Pode ser de um conflito que mudou: vale só se o `id` for o mesmo. */
+      draft: MergeDraft | null;
     }
   | { ok: false; message: string };
 

@@ -42,8 +42,7 @@ test.afterEach(async () => {
 
 const resize = (width: number, height: number): Promise<void> => app.app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setSize(size.width, size.height), { width, height });
 
-async function openPanel(): Promise<Page> {
-  const userData = mkdtempSync(join(tmpdir(), 'gunslinger-e2e-'));
+async function openPanel(userData = mkdtempSync(join(tmpdir(), 'gunslinger-e2e-'))): Promise<Page> {
   writeFileSync(join(userData, 'settings.json'), JSON.stringify({ version: 1, defaultProfile: 'builtin.cmd' }));
   app = await launchApp({ userData, env });
   const { page } = app;
@@ -175,11 +174,80 @@ test('mudança por fora: não sobrescreve, mantém o resultado e continua do arq
   await expect(left(page)).toHaveText('Faltam 3 conflitos');
   await expect(result(page)).toContainText('resolvido fora');
 
-  // Fechar a aba com algo resolvido pergunta antes.
+  // Fechar o painel guarda o que foi feito, sem perguntar.
   await button(page, 'Aceitar pix').click();
   await page.keyboard.press('Control+w');
-  await expect(page.getByTestId('dialog')).toContainText('Total.cs');
-  await button(page, 'Cancelar').click();
+  await expect(page.getByTestId('merge-editor')).toHaveCount(0);
+  await page.getByTestId('status-git').click();
+  await resolver(page).click();
   await expect(left(page)).toHaveText('Faltam 2 conflitos');
+  await expect(result(page)).toContainText('Conflito 1: ✓ pix');
   expect(text()).toBe(outside);
+});
+
+test('rascunho depois de fechar o app, texto de antes, cores e refazer', async () => {
+  conflicted('merge', '-q', 'pix');
+  const before = text();
+  const userData = mkdtempSync(join(tmpdir(), 'gunslinger-e2e-'));
+  try {
+    let page = await openPanel(userData);
+    await resolver(page).click();
+    await expect(page.getByTestId('merge-base')).toBeHidden();
+    await button(page, 'Mostrar antes').click();
+    await expect(page.getByTestId('merge-base')).toContainText('linha 5;');
+    // `var` é palavra-chave de C#.
+    await expect.poll(() => page.getByTestId('merge-ours').getByText('var', { exact: true }).first().evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 123, 114)');
+    if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-4.png` });
+    await button(page, 'Aceitar pix').click();
+    await page.keyboard.press('F8');
+    await page.keyboard.type('// rascunho ');
+    await expect(left(page)).toHaveText('Faltam 2 conflitos');
+    await page.waitForTimeout(1500); // a sessão e o rascunho são gravados depois de uma pausa
+    await app.close();
+    expect(text()).toBe(before);
+
+    app = await launchApp({ userData, env });
+    page = app.page;
+    page.setDefaultTimeout(10_000);
+    await expect(page.getByTestId('git-graph')).toBeVisible({ timeout: 15_000 });
+    await resize(1750, 900);
+    await resolver(page).click();
+    await expect(left(page)).toHaveText('Faltam 2 conflitos');
+    await expect(result(page)).toContainText('// rascunho linha 20;');
+    await button(page, 'Aceitar main').click();
+    await button(page, 'Próximo conflito').click();
+    await button(page, 'Aceitar main').click();
+    await page.getByTestId('merge-finish').click();
+    await expect(page.getByTestId('merge-editor')).toHaveCount(0);
+    expect(text()).toBe(file({ 5: 'var frete = Pix ? 0 : Frete;', 20: '// rascunho linha 20;', 30: 'só no pix', 40: 'main 40', 55: 'main 55' }));
+
+    // Refazer: cancelar não muda; confirmar volta aos dois lados, sem o rascunho.
+    const solved = text();
+    await page.getByTestId('git-resolved').locator('summary').click();
+    await button(page, 'Refazer: Total.cs').click();
+    await expect(page.getByTestId('dialog')).toContainText('git checkout --merge');
+    await button(page, 'Cancelar').click();
+    expect(text()).toBe(solved);
+    await button(page, 'Refazer: Total.cs').click();
+    await button(page, 'Descartar e refazer').click();
+    await resolver(page).click();
+    await expect(left(page)).toHaveText('Faltam 4 conflitos');
+
+    // O conflito mudou com um rascunho guardado: ele não é aplicado, mas dá para copiar.
+    await button(page, 'Aceitar pix').click();
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Control+w');
+    await expect(page.getByTestId('merge-editor')).toHaveCount(0);
+    git('merge', '--abort');
+    conflicted('merge', '-q', 'pix');
+    writeFileSync(join(repo, 'Total.cs'), text().replace('linha 1;', 'linha um;'));
+    await page.getByTestId('status-git').click();
+    await resolver(page).click();
+    await expect(page.getByTestId('merge-old')).toContainText('rascunho');
+    await expect(page.getByTestId('merge-ask')).toBeVisible();
+    if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-5.png` });
+  } finally {
+    await app.close();
+    rmSync(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
 });

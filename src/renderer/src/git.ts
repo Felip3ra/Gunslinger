@@ -4,7 +4,7 @@ import type { GitDiffTarget, GitFile, GitRef, GitRunResult } from '@shared/git/t
 import { api } from './api';
 import { containsPane, sharePane } from './layout/layout';
 import { askDialog, confirmDialog, groupOf, profileOf, useStore } from './store';
-import { dropMerges, unsavedMerges } from './git-merge';
+import { dropMerges, flushMerges } from './git-merge';
 import type { GitPanel } from './store/git-slice';
 import { openTab } from './tabs';
 import { terminals } from './terminal/terminal-registry';
@@ -92,8 +92,8 @@ async function read(key: string): Promise<void> {
 }
 
 export async function confirmCloseGit(key: string): Promise<boolean> {
-  const merges = unsavedMerges(key);
-  if (merges.length > 0 && !(await confirmDialog('Fechar painel Git', `O que você resolveu e ainda não concluiu será perdido: ${merges.join(', ')}. Os arquivos não mudaram.`, 'Fechar'))) return false;
+  const merges = await flushMerges(key);
+  if (merges.length > 0 && !(await confirmDialog('Fechar painel Git', `Não foi possível guardar o rascunho destes arquivos, e o que você resolveu neles será perdido: ${merges.join(', ')}. Os arquivos não mudaram.`, 'Fechar'))) return false;
   if (!panelOf(key)?.running) return true;
   return confirmDialog('Fechar painel Git', 'Há uma operação do Git em andamento. Ela será interrompida.', 'Fechar');
 }

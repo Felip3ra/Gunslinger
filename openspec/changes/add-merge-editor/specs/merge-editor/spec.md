@@ -79,12 +79,28 @@ Se o arquivo na pasta já não for o que o Git deixou, o editor SHALL perguntar 
 - **THEN** o resultado mostra a parte resolvida, e só o outro conflito está pendente
 
 ### Requirement: Sair sem concluir
-Fechar o editor com escolhas feitas SHALL pedir confirmação ou manter o trabalho para quando ele for reaberto. Fechar o painel ou o app SHALL avisar quais arquivos têm trabalho não concluído. Sair MUST NOT mudar o arquivo.
+Fechar o editor, o painel ou o app com escolhas feitas SHALL manter o trabalho para quando o arquivo for reaberto. Se ele não puder ser guardado, SHALL avisar quais arquivos serão perdidos antes de fechar. Um rascunho de um conflito que mudou MUST NOT ser aplicado, e SHALL poder ser copiado. Sair MUST NOT mudar o arquivo.
 
 #### Scenario: Voltar ao grafo
 - **GIVEN** duas escolhas feitas
 - **WHEN** o usuário volta ao grafo e abre o mesmo arquivo de novo
 - **THEN** as duas escolhas continuam lá
+
+#### Scenario: Fechar o app
+- **GIVEN** uma escolha feita e um trecho editado à mão
+- **WHEN** o usuário fecha o app, abre de novo e volta ao arquivo
+- **THEN** a escolha e a edição estão lá, e o arquivo da pasta não mudou
+
+#### Scenario: O conflito mudou enquanto o app estava fechado
+- **WHEN** o usuário abre um arquivo cujo rascunho é de um conflito diferente
+- **THEN** o editor começa sem o rascunho, avisa e permite copiá-lo
+
+### Requirement: Cores por linguagem
+O editor SHALL colorir C#, TypeScript, JavaScript, JSON, HTML, XML, CSS, SQL e YAML pela extensão do arquivo. Nos outros, SHALL funcionar sem cores.
+
+#### Scenario: Arquivo C#
+- **WHEN** o usuário resolve um `.cs`
+- **THEN** palavras-chave, textos e comentários têm cores próprias nos dois lados e no resultado
 
 ### Requirement: Ver a base e refazer
 O editor SHALL permitir mostrar o texto de antes dos dois lados. Enquanto a operação estiver aberta, o usuário SHALL poder refazer o conflito de um arquivo já concluído, com confirmação de que a solução atual será descartada.
@@ -93,3 +109,8 @@ O editor SHALL permitir mostrar o texto de antes dos dois lados. Enquanto a oper
 - **GIVEN** um arquivo concluído durante um merge ainda aberto
 - **WHEN** o usuário escolhe refazer e confirma
 - **THEN** o arquivo volta à lista de conflitos com os dois lados
+
+#### Scenario: Passo anterior de um rebase
+- **GIVEN** um rebase parado no segundo passo, com um conflito resolvido no primeiro
+- **WHEN** o usuário olha os arquivos que podem ser refeitos
+- **THEN** o do primeiro passo não aparece

@@ -56,6 +56,7 @@ const NAMES: Record<GitAction['type'], string> = {
   stashDrop: 'Excluir stash',
   takeSide: 'Escolher um lado',
   markResolved: 'Marcar como resolvido',
+  redoConflict: 'Refazer conflito',
   continueOp: 'Continuar',
   skipOp: 'Pular commit',
   abortOp: 'Abortar',

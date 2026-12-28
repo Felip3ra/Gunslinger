@@ -226,6 +226,14 @@ export async function markResolved(key: string, path: string): Promise<void> {
   await runGit(key, action);
 }
 
+export async function redoConflict(key: string, path: string): Promise<void> {
+  await confirmAction(key, { type: 'redoConflict', path }, {
+    title: 'Refazer o conflito',
+    message: `${path} volta a ficar em conflito, com os dois lados. A solução atual e o que mais tiver sido editado no arquivo serão descartados e não podem ser recuperados.`,
+    confirm: 'Descartar e refazer',
+  });
+}
+
 export function editFile(key: string, path: string): void {
   const root = useStore.getState().gitPanels[key]?.root;
   if (root) void openFileLink(`${root}${root.includes('\\') ? `\\${path.replace(/\//g, '\\')}` : `/${path}`}`);

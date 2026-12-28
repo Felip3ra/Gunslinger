@@ -2480,6 +2480,12 @@ button.danger {
   gap: 6px;
   min-height: 0;
 }
+.merge-sides.with-base {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.merge-sides:not(.with-base) > .base {
+  display: none;
+}
 .merge-side,
 .merge-result {
   display: flex;
@@ -2581,11 +2587,19 @@ button.danger {
   .merge-side h3 {
     display: none;
   }
-  .merge-sides {
+  .merge-base-toggle {
+    display: none;
+  }
+  .merge-sides,
+  .merge-sides.with-base {
     grid-template-columns: minmax(0, 1fr);
   }
-  .merge-sides.show-ours > .theirs,
-  .merge-sides.show-theirs > .ours {
+  .merge-sides > .merge-side {
     display: none;
+  }
+  .merge-sides.show-ours > .ours,
+  .merge-sides.show-base > .base,
+  .merge-sides.show-theirs > .theirs {
+    display: flex;
   }
 }

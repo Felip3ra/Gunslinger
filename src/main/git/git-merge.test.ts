@@ -1,8 +1,9 @@
-import { chmodSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, utimesSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MergeConflict, MergePart, MergeReadResult } from '@shared/git/merge';
+import type { MergeConflict, MergeDraft, MergePart, MergeReadResult } from '@shared/git/merge';
 import { GitMerge } from './git-merge';
+import { MergeDrafts } from './merge-drafts';
 import { TestRepo } from './test-repo';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -11,7 +12,7 @@ let r: TestRepo;
 let merge: GitMerge;
 beforeEach(async () => {
   r = await TestRepo.create();
-  merge = new GitMerge(r.runner, (id) => r.service.location(id), (key, work) => r.service.exclusive(key, work));
+  merge = new GitMerge(r.runner, (id) => r.service.location(id), (key, work) => r.service.exclusive(key, work), new MergeDrafts(join(r.base, 'rascunhos')));
 });
 afterEach(() => r.dispose());
 
@@ -170,13 +171,97 @@ describe('GitMerge: gravar', () => {
     expect(await merge.save(r.panelId, request)).toMatchObject({ ok: true });
     expect(await merge.save(r.panelId, request)).toMatchObject({ reason: 'stale' });
   });
+});
 
-  it('lembra o que não foi gravado até o painel fechar', () => {
-    merge.setUnsaved('p', ['a.txt']);
-    merge.setUnsaved('q', ['a.txt', 'b.txt']);
-    expect(merge.unsavedMerges()).toEqual(['a.txt', 'b.txt']);
-    merge.forget('q');
-    merge.setUnsaved('p', []);
+describe('GitMerge: rascunho', () => {
+  const draft = (id: string): MergeDraft => ({ id, from: 'fresh', text: 'meio\n', ranges: [{ from: 0, to: 5, choice: 'edited' }] });
+  const folder = (): string => join(r.base, 'rascunhos');
+
+  it('volta na leitura seguinte, some ao concluir e ao ser apagado', async () => {
+    conflict('a\n', 'b\n', 'c\n');
+    const { id, format, draft: none } = await read();
+    expect(none).toBeNull();
+    // A última pedida é a que fica, mesmo sem esperar pela anterior.
+    void merge.keep(r.panelId, 'a.txt', { ...draft(id), text: 'velho\n' });
+    expect(await merge.keep(r.panelId, 'a.txt', draft(id))).toBe(true);
+    expect((await read()).draft).toEqual(draft(id));
+    await merge.keep(r.panelId, 'a.txt', null);
+    expect((await read()).draft).toBeNull();
+    await merge.keep(r.panelId, 'a.txt', draft(id));
+    expect(await merge.save(r.panelId, { path: 'a.txt', id, text: 'x\n', format })).toMatchObject({ ok: true });
+    expect(readdirSync(folder())).toEqual([]);
+  });
+
+  it('o que não pôde ser guardado é lembrado até o painel fechar; arquivo estragado não atrapalha', async () => {
+    conflict('a\n', 'b\n', 'c\n');
+    const { id } = await read();
+    await merge.keep(r.panelId, 'a.txt', draft(id));
+    const [name] = readdirSync(folder());
+    writeFileSync(join(folder(), name!), '{"version":1');
+    expect((await read()).draft).toBeNull();
+    rmSync(folder(), { recursive: true });
+    writeFileSync(folder(), 'no lugar da pasta');
+    expect(await merge.keep(r.panelId, 'a.txt', draft(id))).toBe(false);
+    expect(merge.unsavedMerges()).toEqual(['a.txt']);
+    merge.forget(r.panelId);
     expect(merge.unsavedMerges()).toEqual([]);
+  });
+
+  it('apaga só rascunhos com mais de 30 dias', async () => {
+    const drafts = new MergeDrafts(folder());
+    const id = 'a'.repeat(64);
+    await drafts.set('k', 'novo', draft(id));
+    await drafts.set('k', 'velho', draft(id));
+    const [one] = readdirSync(folder());
+    utimesSync(join(folder(), one!), new Date(0), new Date(0));
+    writeFileSync(join(folder(), 'outro.json'), '');
+    utimesSync(join(folder(), 'outro.json'), new Date(0), new Date(0));
+    await drafts.prune();
+    expect(existsSync(join(folder(), one!))).toBe(false);
+    expect(readdirSync(folder())).toHaveLength(2);
+  });
+});
+
+describe('refazer um conflito', () => {
+  const redo = { type: 'redoConflict', path: 'a.txt' } as const;
+
+  it('merge: volta aos dois lados, reconhecidos como novos; sem conflito, recusa', async () => {
+    conflict(BASE, BASE.replace('2', 'dois'), BASE.replace('2', 'two'));
+    expect((await r.snap()).resolved).toEqual([]);
+    expect(await r.run(redo)).toMatchObject({ failure: 'stale' });
+    const found = await read();
+    await merge.save(r.panelId, { path: 'a.txt', id: found.id, text: 'solução\n', format: found.format });
+    expect((await r.snap()).resolved).toEqual(['a.txt']);
+    expect(await r.service.preview(r.panelId, redo)).toMatchObject({ command: 'git checkout --merge -- a.txt' });
+    expect(await r.run(redo)).toMatchObject({ ok: true });
+    expect(await r.files()).toEqual(['conflict:a.txt']);
+    expect(await read()).toMatchObject({ current: null, fresh: found.fresh });
+    r.git('checkout', '-q', '--ours', 'a.txt');
+    r.git('add', 'a.txt');
+    r.git('commit', '-q', '--no-edit');
+    expect((await r.snap()).resolved).toEqual([]);
+  });
+
+  it('rebase: não oferece o conflito de um passo anterior', async () => {
+    put('outro\n', 'b.txt');
+    conflict('a\n', 'main\n', 'feat\n');
+    r.git('merge', '--abort');
+    r.git('switch', '-q', 'feat');
+    put('feat b\n', 'b.txt');
+    commit('b na feat');
+    r.git('switch', '-q', 'main');
+    put('main b\n', 'b.txt');
+    commit('b na main');
+    r.git('switch', '-q', 'feat');
+    expect(() => r.git('rebase', '-q', 'main')).toThrow();
+    put('resolvido a\n');
+    r.git('add', 'a.txt');
+    expect((await r.snap()).resolved).toEqual(['a.txt']);
+    expect(() => r.git('-c', 'core.editor=true', 'rebase', '--continue')).toThrow();
+    put('resolvido b\n', 'b.txt');
+    r.git('add', 'b.txt');
+    expect((await r.snap()).resolved).toEqual(['b.txt']);
+    expect(await r.run(redo)).toMatchObject({ failure: 'stale' });
+    expect(await r.run({ type: 'redoConflict', path: 'b.txt' })).toMatchObject({ ok: true });
   });
 });

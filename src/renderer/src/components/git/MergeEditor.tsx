@@ -1,12 +1,14 @@
-import { StateEffect } from '@codemirror/state';
+import type { EditorState, StateEffect, Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { sameLineChanged, type MergeConflict, type MergePart, type MergeReadResult } from '@shared/git/merge';
+import { sameLineChanged, type MergeConflict, type MergeDraft, type MergePart, type MergeReadResult } from '@shared/git/merge';
+import type { GitSides } from '@shared/git/types';
 import { copyText } from '../../git';
 import { editFile } from '../../git-history';
 import { closeMerge, dropMerge, keepMerge, mergeSession, readMerge, saveMerge, type MergeSession } from '../../git-merge';
 import { chooseSpec, createMergeState, mapScroll, mergeRanges, nextConflict, pendingOf, type MergeChoice, type MergeRange } from '../../merge/merge-state';
-import { choiceLabel, markCurrent, resultExtensions, setChoices, sideState, type MergeNames, type Side } from '../../merge/merge-view';
+import { languageOf } from '../../merge/languages';
+import { choiceLabel, markCurrent, resultExtensions, setChoices, setLanguage, sideState, type MergeNames, type Side } from '../../merge/merge-view';
 import { confirmDialog, useStore } from '../../store';
 
 type Read = Extract<MergeReadResult, { ok: true }>;
@@ -23,7 +25,25 @@ interface Editor {
   align(): void;
 }
 
-/** Liga os três editores: escolhas, conflito atual e rolagem conjunta. */
+const namesOf = (sides: GitSides | null | undefined): MergeNames => ({ ours: sides?.ours ?? 'a versão atual', base: 'Antes', theirs: sides?.theirs ?? 'o stash' });
+const touchedState = (state: EditorState, initial: Text): boolean => state.field(mergeRanges).some((r) => r.choice !== null) || !state.doc.eq(initial);
+
+function newSession(read: Read, from: MergeDraft['from'], names: MergeNames, draft: MergeDraft | null): MergeSession {
+  const parts = (from === 'current' ? read.current : null) ?? read.fresh;
+  const state = createMergeState(parts, resultExtensions(names), draft);
+  const session: MergeSession = {
+    read,
+    parts,
+    state,
+    touched: touchedState(state, createMergeState(parts).doc),
+    draft() {
+      return this.touched ? { id: read.id, from, text: this.state.doc.toString(), ranges: this.state.field(mergeRanges).map((r) => ({ ...r })) } : null;
+    },
+  };
+  return session;
+}
+
+/** Liga os editores: escolhas, conflito atual e rolagem conjunta. */
 function mount(hosts: Record<Side | 'result', HTMLElement>, session: MergeSession, names: MergeNames, onState: (ranges: readonly MergeRange[], current: number) => void, onChange: (state: MergeSession['state']) => void): Editor & { destroy(): void } {
   const { parts, read } = session;
   const conflicts = conflictsOf(parts);
@@ -49,7 +69,7 @@ function mount(hosts: Record<Side | 'result', HTMLElement>, session: MergeSessio
       view.update(trs);
       const now = view.state.field(mergeRanges);
       if (now !== before) {
-        for (const v of [ours.view, theirs.view]) v.dispatch({ effects: setChoices.of(now.map((r) => r.choice)) });
+        for (const s of sides) s.view.dispatch({ effects: setChoices.of(now.map((r) => r.choice)) });
         onState(now, current);
       }
       if (trs.some((t) => t.docChanged) || now !== before) onChange(view.state);
@@ -66,12 +86,14 @@ function mount(hosts: Record<Side | 'result', HTMLElement>, session: MergeSessio
   };
   const ours = side('ours');
   const theirs = side('theirs');
-  const all = [ours.view, theirs.view, result];
+  const base = side('base');
+  const sides = [ours, base, theirs];
+  const all = [...sides.map((s) => s.view), result];
   for (const v of all) markCurrent(v, current);
 
   // Rolagem: os começos e fins dos conflitos são os pontos em comum dos três textos.
   const points = (view: EditorView): number[] => {
-    const at = view === ours.view ? ours.anchors : view === theirs.view ? theirs.anchors : result.state.field(mergeRanges).flatMap((r) => [r.from, r.to]);
+    const at = sides.find((s) => s.view === view)?.anchors ?? result.state.field(mergeRanges).flatMap((r) => [r.from, r.to]);
     const list = [0];
     for (const y of [...at.map((pos) => view.lineBlockAt(Math.min(pos, view.state.doc.length)).top), view.contentHeight]) list.push(Math.max(y, list.at(-1)!));
     return list;
@@ -106,14 +128,13 @@ function mount(hosts: Record<Side | 'result', HTMLElement>, session: MergeSessio
     select(index);
     muted = performance.now() + 200;
     const reveal = (pos: number): StateEffect<unknown> => EditorView.scrollIntoView(pos, { y: 'start', yMargin: MARGIN });
-    ours.view.dispatch({ effects: reveal(ours.anchors[index * 2]!) });
-    theirs.view.dispatch({ effects: reveal(theirs.anchors[index * 2]!) });
+    for (const s of sides) s.view.dispatch({ effects: reveal(s.anchors[index * 2]!) });
     result.dispatch({ selection: { anchor: range.from }, effects: reveal(range.from) });
     if (focus) result.focus();
   };
   onState(first, current);
   return {
-    views: { ours: ours.view, theirs: theirs.view, result },
+    views: { ours: ours.view, base: base.view, theirs: theirs.view, result },
     goTo,
     pick,
     align: () => follow(result),
@@ -126,13 +147,15 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
   const inConflict = useStore((s) => s.gitPanels[tabKey]!.snapshot!.status.files.some((f) => f.path === path && f.group === 'conflict'));
   const running = useStore((s) => !!s.gitPanels[tabKey]!.running);
   // Os nomes de quando o editor abriu: uma operação que termina por fora não os troca no meio.
-  const [names] = useState<MergeNames>(() => ({ ours: sides?.ours ?? 'a versão atual', theirs: sides?.theirs ?? 'o stash' }));
+  const [names] = useState<MergeNames>(() => namesOf(sides));
   const conflicts = useMemo(() => conflictsOf(session.parts), [session]);
   const [{ ranges, current }, setState] = useState<{ ranges: readonly MergeRange[]; current: number }>({ ranges: session.state.field(mergeRanges), current: 0 });
   const [shown, setShown] = useState<Side>('ours');
+  const [showBase, setShowBase] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<{ stale: boolean; message: string } | null>(stale ? { stale: true, message: 'O arquivo ou o conflito mudou por fora desde que você começou.' } : null);
   const oursRef = useRef<HTMLDivElement>(null);
+  const baseRef = useRef<HTMLDivElement>(null);
   const theirsRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const editor = useRef<Editor | null>(null);
@@ -141,17 +164,24 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
     const live = { ...session };
     const initial = createMergeState(session.parts).doc;
     const mounted = mount(
-      { ours: oursRef.current!, theirs: theirsRef.current!, result: resultRef.current! },
+      { ours: oursRef.current!, base: baseRef.current!, theirs: theirsRef.current!, result: resultRef.current! },
       session,
       names,
       (r, c) => setState({ ranges: r, current: c }),
       (state) => {
         live.state = state;
-        live.touched = state.field(mergeRanges).some((r) => r.choice !== null) || !state.doc.eq(initial);
+        live.touched = touchedState(state, initial);
         keepMerge(tabKey, path, live);
       },
     );
     editor.current = mounted;
+    let gone = false;
+    languageOf(path)
+      .then((language) => {
+        if (language && !gone) for (const v of Object.values(mounted.views)) setLanguage(v, language);
+      })
+      // Sem as cores, o editor funciona igual.
+      .catch(() => undefined);
     const at = session.state.field(mergeRanges).findIndex((r) => r.choice === null);
     // Depois da primeira medida: antes dela, o editor não sabe a altura de nada.
     const frame = requestAnimationFrame(() => {
@@ -159,6 +189,7 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
       if (at < 0) mounted.views.result.focus();
     });
     return () => {
+      gone = true;
       cancelAnimationFrame(frame);
       editor.current = null;
       mounted.destroy();
@@ -168,7 +199,7 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
   useEffect(() => {
     const frame = requestAnimationFrame(() => editor.current?.align());
     return () => cancelAnimationFrame(frame);
-  }, [shown]);
+  }, [shown, showBase]);
 
   const pending = pendingOf(ranges);
   const range = ranges[current];
@@ -182,7 +213,7 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
     setSaving(false);
   };
   /** "pix (1a2b3c4d mensagem)" sem o commit, que já está no título do lado. */
-  const short: MergeNames = { ours: names.ours.replace(/ \([0-9a-f]{8}\b.*\)$/, ''), theirs: names.theirs.replace(/ \([0-9a-f]{8}\b.*\)$/, '') };
+  const short: MergeNames = { ...names, ours: names.ours.replace(/ \([0-9a-f]{8}\b.*\)$/, ''), theirs: names.theirs.replace(/ \([0-9a-f]{8}\b.*\)$/, '') };
   const both = range?.choice === 'oursFirst' || range?.choice === 'theirsFirst';
   const option = (choice: Exclude<MergeChoice, 'edited'>, label: string): JSX.Element => (
     <button className="small" aria-pressed={range?.choice === choice} title={label} onClick={() => pick(choice)}>
@@ -201,7 +232,7 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
       }}
     >
       <header>
-        <button className="small" title="Voltar ao grafo. O que você fez aqui continua guardado enquanto o painel estiver aberto." onClick={() => closeMerge(tabKey)}>
+        <button className="small" title="Voltar ao grafo. O que você fez aqui fica guardado, mesmo se fechar o app." onClick={() => closeMerge(tabKey)}>
           ← Grafo
         </button>
         <strong className="git-path" title={path}>
@@ -211,6 +242,9 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
           {remaining(pending)}
         </span>
         <span className="spacer" />
+        <button className="small merge-base-toggle" aria-pressed={showBase} title="Mostrar também como o texto era antes dos dois lados" onClick={() => setShowBase(!showBase)}>
+          Mostrar antes
+        </button>
         <button className="small" title="Abrir o arquivo da pasta no editor configurado" onClick={() => editFile(tabKey, path)}>
           Editar fora
         </button>
@@ -239,16 +273,20 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
         </div>
       )}
       <div className="merge-switch" role="group" aria-label="Lado à mostra">
-        {(['ours', 'theirs'] as const).map((s) => (
+        {(['ours', 'base', 'theirs'] as const).map((s) => (
           <button key={s} className="small" aria-pressed={shown === s} title={names[s]} onClick={() => setShown(s)}>
             {short[s]}
           </button>
         ))}
       </div>
-      <div className={`merge-sides show-${shown}`}>
+      <div className={`merge-sides show-${shown} ${showBase ? 'with-base' : ''}`}>
         <div className="merge-side ours">
           <h3 title={names.ours}>{names.ours}</h3>
           <div className="merge-host" ref={oursRef} data-testid="merge-ours" />
+        </div>
+        <div className="merge-side base">
+          <h3>{names.base}</h3>
+          <div className="merge-host" ref={baseRef} data-testid="merge-base" />
         </div>
         <div className="merge-side theirs">
           <h3 title={names.theirs}>{names.theirs}</h3>
@@ -292,11 +330,12 @@ export function MergeEditor({ tabKey, path }: { tabKey: string; path: string }):
   const [read, setRead] = useState<MergeReadResult | null>(null);
   const [session, setSession] = useState<MergeSession | null>(null);
   const [stale, setStale] = useState(false);
+  /** Rascunho de um conflito que não é mais o mesmo. */
+  const [old, setOld] = useState<MergeDraft | null>(null);
   const start = useCallback(
-    (found: Read, parts: MergePart[]): void => {
-      const { ours, theirs } = useStore.getState().gitPanels[tabKey]?.snapshot?.sides ?? { ours: 'a versão atual', theirs: 'o stash' };
+    (found: Read, from: MergeDraft['from'], draft: MergeDraft | null = null): void => {
       setStale(false);
-      setSession({ read: found, parts, state: createMergeState(parts, resultExtensions({ ours, theirs })), touched: false });
+      setSession(newSession(found, from, namesOf(useStore.getState().gitPanels[tabKey]?.snapshot?.sides), draft));
     },
     [tabKey],
   );
@@ -306,10 +345,16 @@ export function MergeEditor({ tabKey, path }: { tabKey: string; path: string }):
       if (gone()) return;
       const kept = fresh ? undefined : mergeSession(tabKey, path);
       setRead(found);
+      setOld(null);
       if (kept) {
         setStale(!found.ok || found.id !== kept.read.id);
         setSession(kept);
-      } else if (found.ok && !found.current) start(found, found.fresh);
+        return;
+      }
+      const draft = found.ok ? found.draft : null;
+      if (found.ok && draft?.id === found.id) return start(found, draft.from, draft);
+      setOld(draft);
+      if (found.ok && !found.current) start(found, 'fresh');
       else setSession(null);
     },
     [tabKey, path, start],
@@ -324,10 +369,29 @@ export function MergeEditor({ tabKey, path }: { tabKey: string; path: string }):
 
   const reload = async (): Promise<void> => {
     if (!(await confirmDialog('Ler o arquivo de novo', 'As escolhas e edições feitas aqui serão descartadas. Se precisar delas, copie o resultado antes.', 'Descartar e ler de novo'))) return;
-    dropMerge(tabKey, path);
+    await dropMerge(tabKey, path);
     await load(true, () => false);
   };
-  if (session) return <Body key={session.read.id} tabKey={tabKey} path={path} session={session} stale={stale} reload={() => void reload()} />;
+  const notice = old && (
+    <div className="git-notice" role="status" data-testid="merge-old">
+      <div>Havia um rascunho deste arquivo, mas o conflito mudou desde então e ele não serve mais.</div>
+      <div className="git-notice-actions">
+        <button className="small" onClick={() => copyText(old.text)}>
+          Copiar rascunho
+        </button>
+        <button className="small" onClick={() => setOld(null)}>
+          Fechar aviso
+        </button>
+      </div>
+    </div>
+  );
+  if (session)
+    return (
+      <>
+        {notice}
+        <Body key={session.read.id} tabKey={tabKey} path={path} session={session} stale={stale} reload={() => void reload()} />
+      </>
+    );
   const back = <button onClick={() => closeMerge(tabKey)}>Voltar ao grafo</button>;
   if (!read) return <p className="git-empty">Lendo os dois lados…</p>;
   if (!read.ok)
@@ -341,15 +405,16 @@ export function MergeEditor({ tabKey, path }: { tabKey: string; path: string }):
   const left = conflictsOf(read.current ?? []).length;
   return (
     <div className="merge-ask" data-testid="merge-ask">
+      {notice}
       <p>{path} já foi alterado depois do conflito.</p>
       <small>
         {left === 0 ? 'Não restam conflitos marcados nele.' : `Restam ${left} de ${Math.max(left, conflictsOf(read.fresh).length)} conflitos marcados nele.`} Nenhuma das opções muda o arquivo agora.
       </small>
       <div className="overlay-actions">
-        <button className="primary" autoFocus onClick={() => start(read, read.current!)}>
+        <button className="primary" autoFocus onClick={() => start(read, 'current')}>
           Continuar do arquivo
         </button>
-        <button onClick={() => start(read, read.fresh)}>Recomeçar dos dois lados</button>
+        <button onClick={() => start(read, 'fresh')}>Recomeçar dos dois lados</button>
         {back}
       </div>
     </div>

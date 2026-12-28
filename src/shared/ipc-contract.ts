@@ -30,7 +30,7 @@ import type { ChmodScope, ConflictChoice, FileSide, ListResult, SftpConflict, Sf
 import type { TunnelState } from './tunnels';
 import type { GitAction, GitPreview } from './git/actions';
 import type { GitBlame, GitInquiryResult, GitQuery } from './git/inquiry';
-import type { MergeReadResult, MergeSaveRequest, MergeSaveResult } from './git/merge';
+import type { MergeDraft, MergeReadResult, MergeSaveRequest, MergeSaveResult } from './git/merge';
 import type { CleanList, CloneRequest, GitSetupResult } from './git/repos';
 import type { GitRange } from './git/rewrite';
 import type { GitCommitDetails, GitDiff, GitDiffTarget, GitOpenResult, GitRemote, GitRunResult, GitSnapshot } from './git/types';
@@ -144,8 +144,8 @@ export interface InvokeMap {
   'git:mergeRead': { req: { panelId: string; path: string }; res: MergeReadResult };
   /** Grava o resultado e marca o arquivo como resolvido, se nada mudou desde a leitura. */
   'git:mergeSave': { req: { panelId: string } & MergeSaveRequest; res: MergeSaveResult };
-  /** Arquivos com escolhas ainda não gravadas, para avisar ao fechar o app. */
-  'git:mergeUnsaved': { req: { panelId: string; paths: string[] }; res: void };
+  /** Guarda (ou apaga, com null) o trabalho não concluído; false se não foi possível guardar. */
+  'git:mergeDraft': { req: { panelId: string; path: string; draft: MergeDraft | null }; res: boolean };
   /** Arquivos novos e, se pedido, os ignorados, com o tamanho. */
   'git:cleanList': { req: { panelId: string; ignored: boolean }; res: CleanList };
   'git:init': { req: { cwd: string }; res: GitSetupResult };

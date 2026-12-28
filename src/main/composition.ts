@@ -34,6 +34,7 @@ import { registerCompletionHandlers } from './ipc/handlers/completion';
 import { GitRunner } from './git/git-runner';
 import { GitInquiry } from './git/git-inquiry';
 import { GitMerge } from './git/git-merge';
+import { MergeDrafts } from './git/merge-drafts';
 import { GitService } from './git/git-service';
 import { GitSetup } from './git/git-setup';
 import { registerGitHandlers } from './ipc/handlers/git';
@@ -335,7 +336,9 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
   registerSftpHandlers(ipc, { sftp });
   const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onChanged: (panelId) => send('git:changed', { panelId }) });
   const gitSetup = new GitSetup(gitRunner, (line) => send('git:cloneProgress', { line }));
-  const gitMerge = new GitMerge(gitRunner, (panelId) => gitPanels.location(panelId), (key, work) => gitPanels.exclusive(key, work));
+  const mergeDrafts = new MergeDrafts(join(config.dir, 'merge-drafts'));
+  void mergeDrafts.prune();
+  const gitMerge = new GitMerge(gitRunner, (panelId) => gitPanels.location(panelId), (key, work) => gitPanels.exclusive(key, work), mergeDrafts);
   registerGitHandlers(ipc, { git: gitPanels, merge: gitMerge, setup: gitSetup, inquiry: new GitInquiry(gitRunner, (panelId) => gitPanels.location(panelId)) });
   const releases = new ReleaseService({
     git: gitRunner,

@@ -61,7 +61,7 @@ const invoke = {
   'git:cancel': 1,
   'git:mergeRead': 1,
   'git:mergeSave': 1,
-  'git:mergeUnsaved': 1,
+  'git:mergeDraft': 1,
   'git:cleanList': 1,
   'git:init': 1,
   'git:clone': 1,
