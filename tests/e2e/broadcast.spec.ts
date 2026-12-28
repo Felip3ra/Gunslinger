@@ -18,7 +18,8 @@ function userData(hosts: object[] = [], commands: object[] = []): string {
 
 /** Texto de cada painel, na ordem em que foram abertos. */
 const texts = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __gunslingerDebug: { allText(): string[] } }).__gunslingerDebug.allText());
-const count = async (page: Page, needle: string): Promise<number> => (await texts(page)).filter((t) => t.includes(needle)).length;
+// Sem as quebras: num painel estreito, o texto procurado pode se partir entre duas linhas.
+const count = async (page: Page, needle: string): Promise<number> => (await texts(page)).filter((t) => t.replace(/\n/g, '').includes(needle)).length;
 
 async function threePanes(page: Page): Promise<void> {
   for (const n of [1, 2, 3]) {
