@@ -1,4 +1,5 @@
 import '@xterm/xterm/css/xterm.css';
+import '@fontsource-variable/geist';
 import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -81,7 +82,7 @@ async function bootstrap(): Promise<void> {
   wireSftpEvents();
   wireGitEvents();
   wireReleaseEvents();
-  applyUiColors(config.settings.appearance.ui);
+  applyUiColors(config.settings.appearance);
   useStore.setState({ plugins, update });
   api.on('update:changed', (status) => useStore.setState({ update: status }));
   terminals.setPluginHighlightRules(plugins.contributions.highlightRules);
@@ -96,7 +97,7 @@ async function bootstrap(): Promise<void> {
   api.on('config:changed', (snapshot) => {
     warnHighlightErrors(snapshot.settings);
     useStore.getState().setConfig(snapshot);
-    applyUiColors(snapshot.settings.appearance.ui);
+    applyUiColors(snapshot.settings.appearance);
     terminals.applySettings(snapshot.settings);
     const key = useStore.getState().activeKey;
     if (key) requestAnimationFrame(() => terminals.fit(key));

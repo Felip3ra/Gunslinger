@@ -11,6 +11,9 @@ files:
 extraResources:
   - from: resources/shell-integration
     to: shell-integration
+  # A licença da fonte da interface (OFL) precisa acompanhar a fonte.
+  - from: node_modules/@fontsource-variable/geist/LICENSE
+    to: licenses/Geist-OFL.txt
 # node-pty usa binários N-API pré-compilados (Windows e macOS); recompilar do zero falha (winpty).
 # No Linux não há pré-compilado: o `npm ci` compila o node-pty, e o binário N-API serve ao Electron.
 # windows-process-tree já é recompilado no postinstall.

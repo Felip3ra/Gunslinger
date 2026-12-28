@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { defaultSettings } from '@shared/model';
+import { defaultSettings, defaultUiColors, UI_DEFAULTS } from '@shared/model';
 import { ConfigStore, CURRENT_VERSION } from './config-store';
 
 let dir: string;
@@ -102,6 +102,29 @@ describe('ConfigStore', () => {
     expect(text).toContain('16');
     expect(await read('settings.json.bak')).toBe(original);
     expect(store.snapshot().settings.appearance.fontSize).toBe(16);
+  });
+
+  it('cores padrão antigas passam para as novas uma vez; as escolhidas ficam', async () => {
+    const original =
+      '{\n  // minhas cores\n  "version": 1,\n  "appearance": { "ui": { "bg": "#0D1117", "text": "#c9d1d9", "accent": "#ff8800" } }\n}\n';
+    await writeFile(join(dir, 'settings.json'), original);
+    const store = new ConfigStore(dir);
+    const snap = await store.load();
+    expect(snap.settings.appearance.ui).toEqual({ ...defaultUiColors, accent: '#ff8800' });
+    expect(snap.settings.appearance.uiDefaults).toBe(UI_DEFAULTS);
+    expect(await read('settings.json')).toContain('// minhas cores');
+    expect(await read('settings.json.bak')).toBe(original);
+
+    // Escolher depois uma cor do padrão antigo vale.
+    await store.updateSettings(['appearance', 'ui', 'bg'], '#0d1117');
+    expect((await new ConfigStore(dir).load()).settings.appearance.ui.bg).toBe('#0d1117');
+  });
+
+  it('settings.json inválido não é tocado pela troca de cores', async () => {
+    const original = JSON.stringify({ version: 1, appearance: { fontSize: 'x', ui: { bg: '#0d1117' } } });
+    await writeFile(join(dir, 'settings.json'), original);
+    expect((await new ConfigStore(dir).load()).readOnly.settings).toBe(true);
+    expect(await read('settings.json')).toBe(original);
   });
 
   it('updateSettings rejeita valor inválido sem gravar', async () => {

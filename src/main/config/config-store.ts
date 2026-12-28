@@ -35,6 +35,8 @@ import {
   type SaveResult,
   type Settings,
   type UiState,
+  UI_DEFAULTS,
+  upgradeUiColors,
 } from '@shared/model';
 import { writeFileAtomic } from './atomic-write';
 import { validateWithFallback } from './validate';
@@ -78,6 +80,10 @@ interface FileState {
 const hash = (text: string): string => createHash('sha1').update(text).digest('hex');
 const toJson = (value: unknown): string => JSON.stringify(value, null, 2) + '\n';
 const clone = <T>(value: T): T => structuredClone(value);
+
+/** Muda um valor no texto do arquivo, mantendo os comentários e o resto como estavam. */
+const setInText = (text: string, path: (string | number)[], value: unknown): string =>
+  applyEdits(text, modify(text, path, value, { formattingOptions: { insertSpaces: true, tabSize: 2, eol: '\n' } }));
 
 function lineOf(text: string, offset: number): number {
   let line = 1;
@@ -195,6 +201,21 @@ export class ConfigStore {
         readOnly: true,
       };
     }
+    const state = await this.parseFile(def, text);
+    return def.name === 'settings' && !state.readOnly ? this.upgradeColors(def, state) : state;
+  }
+
+  /** Cores padrão da versão anterior: troca no texto, mantendo os comentários (com .bak do anterior). */
+  private async upgradeColors(def: FileDef, state: FileState): Promise<FileState> {
+    if (state.text === null) return state;
+    // Lido do texto: no valor validado, a marca ausente já vem preenchida com o padrão.
+    const raw = parse(state.text) as { appearance?: { uiDefaults?: unknown } } | undefined;
+    if (raw?.appearance?.uiDefaults === UI_DEFAULTS) return state;
+    const colors = upgradeUiColors((state.value as Settings).appearance.ui);
+    if (!colors) return state;
+    let text = setInText(state.text, ['appearance', 'uiDefaults'], UI_DEFAULTS);
+    for (const [key, color] of Object.entries(colors)) text = setInText(text, ['appearance', 'ui', key], color);
+    await this.write(def.name, text, true);
     return this.parseFile(def, text);
   }
 
@@ -323,8 +344,9 @@ export class ConfigStore {
     if (blocked) return blocked;
     const file = this.files.get('settings')!;
     const text = file.text ?? toJson(defaultSettings);
-    const edits = modify(text, path, value, { formattingOptions: { insertSpaces: true, tabSize: 2, eol: '\n' } });
-    const newText = applyEdits(text, edits);
+    let newText = setInText(text, path, value);
+    // Cor escolhida pelo usuário: a troca das cores padrão não mexe mais nela.
+    if (path[0] === 'appearance' && path[1] === 'ui') newText = setInText(newText, ['appearance', 'uiDefaults'], UI_DEFAULTS);
     const next = await this.parseFile(FILES.settings, newText);
     if (next.readOnly) {
       return { ok: false, error: next.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') };

@@ -25,7 +25,7 @@ export function createMainWindow(): BrowserWindow {
     minWidth: 480,
     minHeight: 320,
     show: false,
-    backgroundColor: '#0d1117',
+    backgroundColor: '#0a0c10',
     title: 'Gunslinger',
     // Ícone da janela e da barra de tarefas (no instalado o .exe também o tem; em dev é o único).
     icon,

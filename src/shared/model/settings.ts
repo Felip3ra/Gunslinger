@@ -41,6 +41,21 @@ export const uiColorsSchema = z.object({
 export type UiColors = z.infer<typeof uiColorsSchema>;
 
 export const defaultUiColors: UiColors = {
+  bg: '#0a0c10',
+  bgElevated: '#111419',
+  bgHover: '#1e222a',
+  border: '#272b34',
+  text: '#e8eaee',
+  textMuted: '#9ba1ad',
+  accent: '#5b9dff',
+  danger: '#f8716b',
+  warning: '#e0a63a',
+  success: '#45c46b',
+};
+
+/** Aumenta quando `defaultUiColors` muda (ver `upgradeUiColors`). */
+export const UI_DEFAULTS = 2;
+const PREVIOUS_UI_COLORS: UiColors = {
   bg: '#0d1117',
   bgElevated: '#161b22',
   bgHover: '#1f2630',
@@ -52,6 +67,15 @@ export const defaultUiColors: UiColors = {
   warning: '#d29922',
   success: '#3fb950',
 };
+
+/**
+ * O settings.json guarda as cores padrão por extenso: as que ainda são as da versão anterior passam para as
+ * novas, e as escolhidas pelo usuário ficam. null se não há nada a trocar.
+ */
+export function upgradeUiColors(ui: UiColors): Partial<UiColors> | null {
+  const old = (Object.keys(PREVIOUS_UI_COLORS) as (keyof UiColors)[]).filter((k) => ui[k].toLowerCase() === PREVIOUS_UI_COLORS[k]);
+  return old.length > 0 ? Object.fromEntries(old.map((k) => [k, defaultUiColors[k]])) : null;
+}
 
 export const uiColorVars: Record<keyof UiColors, string> = {
   bg: '--bg',
@@ -160,6 +184,8 @@ export const settingsSchema = z.object({
     scrollback: z.number().int().min(0).max(1_000_000),
     theme: themeSchema,
     ui: uiColorsSchema,
+    /** Versão das cores padrão já aplicada a `ui`. */
+    uiDefaults: z.number().int().optional(),
     /** Paleta do seletor de cores (a mais nova primeiro). */
     palette: z.array(hexColor).max(PALETTE_MAX),
   }),
@@ -209,6 +235,7 @@ export const defaultSettings: Settings = {
     scrollback: 10_000,
     theme: defaultTheme,
     ui: defaultUiColors,
+    uiDefaults: UI_DEFAULTS,
     palette: DEFAULT_PALETTE,
   },
   editor: { command: 'code', args: ['-g', '{file}:{line}:{column}'] },

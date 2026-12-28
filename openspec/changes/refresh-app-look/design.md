@@ -1,0 +1,21 @@
+## Context
+São 71 componentes com uma folha de estilos (`styles.css`) e dez cores vindas das configurações, aplicadas como variáveis CSS.
+
+## Decisions
+### 1. Etapa 1 nos elementos, sem Tailwind
+O desenho do shadcn é aplicado a `button`, `input`, `select` e `textarea`, então as 71 telas mudam juntas sem reescrever nenhuma. Tailwind e Radix entram na etapa 2, com o primeiro componente que precisa deles.
+
+### 2. As cores continuam vindo das configurações
+Tudo deriva das dez cores com `color-mix`. O texto sobre o destaque (`--accent-text`) é claro ou escuro conforme a cor escolhida, para um destaque personalizado continuar legível.
+
+### 3. Destaque azul
+O âmbar do logo seria confundido com os avisos.
+
+### 4. Quem já usa o app
+O `settings.json` é criado com as cores padrão por extenso, então trocar só o padrão não mudaria nada para quem já usa. Ao abrir, cada cor igual ao padrão antigo passa para o novo, uma vez: `appearance.uiDefaults` registra que isso já foi feito, e escolher depois uma cor antiga vale. As outras cores não mudam. O texto do arquivo é editado no lugar, com os comentários, e o anterior fica em `.bak`. Aumentar `version` foi descartado: a versão anterior do app abriria todos os arquivos somente para leitura.
+
+### 5. Terminal
+As cores do terminal são outra configuração e não mudam. A margem do painel usa o fundo do terminal, para não aparecer uma moldura de outra cor.
+
+## Risks
+- Seletores de estado (`.on`, `.selected`) sobre botões sem fundo: conferidos por captura de tela das telas principais.

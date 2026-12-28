@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addToPalette, hexToRgb, parseColor, rgbToHex } from './colors';
+import { addToPalette, hexToRgb, parseColor, rgbToHex, textOn } from './colors';
 
 describe('cores', () => {
+  it('texto sobre uma cor: escuro nas claras, branco nas escuras', () => {
+    expect(['#ffffff', '#5b9dff', '#ffdd57'].map(textOn)).toEqual(['#0a0c10', '#0a0c10', '#0a0c10']);
+    expect(['#000000', '#1f3a8a', '#7c3aed'].map(textOn)).toEqual(['#ffffff', '#ffffff', '#ffffff']);
+  });
+
   it('aceita hexadecimal curto, longo, sem # e em maiúsculas', () => {
     expect(parseColor('#F80')).toBe('#ff8800');
     expect(parseColor('ff8800')).toBe('#ff8800');
