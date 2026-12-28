@@ -34,7 +34,7 @@ Requisitos de desenvolvimento: Node.js 22.12+, npm e, para recompilar `@vscode/w
 | Transmitir a digitação para todos os painéis | Ctrl+Shift+I |
 | Painel Git do repositório atual | Ctrl+Shift+G |
 
-Ctrl+W fecha o painel ativo (a aba fecha junto com o último painel); as divisórias entre painéis podem ser arrastadas. O menu ▾ ao lado do + abre uma aba com qualquer perfil. Ctrl+clique abre URLs no navegador e caminhos como `Program.cs(42,13)` ou `src/App.tsx:10:5` no editor.
+Ctrl+W fecha o painel ativo (a aba fecha junto com o último painel); as divisórias entre painéis podem ser arrastadas. A seta ao lado do + abre uma aba com qualquer perfil. Ctrl+clique abre URLs no navegador e caminhos como `Program.cs(42,13)` ou `src/App.tsx:10:5` no editor.
 
 > **Atenção, usuários de Bash/WSL:** Ctrl+W, Ctrl+T, Ctrl+P, Ctrl+F e Ctrl+B também são atalhos do readline (apagar palavra, trocar letras, histórico, mover o cursor). Por padrão o Gunslinger os usa para as ações acima. Para devolvê-los ao shell, troque-os em **Configurações → Atalhos** (por exemplo, Ctrl+Shift+W). A tela avisa quando uma combinação conflita com o readline.
 
@@ -47,8 +47,8 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 **Ctrl+Shift+G**, ou um clique na branch da barra de status, abre o repositório ao lado do terminal (Ctrl+clique: numa aba nova). Precisa do Git 2.25 ou mais novo.
 
 - **Grafo:** commits de todas as branches, com as alterações locais no topo. Um clique só mostra: mensagem, arquivos e diff. Duplo clique na etiqueta de uma branch troca para ela; o botão direito (ou Enter) cria uma branch ou tag naquele commit, leva a branch atual até ele, reverte ou copia para a branch atual. Ctrl+clique e Shift+clique marcam vários commits.
-- **Alterações locais:** prepare arquivos pelos botões, com Espaço ou arrastando entre os grupos, escreva a mensagem e faça o commit (Ctrl+Enter). Os hooks sempre rodam. Cada trecho do diff também pode ser preparado (**+ trecho**) ou descartado (↶) sozinho. **Corrigir o último** refaz o último commit com outra mensagem ou com o que faltou, e avisa se ele já estiver no remoto. Descartar pede confirmação; arquivos novos vão para a Lixeira.
-- **Branches, tags e remotos:** o botão ☰ mostra a lista. O botão direito renomeia, exclui, cria e envia tags; em **Remotos** você adiciona, renomeia, muda o endereço ou remove. Antes de excluir, o painel diz quantos commits só existem ali.
+- **Alterações locais:** prepare arquivos pelos botões, com Espaço ou arrastando entre os grupos, escreva a mensagem e faça o commit (Ctrl+Enter). Os hooks sempre rodam. Cada trecho do diff também pode ser preparado (**+ trecho**) ou descartado (seta de desfazer) sozinho. **Corrigir o último** refaz o último commit com outra mensagem ou com o que faltou, e avisa se ele já estiver no remoto. Descartar pede confirmação; arquivos novos vão para a Lixeira.
+- **Branches, tags e remotos:** o primeiro botão da barra mostra a lista. O botão direito renomeia, exclui, cria e envia tags; em **Remotos** você adiciona, renomeia, muda o endereço ou remove. Antes de excluir, o painel diz quantos commits só existem ali.
 - **Juntar branches:** arraste a etiqueta de uma branch sobre outra (ou use **Juntar com…** no botão direito). Soltar só abre a confirmação, com merge e rebase, qual branch muda e o desenho do antes e depois.
 - **Conflitos:** o painel mostra a operação, os arquivos que faltam e de quem é cada lado, pelo nome da branch ou do commit. **Resolver** abre os dois lados e o resultado: em cada conflito, aceite um lado, o outro ou os dois, ignore ou edite à mão. F8 e Shift+F8 vão ao próximo e ao anterior, e o arquivo só muda em **Concluir**. **Mostrar antes** traz o texto original, e **Refazer…** devolve o conflito de um arquivo já resolvido enquanto a operação está aberta. O que você não concluiu fica guardado na pasta de dados do app (com o texto do arquivo) e volta quando você reabrir. Também dá para ficar com um lado inteiro, editar no seu editor ou marcar como resolvido; depois, **Continuar**, **Pular** ou **Abortar**.
 - **Reorganizar commits** (rebase interativo): botão direito num commit, **Reorganizar daqui até…**. Cada commit é um cartão: arraste para entre outros dois para mudar a ordem, ou sobre outro para juntar; mude a mensagem ou remova. O resultado aparece ao lado, e nada muda até confirmar. Com merges no meio, use a linha de comando.
@@ -58,7 +58,7 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 - **Procurar o commit que quebrou** (bisect): escolha um commit que funcionava e um que não funciona. O painel diz qual testar e, a cada resposta, reduz os suspeitos até achar o culpado.
 - **Limpar arquivos:** em **Mais**, lista os arquivos novos e, se pedido, os ignorados, com o tamanho. Nada vem marcado, e o que você escolher vai para a Lixeira (no WSL, a exclusão é definitiva).
 - **Desfazer:** volta a última operação que mudou o histórico (merge, rebase, reset, revert, cópia, correção ou pull), enquanto a branch não mudar de novo e o painel estiver aberto. Não passa por cima de alterações locais, e o que nunca foi commitado e já foi descartado não volta.
-- **Stashes:** **Guardar…** tira as alterações da pasta; elas aparecem no grafo e na lista ☰, onde o botão direito retira, aplica ou exclui.
+- **Stashes:** **Guardar…** tira as alterações da pasta; elas aparecem no grafo e na lista de branches, onde o botão direito retira, aplica ou exclui.
 - **Remoto:** Buscar, Pull e Push só acontecem quando você pede. Se as branches divergiram, o painel pergunta entre merge e rebase. Depois de reescrever commits já enviados, o Push oferece forçar: lista o que sai do remoto e não envia nada se alguém tiver enviado algo depois da última busca. Senhas ficam com o gerenciador de credenciais do Git; o painel não pede nem guarda.
 - **Linha de comando:** abre um terminal na raiz do repositório para qualquer outro comando do Git, e o grafo acompanha. O botão direito num botão do painel mostra o comando que ele executa e permite só escrevê-lo no prompt.
 - **Registro:** o que o painel executou, com a saída.
@@ -120,17 +120,17 @@ Um painel de workspace também pode ser um host SSH ("SSH: <host>" no lugar do p
 
 A seção **Hosts** do painel lateral guarda os servidores. A conexão é feita pelo próprio app (biblioteca `ssh2`, sem depender do `ssh.exe`), e cada conexão é uma aba de terminal como as outras.
 
-- **Hosts e grupos:** **+** cadastra um host (nome, endereço DNS/IPv4/IPv6, porta, usuário, identidade ou chave, host de salto, keepalive, cor e tags); **⊞** cria um grupo. Grupos podem ficar dentro de grupos, e cada campo vazio do host herda do grupo mais próximo que o define (o formulário mostra a origem: "ops (herdado de Produção)").
-- **Conectar:** Enter ou clique duplo na linha, **▶**, ou **Conectar: <host>** na paleta. **◫**/**⊟** conectam dividindo o painel ativo. Dividir um painel SSH abre outro painel no mesmo servidor.
+- **Hosts e grupos:** **+** cadastra um host (nome, endereço DNS/IPv4/IPv6, porta, usuário, identidade ou chave, host de salto, keepalive, cor e tags); **Novo grupo** cria um grupo. Grupos podem ficar dentro de grupos, e cada campo vazio do host herda do grupo mais próximo que o define (o formulário mostra a origem: "ops (herdado de Produção)").
+- **Conectar:** Enter ou clique duplo na linha, o botão **Conectar**, ou **Conectar: <host>** na paleta. Os dois botões seguintes conectam dividindo o painel ativo. Dividir um painel SSH abre outro painel no mesmo servidor.
 - **Conexão rápida:** digite `usuário@endereço:porta` na busca de hosts. **Salvar host** cadastra depois.
 - **Autenticação:** chave configurada → agente SSH → senha salva → perguntas do servidor (keyboard-interactive, inclusive 2FA). O que faltar é pedido num diálogo; "Salvar no keychain" vem desmarcado e não aparece para códigos 2FA. Abas do mesmo host compartilham a conexão, então senha e código são pedidos uma vez.
 - **Host de salto (ProxyJump):** até 5 saltos, cada um verificado e autenticado com as próprias credenciais; ciclos são recusados ao salvar.
 - **Queda:** a aba mantém a saída e mostra "Conexão encerrada" com o motivo; **Reconectar** (ou Enter) abre uma sessão nova no mesmo painel. O app nunca reconecta sozinho.
-- **Importar do OpenSSH:** **⇩** na seção Hosts lê o `~/.ssh/config` (`Host`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`, `ServerAliveInterval`, `ForwardAgent`) e mostra a prévia; `Host *` vira padrão do grupo "Importados do OpenSSH" e o que não é suportado aparece como ignorado.
+- **Importar do OpenSSH:** o botão de importar na seção Hosts lê o `~/.ssh/config` (`Host`, `HostName`, `User`, `Port`, `IdentityFile`, `ProxyJump`, `ServerAliveInterval`, `ForwardAgent`) e mostra a prévia; `Host *` vira padrão do grupo "Importados do OpenSSH" e o que não é suportado aparece como ignorado.
 
-**Keychain** (🔑 na seção Hosts): chaves Ed25519, ECDSA e RSA (OpenSSH ou PEM) importadas como cópia cifrada, como referência ao arquivo ou coladas, ou **geradas** no app (Ed25519 ou RSA 4096, com frase-senha opcional), com **Copiar pública** e exportação; e **identidades** (usuário + senha e/ou chave) compartilhadas entre hosts. Senhas, frases-senha e chaves guardadas ficam cifradas pelo cofre do Windows (DPAPI) em `secrets.json` e nunca chegam à interface: o formulário mostra só "Senha salva", com Substituir e Apagar. Excluir uma chave ou identidade em uso lista quem a usa.
+**Keychain** (chave na seção Hosts): chaves Ed25519, ECDSA e RSA (OpenSSH ou PEM) importadas como cópia cifrada, como referência ao arquivo ou coladas, ou **geradas** no app (Ed25519 ou RSA 4096, com frase-senha opcional), com **Copiar pública** e exportação; e **identidades** (usuário + senha e/ou chave) compartilhadas entre hosts. Senhas, frases-senha e chaves guardadas ficam cifradas pelo cofre do Windows (DPAPI) em `secrets.json` e nunca chegam à interface: o formulário mostra só "Senha salva", com Substituir e Apagar. Excluir uma chave ou identidade em uso lista quem a usa.
 
-**Túneis** (⇄ na seção Hosts): encaminham portas pela conexão SSH, sem precisar de uma aba aberta. **Local** abre uma porta desta máquina para um serviço visto pelo servidor (um banco interno, por exemplo), **Remoto** faz o caminho contrário e **SOCKS** abre um proxy. Cada regra pode ligar junto com a aba do host. Por padrão só esta máquina alcança a porta; expor na rede pede confirmação. Porta ocupada mostra qual processo a usa.
+**Túneis** (setas na seção Hosts): encaminham portas pela conexão SSH, sem precisar de uma aba aberta. **Local** abre uma porta desta máquina para um serviço visto pelo servidor (um banco interno, por exemplo), **Remoto** faz o caminho contrário e **SOCKS** abre um proxy. Cada regra pode ligar junto com a aba do host. Por padrão só esta máquina alcança a porta; expor na rede pede confirmação. Porta ocupada mostra qual processo a usa.
 
 **Arquivos (SFTP):** botão direito no host > **Abrir SFTP**, **SFTP: <host>** na paleta ou **Abrir SFTP** na barra de status de uma aba SSH, que usa a mesma conexão sem pedir a senha de novo. O painel tem uma coluna para cada lado. Arraste entre elas ou do Explorer para enviar. As transferências vão para uma fila (3 por vez), com cancelar e **Tentar de novo**, que retoma de onde parou. Nada é substituído sem perguntar. **Editar** abre o arquivo no seu editor e, a cada vez que você salva, pergunta antes de enviar. Exclusões locais vão para a Lixeira; as do servidor são definitivas.
 
@@ -138,9 +138,9 @@ A seção **Hosts** do painel lateral guarda os servidores. A conexão é feita 
 
 ## Abas como administrador
 
-No menu ▾ de nova aba, o botão **🛡 Admin** ao lado de PowerShell, CMD e Git Bash abre o shell elevado (também na paleta: "Nova aba como administrador"). A confirmação é sempre o UAC do Windows.
+No menu da seta de nova aba, o botão **Admin** ao lado de PowerShell, CMD e Git Bash abre o shell elevado (também na paleta: "Nova aba como administrador"). A confirmação é sempre o UAC do Windows.
 
-- Com o **sudo do Windows em modo inline** (Windows 11 24H2+: Configurações > Sistema > Para desenvolvedores > Habilitar sudo, ou `sudo config --enable normal` como administrador) ou com o **gsudo** instalado, a aba elevada fica dentro do Gunslinger, marcada com 🛡.
+- Com o **sudo do Windows em modo inline** (Windows 11 24H2+: Configurações > Sistema > Para desenvolvedores > Habilitar sudo, ou `sudo config --enable normal` como administrador) ou com o **gsudo** instalado, a aba elevada fica dentro do Gunslinger, marcada com um escudo.
 - Sem nenhum dos dois, o shell elevado abre numa janela separada do Windows.
 
 ## Plugins
@@ -212,7 +212,7 @@ Editor padrão: VS Code (`code -g {file}:{line}:{column}`). Para outro editor:
 
 - Variáveis no formato `{nome}` são pedidas antes de executar, com pré-visualização do comando final. `{{` e `}}` geram chaves literais, e trechos como `{ $_.Name }` do PowerShell não viram variáveis.
 - **Executar** envia o comando com Enter; **Inserir** só digita o texto no prompt. Nada é executado sem uma dessas ações.
-- Projetos (botão ◆ no painel) podem ser .NET, Node.js ou os dois. Para .NET, o app sugere `--project` e `--startup-project` e oferece os comandos de migrations; para Node, lista os scripts de cada `package.json` (inclusive em subpastas) usando o gerenciador detectado pelo campo `packageManager` ou pelo arquivo de lock (npm, yarn, pnpm ou bun).
+- Projetos (botão **Projetos** no painel) podem ser .NET, Node.js ou os dois. Para .NET, o app sugere `--project` e `--startup-project` e oferece os comandos de migrations; para Node, lista os scripts de cada `package.json` (inclusive em subpastas) usando o gerenciador detectado pelo campo `packageManager` ou pelo arquivo de lock (npm, yarn, pnpm ou bun).
 - Perfis customizados aceitam um ícone embutido ou uma imagem `.png`, `.ico` ou `.svg` (até 256 KB), escolhida em **Escolher imagem…**.
 - Projetos .NET com `Properties/launchSettings.json` ganham o grupo **Perfis de execução**: cada perfil do tipo Project vira `dotnet run` e `dotnet watch run` com `--launch-profile` (URLs e variáveis na descrição).
 - **Importar/Exportar** (paleta) troca comandos, perfis customizados, projetos e hosts SSH em JSON, com prévia e resolução de conflitos. Hosts levam junto grupos, saltos e identidades, mas nunca senhas, frases-senha nem chaves guardadas no keychain (chaves por arquivo vão como referência ao caminho).

@@ -185,3 +185,6 @@ footer .wrap { display: flex; justify-content: space-between; align-items: cente
 
 .card-wide { grid-column: 1 / -1; }
 .tag-new { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #f59a2e26; color: var(--accent); font-size: 12px; font-weight: 600; vertical-align: middle; }
+
+/* Ícones do app no meio do texto. */
+svg.i { width: 1em; height: 1em; vertical-align: -0.12em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

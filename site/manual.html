@@ -16,6 +16,25 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Os mesmos ícones do app (Lucide, licença ISC). -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></symbol>
+    <symbol id="i-projetos" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2"></path><path d="M8 10v4"></path><path d="M12 10v2"></path><path d="M16 10v6"></path></symbol>
+    <symbol id="i-executar" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></symbol>
+    <symbol id="i-inserir" viewBox="0 0 24 24"><path d="M12 20h-1a2 2 0 0 1-2-2 2 2 0 0 1-2 2H6"></path><path d="M13 8h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7"></path><path d="M5 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h1"></path><path d="M6 4h1a2 2 0 0 1 2 2 2 2 0 0 1 2-2h1"></path><path d="M9 6v12"></path></symbol>
+    <symbol id="i-editar" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></symbol>
+    <symbol id="i-duplicar" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></symbol>
+    <symbol id="i-excluir" viewBox="0 0 24 24"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></symbol>
+    <symbol id="i-reanalisar" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></symbol>
+    <symbol id="i-paineis" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M12 3v18"></path></symbol>
+    <symbol id="i-abaixo" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 12h18"></path></symbol>
+    <symbol id="i-branches" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path></symbol>
+    <symbol id="i-grupo" viewBox="0 0 24 24"><path d="M12 10v6"></path><path d="M9 13h6"></path><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></symbol>
+    <symbol id="i-importar" viewBox="0 0 24 24"><path d="M12 3v12"></path><path d="m8 11 4 4 4-4"></path><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"></path></symbol>
+    <symbol id="i-chave" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></symbol>
+    <symbol id="i-tuneis" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></symbol>
+    <symbol id="i-admin" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></symbol>
+  </svg>
   <nav>
     <div class="wrap">
       <a class="brand" href="/"><img src="logo-64.png" alt="" />Gunslinger</a>
@@ -82,10 +101,10 @@
       <h2 id="primeiros-passos">Primeiros passos</h2>
       <p>Cinco minutos para deixar o app pronto para um repositório:</p>
       <ol>
-        <li><strong>Abra o app.</strong> A primeira aba usa o perfil padrão. O menu <strong>▾</strong> ao lado do <strong>+</strong> lista os outros shells encontrados na máquina.</li>
-        <li><strong>Cadastre o projeto.</strong> No painel lateral, clique em <strong>◆</strong> (Projetos) → <strong>Novo projeto</strong> e escolha a pasta do repositório. O app detecta .NET e Node sozinho.</li>
+        <li><strong>Abra o app.</strong> A primeira aba usa o perfil padrão. O menu <strong><svg class="i" role="img" aria-label="Escolher perfil"><use href="#i-menu"/></svg></strong> ao lado do <strong>+</strong> lista os outros shells encontrados na máquina.</li>
+        <li><strong>Cadastre o projeto.</strong> No painel lateral, clique em <strong><svg class="i" role="img" aria-label="Projetos"><use href="#i-projetos"/></svg></strong> (Projetos) → <strong>Novo projeto</strong> e escolha a pasta do repositório. O app detecta .NET e Node sozinho.</li>
         <li><strong>Abra o projeto.</strong> Em Projetos, clique em <strong>Abrir</strong>. Uma aba nasce na raiz do repositório e o painel lateral passa a mostrar os comandos dele: EF Core, perfis de execução e scripts do <code>package.json</code>.</li>
-        <li><strong>Rode algo.</strong> Passe o mouse sobre um comando e clique em <strong>▶</strong>, ou aperte <kbd>Ctrl</kbd>+<kbd>P</kbd> e digite parte do nome.</li>
+        <li><strong>Rode algo.</strong> Passe o mouse sobre um comando e clique em <strong><svg class="i" role="img" aria-label="Executar"><use href="#i-executar"/></svg></strong>, ou aperte <kbd>Ctrl</kbd>+<kbd>P</kbd> e digite parte do nome.</li>
         <li><strong>Guarde o arranjo.</strong> Divida a aba (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd>), deixe cada painel onde você quer e use <strong>Salvar abas como workspace</strong> na paleta. Amanhã, <strong>Abrir workspace</strong> recria tudo.</li>
       </ol>
 
@@ -93,7 +112,7 @@
       <table>
         <thead><tr><th>Área</th><th>O que tem</th></tr></thead>
         <tbody>
-          <tr><td>Barra de abas (topo)</td><td>Uma aba por terminal, <strong>+</strong> para nova aba, <strong>▾</strong> para escolher o perfil e a engrenagem das configurações à direita.</td></tr>
+          <tr><td>Barra de abas (topo)</td><td>Uma aba por terminal, <strong>+</strong> para nova aba, <strong><svg class="i" role="img" aria-label="Escolher perfil"><use href="#i-menu"/></svg></strong> para escolher o perfil e a engrenagem das configurações à direita.</td></tr>
           <tr><td>Painel lateral (esquerda)</td><td>Filtro, o projeto aberto com seus comandos, a seção <strong>Hosts</strong> (SSH) e os comandos salvos, por categoria. <kbd>Ctrl</kbd>+<kbd>B</kbd> mostra e esconde; arraste a borda direita para mudar a largura.</td></tr>
           <tr><td>Terminal (centro)</td><td>Um ou mais painéis. O painel com foco tem a borda destacada.</td></tr>
           <tr><td>Barra de status (rodapé)</td><td>Shell, projeto, pasta atual, branch do Git e versões do Node e do .NET.</td></tr>
@@ -135,15 +154,15 @@
 
       <h2 id="abas">Abas e painéis</h2>
       <ul>
-        <li>O <strong>+</strong> abre uma aba com o perfil padrão; o menu <strong>▾</strong> ao lado abre qualquer perfil detectado (PowerShell, PowerShell 7, CMD, Git Bash, distribuições do WSL) ou customizado.</li>
-        <li>Divida a aba em painéis com os atalhos acima; arraste as divisórias para redimensionar. Ctrl+W fecha o painel ativo, e a aba fecha junto com o último. A aba mostra <strong>▦2</strong> quando tem dois painéis.</li>
+        <li>O <strong>+</strong> abre uma aba com o perfil padrão; o menu <strong><svg class="i" role="img" aria-label="Escolher perfil"><use href="#i-menu"/></svg></strong> ao lado abre qualquer perfil detectado (PowerShell, PowerShell 7, CMD, Git Bash, distribuições do WSL) ou customizado.</li>
+        <li>Divida a aba em painéis com os atalhos acima; arraste as divisórias para redimensionar. Ctrl+W fecha o painel ativo, e a aba fecha junto com o último. A aba mostra <strong><svg class="i" role="img" aria-label="Painéis"><use href="#i-paineis"/></svg>2</strong> quando tem dois painéis.</li>
         <li>O botão do meio do mouse sobre a aba fecha a aba. Com muitas abas, elas encolhem e a roda do mouse percorre a barra.</li>
         <li>Um ponto amarelo na aba indica alterações não commitadas no repositório daquela pasta.</li>
         <li>Ao fechar o app com comandos rodando, ele pergunta antes e encerra a árvore de processos de cada aba (nada fica órfão).</li>
       </ul>
       <figure class="shot">
         <a href="img/perfis-menu.webp" target="_blank" rel="noopener" title="Abrir em tamanho real"><img src="img/perfis-menu.webp" width="1440" height="900" loading="lazy" alt="Menu de perfis aberto ao lado do botão de nova aba" /></a>
-        <figcaption>Menu ▾: os shells detectados, cada um com a opção de abrir como administrador.</figcaption>
+        <figcaption>Menu <svg class="i" role="img" aria-label="Escolher perfil"><use href="#i-menu"/></svg>: os shells detectados, cada um com a opção de abrir como administrador.</figcaption>
       </figure>
       <h3>Perfis de shell</h3>
       <p>Em <strong>Configurações → Perfis de shell</strong> ficam os perfis detectados (com cor e a opção <strong>Ocultar</strong>, que tira o perfil do menu) e os seus. <strong>+ Perfil customizado</strong> pede nome, executável, argumentos (um por linha), pasta inicial, cor e ícone.</p>
@@ -197,8 +216,8 @@
       <ul>
         <li><strong>Grafo:</strong> um clique num commit mostra a mensagem, os arquivos e o diff. Duplo clique na etiqueta de uma branch troca para ela. O botão direito tem as demais ações.</li>
         <li><strong>Commit:</strong> prepare arquivos inteiros ou só um trecho do diff, escreva a mensagem e use <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. <strong>Corrigir o último</strong> refaz o último commit.</li>
-        <li><strong>Remoto:</strong> <strong>Buscar</strong>, <strong>Pull</strong> e <strong>Push</strong> só acontecem quando você pede.</li>
-        <li><strong>Guardar…</strong> põe as alterações num stash, que aparece no grafo e na lista ☰.</li>
+        <li><strong>Remoto:</strong> <strong>Buscar</strong>, <strong>Pull</strong> e <strong>Push</strong> só acontecem quando você pede. Com o painel dividido, os botões da barra mostram só o ícone; passe o mouse para ver o nome.</li>
+        <li><strong>Guardar…</strong> põe as alterações num stash, que aparece no grafo e na lista <svg class="i" role="img" aria-label="Branches"><use href="#i-branches"/></svg>.</li>
       </ul>
       <h3>Juntar e reorganizar</h3>
       <ul>
@@ -212,7 +231,7 @@
         <li><strong>Investigar</strong> pesquisa por mensagem, autor, arquivo ou conteúdo, e mostra o reflog, de onde dá para recuperar commits perdidos. No diff, <strong>Histórico</strong> e <strong>Autoria</strong> contam a história do arquivo.</li>
         <li><strong>Mais → Procurar o commit que quebrou:</strong> escolha um commit que funcionava e um que não funciona; o painel diz qual testar até achar o culpado (bisect).</li>
         <li><strong>Mais → Limpar arquivos</strong> lista os arquivos novos e, se pedido, os ignorados, com o tamanho. Nada vem marcado, e o que você escolher vai para a Lixeira (no WSL, a exclusão é definitiva).</li>
-        <li><strong>Worktrees e submódulos</strong> ficam na lista ☰. <strong>Clonar repositório Git</strong> está na paleta, e numa pasta sem repositório o painel oferece iniciar um.</li>
+        <li><strong>Worktrees e submódulos</strong> ficam na lista <svg class="i" role="img" aria-label="Branches"><use href="#i-branches"/></svg>. <strong>Clonar repositório Git</strong> está na paleta, e numa pasta sem repositório o painel oferece iniciar um.</li>
       </ul>
       <div class="note"><p>Tudo o que apaga ou reescreve pede confirmação e mostra o comando. O botão direito num botão do painel permite só escrever o comando no prompt, e <strong>Linha de comando</strong> abre um terminal no repositório para qualquer outro comando do Git. Senhas ficam com o gerenciador de credenciais do Git: o painel não pede nem guarda.</p></div>
 
@@ -271,10 +290,10 @@ dotnet ef database update {migration} --connection "{conexao}"</code></pre>
       </figure>
       <h3>Executar</h3>
       <ul>
-        <li>Passe o mouse sobre a linha (ou selecione-a): <strong>▶</strong> executa e <strong>⤓</strong> só escreve o comando no terminal, sem Enter, para você revisar ou completar.</li>
+        <li>Passe o mouse sobre a linha (ou selecione-a): <strong><svg class="i" role="img" aria-label="Executar"><use href="#i-executar"/></svg></strong> executa e <strong><svg class="i" role="img" aria-label="Inserir"><use href="#i-inserir"/></svg></strong> só escreve o comando no terminal, sem Enter, para você revisar ou completar.</li>
         <li>Com a linha em foco, <kbd>Enter</kbd> executa e <kbd>Shift</kbd>+<kbd>Enter</kbd> insere.</li>
         <li>Clicar na linha só seleciona: nenhum comando salvo roda sem uma ação explícita.</li>
-        <li><strong>✎</strong> edita, <strong>⧉</strong> duplica e <strong>🗑</strong> exclui. O ✎ ao lado do nome da categoria renomeia a categoria inteira.</li>
+        <li><strong><svg class="i" role="img" aria-label="Editar"><use href="#i-editar"/></svg></strong> edita, <strong><svg class="i" role="img" aria-label="Duplicar"><use href="#i-duplicar"/></svg></strong> duplica e <strong><svg class="i" role="img" aria-label="Excluir"><use href="#i-excluir"/></svg></strong> exclui. O <svg class="i" role="img" aria-label="Editar"><use href="#i-editar"/></svg> ao lado do nome da categoria renomeia a categoria inteira.</li>
         <li><strong>Filtrar comandos</strong>, no topo do painel, busca por nome, texto do comando, categoria e descrição.</li>
       </ul>
       <p>Se o comando tem variáveis, o app pede os valores e mostra o comando final antes de enviar:</p>
@@ -323,7 +342,7 @@ dotnet ef database update {migration} --connection "{conexao}"</code></pre>
       <h2 id="projetos">Projetos .NET e Node</h2>
       <h3>Cadastrar</h3>
       <ol>
-        <li>Clique em <strong>◆</strong> no painel lateral (ou <strong>Gerenciar projetos</strong> na paleta) → <strong>Novo projeto</strong>.</li>
+        <li>Clique em <strong><svg class="i" role="img" aria-label="Projetos"><use href="#i-projetos"/></svg></strong> no painel lateral (ou <strong>Gerenciar projetos</strong> na paleta) → <strong>Novo projeto</strong>.</li>
         <li>Escolha a <strong>pasta raiz</strong> do repositório e dê um nome ao projeto.</li>
         <li>Confira o que o app detectou: os tipos (.NET, Node), o projeto das migrations (<code>--project</code>) e o de startup (<code>--startup-project</code>), e o gerenciador de pacotes de cada <code>package.json</code>. Troque o que não estiver certo.</li>
         <li>Opcional: escolha o <strong>shell padrão</strong> do projeto e defina <strong>variáveis do projeto</strong>, que preenchem sozinhas as variáveis de mesmo nome nos comandos.</li>
@@ -345,7 +364,7 @@ dotnet ef database update {migration} --connection "{conexao}"</code></pre>
           <li>Depois, <strong>Atualizar banco</strong> na mesma lista.</li>
         </ol>
       </div>
-      <p>O botão <strong>↻</strong> (Reanalisar projeto) ao lado do nome do projeto relê os arquivos (útil depois de criar um script novo no <code>package.json</code> ou um perfil no <code>launchSettings.json</code>).</p>
+      <p>O botão <strong><svg class="i" role="img" aria-label="Reanalisar projeto"><use href="#i-reanalisar"/></svg></strong> (Reanalisar projeto) ao lado do nome do projeto relê os arquivos (útil depois de criar um script novo no <code>package.json</code> ou um perfil no <code>launchSettings.json</code>).</p>
 
       <h2 id="testes">Executor de testes</h2>
       <p>Com um projeto aberto, <strong>Executor de testes</strong> (paleta) lista os projetos de teste .NET (xUnit, NUnit, MSTest) e os pacotes Node com Vitest ou Jest.</p>
@@ -428,7 +447,7 @@ Pagamentos__UrlBase=https://hml.pagamentos.example</code></pre>
       <h3>Cadastrar</h3>
       <ul>
         <li><strong>+</strong> cadastra um host: nome, endereço (nome DNS, IPv4 ou IPv6), porta, usuário, identidade ou chave, host de salto, keepalive, cor e tags.</li>
-        <li><strong>⊞</strong> cria um <strong>grupo</strong>. Grupos podem ficar dentro de grupos e definir porta, usuário, identidade, chave, host de salto, keepalive e encaminhamento do agente.</li>
+        <li><strong><svg class="i" role="img" aria-label="Novo grupo"><use href="#i-grupo"/></svg></strong> cria um <strong>grupo</strong>. Grupos podem ficar dentro de grupos e definir porta, usuário, identidade, chave, host de salto, keepalive e encaminhamento do agente.</li>
         <li>Um campo vazio no host <strong>herda</strong> do grupo mais próximo, e o formulário mostra de onde vem o valor.</li>
       </ul>
       <figure class="shot">
@@ -446,16 +465,16 @@ Pagamentos__UrlBase=https://hml.pagamentos.example</code></pre>
       </div>
       <h3>Conectar</h3>
       <ul>
-        <li><kbd>Enter</kbd> ou clique duplo na linha do host, o botão <strong>▶</strong>, ou <strong>Conectar: …</strong> na paleta.</li>
-        <li><strong>◫</strong> e <strong>⊟</strong> conectam dividindo o painel ativo à direita ou abaixo. Dividir um painel SSH abre outro painel no mesmo servidor.</li>
+        <li><kbd>Enter</kbd> ou clique duplo na linha do host, o botão <strong><svg class="i" role="img" aria-label="Executar"><use href="#i-executar"/></svg></strong>, ou <strong>Conectar: …</strong> na paleta.</li>
+        <li><strong><svg class="i" role="img" aria-label="Dividir à direita"><use href="#i-paineis"/></svg></strong> e <strong><svg class="i" role="img" aria-label="Dividir abaixo"><use href="#i-abaixo"/></svg></strong> conectam dividindo o painel ativo à direita ou abaixo. Dividir um painel SSH abre outro painel no mesmo servidor.</li>
         <li><strong>Conexão rápida:</strong> digite <code>usuário@endereço:porta</code> na busca de hosts (por exemplo, <code>deploy@10.0.0.12:2222</code>) e escolha <strong>Conectar</strong>, sem cadastrar. <strong>Salvar host</strong> abre o formulário já preenchido.</li>
-        <li>✎ edita, ⧉ duplica (a cópia usa a mesma identidade e chave) e 🗑 exclui. Excluir um host usado como salto avisa quem perde o salto; excluir um grupo com hosts pergunta se eles sobem para o grupo acima ou são excluídos junto.</li>
+        <li><svg class="i" role="img" aria-label="Editar"><use href="#i-editar"/></svg> edita, <svg class="i" role="img" aria-label="Duplicar"><use href="#i-duplicar"/></svg> duplica (a cópia usa a mesma identidade e chave) e <svg class="i" role="img" aria-label="Excluir"><use href="#i-excluir"/></svg> exclui. Excluir um host usado como salto avisa quem perde o salto; excluir um grupo com hosts pergunta se eles sobem para o grupo acima ou são excluídos junto.</li>
       </ul>
       <p><strong>Ao conectar</strong>, a aba mostra a etapa (conectando, verificando o servidor, autenticando). A autenticação tenta, nesta ordem, a chave configurada, o agente SSH, a senha salva e as perguntas do servidor (keyboard-interactive, inclusive código 2FA). O que faltar é pedido num diálogo; <strong>Salvar no keychain</strong> vem desmarcado e não aparece para códigos 2FA. Várias abas do mesmo host compartilham uma conexão, então a senha e o código são pedidos uma vez só.</p>
       <p><strong>Host de salto:</strong> o salto pode ser outro host ou um grupo, e pode ter o próprio salto (até 5). Cada salto passa pela verificação do servidor e usa as próprias credenciais. Saltos em ciclo são recusados ao salvar.</p>
       <p><strong>Queda e reconexão:</strong> se a conexão cair (por exemplo, o servidor parou de responder ao keepalive), a saída fica na tela com “Conexão encerrada” e o motivo. <strong>Reconectar</strong> (ou <kbd>Enter</kbd>) abre uma sessão nova no mesmo painel; o app nunca reconecta sozinho. Se a conexão falhar, a aba mostra a mensagem com <strong>Tentar de novo</strong> e <strong>Editar host</strong>.</p>
       <h3>Importar do OpenSSH</h3>
-      <p>O <strong>⇩</strong> da seção Hosts (ou <strong>Importar hosts do ~/.ssh/config</strong> na paleta) lê <code>Host</code>, <code>HostName</code>, <code>User</code>, <code>Port</code>, <code>IdentityFile</code>, <code>ProxyJump</code>, <code>ServerAliveInterval</code> e <code>ForwardAgent</code> e mostra a prévia antes de gravar. Por exemplo, este trecho:</p>
+      <p>O <strong><svg class="i" role="img" aria-label="Importar"><use href="#i-importar"/></svg></strong> da seção Hosts (ou <strong>Importar hosts do ~/.ssh/config</strong> na paleta) lê <code>Host</code>, <code>HostName</code>, <code>User</code>, <code>Port</code>, <code>IdentityFile</code>, <code>ProxyJump</code>, <code>ServerAliveInterval</code> e <code>ForwardAgent</code> e mostra a prévia antes de gravar. Por exemplo, este trecho:</p>
       <pre><code>Host bastion
   HostName bastion.loja.example
   User ops
@@ -468,7 +487,7 @@ Host banco
       <p>vira dois hosts no grupo “Importados do OpenSSH”, com “banco” usando “bastion” como salto e a chave referenciada no keychain. Os valores de <code>Host *</code> viram o padrão do grupo. O que não for suportado (<code>Match</code>, <code>Include</code>, curingas, outras diretivas) aparece na prévia como “não será importado”.</p>
 
       <h2 id="keychain">Keychain</h2>
-      <p>O <strong>🔑</strong> da seção Hosts (ou <strong>Keychain</strong> na paleta) guarda chaves e identidades.</p>
+      <p>O <strong><svg class="i" role="img" aria-label="Keychain"><use href="#i-chave"/></svg></strong> da seção Hosts (ou <strong>Keychain</strong> na paleta) guarda chaves e identidades.</p>
       <ul>
         <li><strong>Chaves:</strong> importe um arquivo (guardando uma cópia cifrada ou usando o arquivo do disco a cada conexão), cole o texto da chave ou <strong>gere</strong> uma nova (Ed25519, recomendado, ou RSA 4096, com frase-senha opcional). Aceita Ed25519, ECDSA e RSA nos formatos OpenSSH e PEM. Cada chave mostra o tipo e o fingerprint SHA256.</li>
         <li><strong>Identidades:</strong> um usuário com senha e/ou chave. Hosts e grupos que usam a identidade recebem a troca de senha de uma vez.</li>
@@ -491,7 +510,7 @@ Host banco
       <p>O <strong>agente SSH</strong> é configurado em <strong>Configurações → SSH e hosts conhecidos</strong>: OpenSSH do Windows (serviço <code>ssh-agent</code>, o padrão), Pageant ou nenhum. O encaminhamento do agente fica desligado por padrão e é ligado por host ou por grupo.</p>
 
       <h2 id="tuneis">Túneis</h2>
-      <p>O <strong>⇄</strong> da seção Hosts encaminha portas pela conexão SSH, sem precisar de uma aba aberta.</p>
+      <p>O <strong><svg class="i" role="img" aria-label="Túneis"><use href="#i-tuneis"/></svg></strong> da seção Hosts encaminha portas pela conexão SSH, sem precisar de uma aba aberta.</p>
       <ul>
         <li><strong>Local:</strong> abre uma porta desta máquina para um serviço que o servidor enxerga, como um banco interno.</li>
         <li><strong>Remoto:</strong> faz o caminho contrário.</li>
@@ -523,14 +542,14 @@ Host banco
       <p>Em <strong>Configurações → SSH e hosts conhecidos</strong> ficam a lista (com busca e exclusão), o agente, o keepalive padrão (30 s; 0 desliga) e o tempo limite de conexão (20 s). <strong>Importar ~/.ssh/known_hosts</strong> traz as chaves que o OpenSSH já conhece, inclusive as com nome em hash.</p>
 
       <h2 id="admin">Abas como administrador</h2>
-      <p>No menu ▾, o botão <strong>🛡 Admin</strong> ao lado de PowerShell, CMD e Git Bash abre o shell elevado (também na paleta: “Nova aba como administrador: …”). A confirmação é sempre o UAC do Windows.</p>
+      <p>No menu <svg class="i" role="img" aria-label="Escolher perfil"><use href="#i-menu"/></svg>, o botão <strong><svg class="i" role="img" aria-label="Administrador"><use href="#i-admin"/></svg> Admin</strong> ao lado de PowerShell, CMD e Git Bash abre o shell elevado (também na paleta: “Nova aba como administrador: …”). A confirmação é sempre o UAC do Windows.</p>
       <ul>
-        <li>Com o <strong>sudo do Windows em modo inline</strong> (Windows 11 24H2+) ou o <strong>gsudo</strong>, a aba elevada fica dentro do app, marcada com 🛡 na aba e “Administrador” na barra de status.</li>
+        <li>Com o <strong>sudo do Windows em modo inline</strong> (Windows 11 24H2+) ou o <strong>gsudo</strong>, a aba elevada fica dentro do app, marcada com <svg class="i" role="img" aria-label="Administrador"><use href="#i-admin"/></svg> na aba e “Administrador” na barra de status.</li>
         <li>Sem nenhum dos dois, o shell elevado abre numa janela separada.</li>
       </ul>
 
       <h2 id="status">Barra de status</h2>
-      <p>Da esquerda para a direita: o shell, o ambiente (se houver), o projeto (◆), a pasta atual, a branch do Git (com ● quando há alterações) e, à direita, as versões do Node e do .NET <em>da pasta atual</em> (respeitando o <code>global.json</code> e os shims do Volta). Com o <code>fnm</code> por sessão, o PowerShell e o Bash informam a versão do Node da aba.</p>
+      <p>Da esquerda para a direita: o shell, o ambiente (se houver), o projeto (<svg class="i" role="img" aria-label="Projetos"><use href="#i-projetos"/></svg>), a pasta atual, a branch do Git (com ● quando há alterações) e, à direita, as versões do Node e do .NET <em>da pasta atual</em> (respeitando o <code>global.json</code> e os shims do Volta). Com o <code>fnm</code> por sessão, o PowerShell e o Bash informam a versão do Node da aba.</p>
       <p>Quando um instalador ou o <code>setx</code> muda as variáveis de ambiente, o app recarrega o ambiente sozinho; para mudanças que não avisam o Windows, use <strong>Recarregar ambiente</strong> na paleta. Abas abertas antes da mudança mostram “ambiente desatualizado · Reiniciar aba”.</p>
       <p>Numa aba SSH, a barra mostra <code>usuário@endereço:porta</code> e se a conexão está ativa, no lugar de projeto, pasta, Git e versões (que são da sua máquina, não do servidor).</p>
 

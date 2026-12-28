@@ -12,4 +12,4 @@
 - [x] 3.1 Barra lateral, abas e barra de status
 - [x] 3.2 Painel Git, editor de conflitos e Nova release
 - [x] 3.3 SFTP, hosts, testes e Docker
-- [ ] 3.4 Imagens do site e do manual (na publicação: o site mostra a versão disponível para baixar)
+- [x] 3.4 Imagens do site e do manual (na publicação: o site mostra a versão disponível para baixar)

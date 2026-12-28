@@ -20,6 +20,11 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Os mesmos ícones do app (Lucide, licença ISC). -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></symbol>
+    <symbol id="i-admin" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></symbol>
+  </svg>
   <nav>
     <div class="wrap">
       <a class="brand" href="#"><img src="logo-64.png" alt="" />Gunslinger</a>
@@ -171,7 +176,7 @@
       <details><summary>O app executa comandos sozinho?</summary><p>Não. Nenhum comando salvo, script ou comando inicial de workspace é enviado ao terminal sem uma ação sua (clique, Enter ou confirmação).</p></details>
       <details><summary>Funciona com meu prompt do oh-my-posh ou starship?</summary><p>Sim. A integração com o shell envolve o seu prompt sem alterar o <code>$PROFILE</code>, o <code>.bashrc</code> nem nenhum outro arquivo seu.</p></details>
       <details><summary>Ctrl+W e Ctrl+T conflitam com o Bash?</summary><p>Por padrão eles são atalhos do app (fechar e abrir aba). Em Configurações → Atalhos você troca qualquer combinação, e a tela avisa quando uma delas conflita com o readline.</p></details>
-      <details><summary>Como abro um terminal como administrador?</summary><p>No menu ▾ de nova aba, use 🛡 Admin. Com o sudo do Windows (modo inline) ou o gsudo, a aba elevada fica dentro do app; sem eles, abre numa janela separada. A confirmação é sempre o UAC do Windows.</p></details>
+      <details><summary>Como abro um terminal como administrador?</summary><p>No menu <svg class="i" role="img" aria-label="Escolher perfil"><use href="#i-menu"/></svg> de nova aba, use <svg class="i" role="img" aria-label="Administrador"><use href="#i-admin"/></svg> Admin. Com o sudo do Windows (modo inline) ou o gsudo, a aba elevada fica dentro do app; sem eles, abre numa janela separada. A confirmação é sempre o UAC do Windows.</p></details>
       <details data-winonly><summary>Tem versão para macOS ou Linux?</summary><p>A versão publicada é só para Windows. As de Linux e macOS já são geradas a partir do mesmo código e entram na seção de download quando forem publicadas. No Windows, o WSL roda normalmente dentro do app.</p></details>
       <details data-multi hidden><summary>Tem versão para macOS ou Linux?</summary><p>Sim. No Linux há AppImage e <code>.deb</code> (64 bits); no macOS, <code>.dmg</code> para Apple Silicon e Intel. Os shells são os do sistema (zsh, bash, fish e o PowerShell, se instalado), com o mesmo rastreamento de pasta e de comandos no zsh e no bash. Ficam só no Windows: abas como administrador, CMD, Git Bash e WSL, a pergunta sobre processos que continuam rodando fora da aba e o recarregamento automático do ambiente. Veja as diferenças no <a href="manual.html#plataformas">manual</a>.</p></details>
       <details><summary>Por que o Windows mostra um aviso ao instalar?</summary><p>O instalador ainda não tem assinatura digital, então o SmartScreen alerta na primeira execução. Clique em “Mais informações” e depois em “Executar assim mesmo”.</p></details>
