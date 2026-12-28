@@ -19,7 +19,7 @@ export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): 
   const testing = run.partial && assembled && !finished && !failure;
   const skipped = run.steps.filter((s) => s.state === 'skipped');
   const pushed = run.steps.some((s) => s.kind === 'push' && s.state === 'done');
-  const missing = run.partial && !folder && run.steps[0]!.state === 'done';
+  const missing = (run.partial || run.apart) && !folder && run.steps[0]!.state === 'done';
   const locked = busy || running;
   return (
     <>
@@ -82,7 +82,7 @@ export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): 
           </div>
           {folder && (
             <label>
-              <input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} /> Remover a pasta {run.path} <small>a branch {run.branch} continua</small>
+              <input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} /> Remover a pasta {run.path} <small>{run.apart ? `enquanto ela existir, ${run.branch} não abre em outra pasta` : `a branch ${run.branch} continua`}</small>
             </label>
           )}
         </section>

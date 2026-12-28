@@ -3,7 +3,7 @@ import type { GitSource } from '@shared/git/actions';
 import { choose, relatedCommits, toggleMerge } from '@shared/release/selection';
 import type { ReleaseCommit, ReleaseDraft, ReleaseView } from '@shared/release/types';
 import { shortHash } from '../../git';
-import { bringFrom, changeDraft, startFrom, type Assembly } from '../../release';
+import { bringFrom, changeDraft, releaseFrom, startFrom, type Assembly } from '../../release';
 
 const WARNINGS_SHOWN = 5;
 export interface PageProps {
@@ -51,6 +51,30 @@ function Column({ title, commits, testId }: { title: string; commits: readonly R
 }
 
 const keyOf = (s: GitSource): string => `${s.kind}:${s.name}`;
+
+function Base({ view: { branch, current, branches } }: { view: ReleaseView }): JSX.Element | null {
+  if (branches.length < 2 && branch === current) return null;
+  return (
+    <>
+      <label className="field">
+        <span>Branch da release</span>
+        <select value={branch ?? ''} data-testid="release-base" onChange={(e) => void releaseFrom(e.target.value)}>
+          {branches.map((b) => (
+            <option key={b} value={b}>
+              {b}
+              {b === current && ' (aberta agora)'}
+            </option>
+          ))}
+        </select>
+      </label>
+      {branch !== current && (
+        <p className="release-hint" data-testid="release-apart">
+          {current ? `Você continua em ${current}` : 'Sua pasta continua como está'}: se for preciso mudar arquivos de {branch}, isso é feito em uma pasta separada.
+        </p>
+      )}
+    </>
+  );
+}
 
 function Source({ view }: { view: ReleaseView }): JSX.Element | null {
   const { sources, source, hint, branch } = view;
@@ -101,8 +125,9 @@ export function CommitsPage({ view, draft, assembly: { selection } }: PageProps)
   const joins = view.source && included.some((c) => c.incoming);
   return (
     <>
+      <Base view={view} />
       <Source view={view} />
-      <p>Marque o que entra no código desta release. {partial ? <strong>Release parcial: só os marcados, sobre {view.last?.tag ?? 'o ponto de partida'}, em uma pasta separada.</strong> : joins ? `Com tudo marcado, ${view.source!.name} é juntada em ${view.branch}, e a release sai dela.` : 'Com tudo marcado, ela sai da branch atual como está.'}</p>
+      <p>Marque o que entra no código desta release. {partial ? <strong>Release parcial: só os marcados, sobre {view.last?.tag ?? 'o ponto de partida'}, em uma pasta separada.</strong> : joins ? `Com tudo marcado, ${view.source!.name} é juntada em ${view.branch}, e a release sai dela.` : `Com tudo marcado, ela sai de ${view.branch} como está.`}</p>
       {!view.last && (
         <label className="field">
           <span>Ponto de partida (nenhuma versão foi lançada ainda)</span>

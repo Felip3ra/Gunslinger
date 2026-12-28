@@ -113,7 +113,7 @@ export const invokeSchemas = {
   'git:init': z.object({ cwd: filePath }),
   'git:clone': gitCloneSchema,
   'git:cancelClone': z.undefined(),
-  'release:view': z.object({ cwd: filePath, start: gitHashSchema.nullable(), source: gitSourceSchema.nullable().optional() }),
+  'release:view': z.object({ cwd: filePath, start: gitHashSchema.nullable(), source: gitSourceSchema.nullable().optional(), branch: gitSourceSchema.shape.name.nullable().optional() }),
   'release:save': z.object({ cwd: filePath, draft: releaseDraftSchema.nullable() }),
   'release:check': z.object({ cwd: filePath, request: releaseRequestSchema }),
   'release:start': z.object({ cwd: filePath, request: releaseRequestSchema, draft: releaseDraftSchema, seen: releaseSeenSchema }),

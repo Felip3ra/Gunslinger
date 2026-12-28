@@ -8,18 +8,31 @@ import { integrationSources, sameSource, sourcesOf } from '@shared/release/sourc
 import type { LastVersion, ReleaseCommit, SourceHint, VersionFile } from '@shared/release/types';
 import { lastVersion } from '@shared/release/version';
 import type { GitRunner } from '../git/git-runner';
-import { readDeclared, VERSION_FILES } from './project-version';
+import { declaredVersion, isVersionFile, readDeclared, VERSION_FILES } from './project-version';
 
 /** Contando os que vieram por merges. */
 const MAX_COMMITS = 2000;
 const TIMEOUT_MS = 90_000;
+const MAX_FILES = 200;
+const READS_AT_ONCE = 8;
 const LOG = ['--no-show-signature', '--no-color', '--encoding=UTF-8'];
 
 export type RepoStatus = Omit<GitRepoStatus, 'ongoing' | 'remotes'>;
+/** Branch que será lançada. */
+export interface ChosenBranch {
+  /** null: nenhuma está aberta nem foi escolhida. */
+  branch: string | null;
+  head: string | null;
+  upstream: string | null;
+  /** É a que está aberta: os arquivos dela são os da pasta. */
+  current: boolean;
+}
 export interface RepoData {
   root: string;
   name: string;
   status: RepoStatus;
+  chosen: ChosenBranch;
+  branches: string[];
   last: LastVersion | null;
   tags: string[];
   commits: ReleaseCommit[];
@@ -57,29 +70,52 @@ export class ReleaseReader {
     return parseStatus(await this.text(cwd, ['status', '--porcelain=v2', '--branch', '-z']));
   }
 
-  async read(root: string, start: string | null, from: GitSource | null): Promise<RepoData> {
-    const [status, refs, remotes, listed] = await Promise.all([
+  async read(root: string, start: string | null, from: GitSource | null, branch: string | null): Promise<RepoData> {
+    const [status, refs, remotes] = await Promise.all([
       this.status(root),
       this.text(root, ['for-each-ref', `--format=${REFS_FORMAT}`, 'refs/tags', 'refs/heads', 'refs/remotes']),
       this.text(root, ['remote']),
-      this.text(root, ['ls-files', '-z', '--', ...VERSION_FILES]),
     ]);
     const all = parseRefs(refs);
     const tags = all.filter((r) => r.kind === 'tag');
-    const sources = sourcesOf(all, status.branch);
+    const locals = all.filter((r) => r.kind === 'branch');
+    const other = branch !== status.branch && locals.find((r) => r.name === branch);
+    const chosen: ChosenBranch = other ? { branch: other.name, head: other.hash, upstream: other.upstream ?? null, current: false } : { branch: status.branch, head: status.head, upstream: status.upstream, current: true };
+    const { head } = chosen;
+    const sources = sourcesOf(all, chosen.branch);
     const source = this.find(all, sources, from);
     const last = lastVersion(tags);
     const since = last ? null : start;
-    const [own, brought] = await Promise.all([
-      status.head ? this.history(root, status.head, last?.hash ?? null, since) : { commits: [], truncated: false },
-      status.head && source ? this.incoming(root, status.head, source.hash, last?.hash ?? null, since) : { commits: [], truncated: false },
+    const [files, own, brought] = await Promise.all([
+      chosen.current ? this.filesHere(root) : this.filesAt(root, head!),
+      head ? this.history(root, head, last?.hash ?? null, since) : { commits: [], truncated: false },
+      head && source ? this.incoming(root, head, source.hash, last?.hash ?? null, since) : { commits: [], truncated: false },
     ]);
+    return { root, name: basename(root) || root, status, chosen, branches: locals.map((r) => r.name), last, tags: tags.map((t) => t.name), commits: [...own.commits, ...brought.commits], truncated: own.truncated || brought.truncated, files, remotes: remotes.split(/\r?\n/).filter(Boolean), sources, source };
+  }
+
+  private async filesHere(root: string): Promise<VersionFile[]> {
+    const listed = await this.text(root, ['ls-files', '-z', '--', ...VERSION_FILES]);
     const files: VersionFile[] = [];
-    for (const path of listed.split('\0').filter(Boolean).slice(0, 200)) {
+    for (const path of listed.split('\0').filter(Boolean).slice(0, MAX_FILES)) {
       const version = await readDeclared(root, path);
       if (version) files.push({ path, version });
     }
-    return { root, name: basename(root) || root, status, last, tags: tags.map((t) => t.name), commits: [...own.commits, ...brought.commits], truncated: own.truncated || brought.truncated, files, remotes: remotes.split(/\r?\n/).filter(Boolean), sources, source };
+    return files;
+  }
+
+  /** Os de uma branch que não está aberta. */
+  private async filesAt(root: string, commit: string): Promise<VersionFile[]> {
+    const paths = (await this.text(root, ['ls-tree', '-r', '-z', '--name-only', '--full-tree', commit])).split('\0').filter(isVersionFile).slice(0, MAX_FILES);
+    const files: VersionFile[] = [];
+    for (let i = 0; i < paths.length; i += READS_AT_ONCE) {
+      const read = await Promise.all(paths.slice(i, i + READS_AT_ONCE).map(async (path) => ({ path, content: await this.fileAt(root, commit, path) })));
+      for (const { path, content } of read) {
+        const version = content && declaredVersion(path, content);
+        if (version) files.push({ path, version });
+      }
+    }
+    return files;
   }
 
   private find(refs: readonly GitRef[], sources: readonly GitSource[], from: GitSource | null): RepoData['source'] {
@@ -89,9 +125,9 @@ export class ReleaseReader {
   }
 
   /** A branch de integração com mais commits que faltam na principal. */
-  async hint(root: string, { status, sources, remotes }: Pick<RepoData, 'status' | 'sources' | 'remotes'>): Promise<SourceHint | null> {
+  async hint(root: string, { chosen, sources, remotes }: Pick<RepoData, 'chosen' | 'sources' | 'remotes'>): Promise<SourceHint | null> {
     const found = await Promise.all(
-      integrationSources(sources, status.branch, remotes).map(async (s) => ({ ...s, commits: Number(await this.text(root, ['rev-list', '--count', '--no-merges', '--cherry-pick', '--right-only', `${status.head}...${sourceRef(s)}`, '--'])) })),
+      integrationSources(sources, chosen.branch, remotes).map(async (s) => ({ ...s, commits: Number(await this.text(root, ['rev-list', '--count', '--no-merges', '--cherry-pick', '--right-only', `${chosen.head}...${sourceRef(s)}`, '--'])) })),
     );
     // Empate fica com a local, que vem antes.
     return found.filter((s) => s.commits > 0).sort((a, b) => b.commits - a.commits)[0] ?? null;

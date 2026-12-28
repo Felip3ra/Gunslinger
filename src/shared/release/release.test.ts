@@ -62,9 +62,9 @@ describe('outra branch', () => {
   });
 
   it('montagem salva por uma versão anterior do app continua válida', () => {
-    const { source, ...old } = newDraft({ commits: [], remotes: [] });
-    expect(source).toBeNull();
-    expect(releaseDraftSchema.parse(old)).toEqual({ ...old, source: null });
+    const { source, branch, ...old } = newDraft({ commits: [], remotes: [] });
+    expect([source, branch]).toEqual([null, null]);
+    expect(releaseDraftSchema.parse(old)).toEqual({ ...old, source: null, branch: null });
   });
 });
 
@@ -156,7 +156,7 @@ describe('notas', () => {
 });
 
 describe('etapas', () => {
-  const base: StepsInput = { version: '1.4.1', tag: 'v1.4.1', partial: true, target: 'tag', remote: 'origin', branch: 'release/1.4.1', remoteBranch: 'release/1.4.1', path: 'C:\\loja-release-1.4.1', base: 'v1.4.0', copies: [commit(1, 'fix: a'), commit(2, 'Merge b', [], [])], merge: null, files: ['package.json'] };
+  const base: StepsInput = { version: '1.4.1', tag: 'v1.4.1', partial: true, apart: false, target: 'tag', remote: 'origin', branch: 'release/1.4.1', remoteBranch: 'release/1.4.1', path: 'C:\\loja-release-1.4.1', base: 'v1.4.0', copies: [commit(1, 'fix: a'), commit(2, 'Merge b', [], [])], merge: null, files: ['package.json'] };
 
   it('parcial com tag: tudo local antes, e só o envio sai do computador', () => {
     const steps = planSteps(base);
@@ -165,6 +165,12 @@ describe('etapas', () => {
     expect(steps[2]!.command).toContain('-m 1');
     expect(steps[5]!.command).toBe('git push --atomic origin release/1.4.1:refs/heads/release/1.4.1 refs/tags/v1.4.1');
     expect(steps.some((s) => s.command.includes('--force'))).toBe(false);
+  });
+
+  it('completa de uma branch que não está aberta: abre a branch em uma pasta, sem criar outra', () => {
+    const steps = planSteps({ ...base, partial: false, apart: true, target: 'prepare', branch: 'main' });
+    expect(steps.map((s) => s.kind)).toEqual(['branch', 'version']);
+    expect(steps[0]!.command).toMatch(/^git worktree add \S+ main$/);
   });
 
   it('completa e só preparar: nem cópia, nem tag, nem envio', () => {

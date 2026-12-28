@@ -229,3 +229,41 @@ test('na main, a develop é sugerida, juntada e lançada; cancelar desfaz o merg
   expect(git(repo, 'rev-parse', 'HEAD')).toBe(head);
   expect(git(repo, 'tag')).toBe('v1.4.0');
 });
+
+test('lançar a main estando na develop: a branch aberta e as alterações não mudam', async () => {
+  commit('fix: só na main', 'main.txt', 'x\n');
+  git(repo, 'switch', '-q', '-c', 'develop', 'v1.4.0');
+  commit('feat: pagamento por Pix', 'pix.txt', 'pix\n');
+  writeFileSync(join(repo, 'total.txt'), 'mexendo\n');
+  const page = await openWindow();
+  const chosen = page.getByTestId('release-base');
+  await expect(chosen).toHaveValue('develop');
+  await expect(page.getByTestId('release-apart')).toHaveCount(0);
+  await chosen.selectOption('main');
+  await expect(page.getByTestId('release-from')).toContainText('main');
+  await expect(page.getByTestId('release-apart')).toContainText('Você continua em develop');
+  await expect(page.getByTestId('release-included')).toContainText('só na main');
+  await expect(page.getByTestId('release-included')).not.toContainText('Pix');
+  await expect(page.getByTestId('release-notice')).toHaveCount(0);
+  await button(page, 'Incluir').click();
+  await expect(page.getByTestId('release-included')).toContainText('(2)');
+
+  // A escolha volta ao reabrir a janela.
+  await page.keyboard.press('Escape');
+  await reopen(page);
+  await expect(chosen).toHaveValue('main');
+  await expect(page.getByTestId('release-included')).toContainText('(2)');
+
+  await toFinish(page);
+  await page.getByRole('radio', { name: /Criar a tag v1\.5\.0/ }).check();
+  await expect(page.getByTestId('release-local')).toContainText('Abrir main em uma pasta separada');
+  await page.getByTestId('release-start-button').click();
+  await expect(page.getByTestId('release-finished')).toContainText('A tag v1.5.0 foi criada', { timeout: 20_000 });
+  expect(git(repo, 'rev-parse', 'v1.5.0^{commit}')).toBe(git(repo, 'rev-parse', 'main'));
+  expect(existsSync(join(base, 'loja-release-1.5.0', 'pix.txt'))).toBe(true);
+  await button(page, 'Concluir').click();
+  await expect(page.getByTestId('release')).toHaveCount(0);
+  expect(existsSync(join(base, 'loja-release-1.5.0'))).toBe(false);
+  expect(git(repo, 'branch', '--show-current')).toBe('develop');
+  expect(git(repo, 'status', '--porcelain')).toBe('M total.txt');
+});

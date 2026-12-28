@@ -152,7 +152,7 @@ export interface InvokeMap {
   'git:clone': { req: CloneRequest; res: GitSetupResult };
   'git:cancelClone': { req: void; res: void };
   /** `start`: sem versão anterior, o commit que conta como já lançado (null: o salvo na montagem). */
-  'release:view': { req: { cwd: string; start: string | null; source?: GitSource | null }; res: ReleaseViewResult };
+  'release:view': { req: { cwd: string; start: string | null; source?: GitSource | null; branch?: string | null }; res: ReleaseViewResult };
   /** null descarta a montagem. */
   'release:save': { req: { cwd: string; draft: ReleaseDraft | null }; res: void };
   'release:check': { req: { cwd: string; request: ReleaseRequest }; res: ReleaseCheck };

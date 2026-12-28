@@ -30,6 +30,12 @@
 - [x] 3a.3 Campo, sugestão e origem de cada commit na janela, com e2e
 - [x] 3a.4 README e manual do site (quando a versão sair)
 
+## 3b. Branch da release
+
+- [x] 3b.1 Leitura e montagem a partir de uma branch que não está aberta, em pasta separada, com testes de conflito, cancelar, envio e branch aberta em outra pasta
+- [x] 3b.2 Campo "Branch da release" na janela, com e2e
+- [ ] 3b.3 Manual do site (quando a versão sair)
+
 ## 4. Etapa 2: GitHub
 
 - [ ] 4.1 `gh`: disponibilidade, login e repositório do remoto (HTTPS e SSH), com testes por um `gh` falso

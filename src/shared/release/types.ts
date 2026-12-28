@@ -44,6 +44,8 @@ export type ReleaseTarget = 'prepare' | 'tag';
 
 /** O que a pessoa montou e ainda não confirmou. */
 export interface ReleaseDraft {
+  /** Branch que será lançada; null: a que estiver aberta. */
+  branch: string | null;
   /** Sem nenhuma versão lançada: commit que conta como já lançado; null começa do primeiro. */
   start: string | null;
   /** Outra branch cujos commits também entram na lista. */
@@ -66,6 +68,7 @@ export interface ReleaseDraft {
 
 /** O que se quer lançar; o main confere tudo de novo com o repositório. */
 export interface ReleaseRequest {
+  branch: string | null;
   start: string | null;
   source: GitSource | null;
   opened: string[];
@@ -83,6 +86,8 @@ export interface ReleaseSeen {
   last: string | null;
   /** Commit da branch trazida. */
   source: string | null;
+  /** A branch aberta era outra: a release usa uma pasta separada. */
+  apart: boolean;
 }
 
 export type ReleaseStepKind = 'branch' | 'merge' | 'copy' | 'version' | 'tag' | 'push';
@@ -104,6 +109,8 @@ export interface ReleaseRun {
   version: string;
   tag: string;
   partial: boolean;
+  /** Completa, mas de uma branch que não está aberta: feita em uma pasta separada. */
+  apart: boolean;
   target: ReleaseTarget;
   remote: string | null;
   /** Branch que recebe a release e onde ela está. */
@@ -129,7 +136,7 @@ export interface ReleaseRunView extends ReleaseRun {
   /** Tudo que é local está pronto; falta a tag e o envio (ou nada). */
   assembled: boolean;
   finished: boolean;
-  /** Estado da pasta da release parcial; null se ela não existe (mais). */
+  /** Estado da pasta separada; null se ela não existe (mais). */
   folder: { head: string; dirty: number; extra: number } | null;
   merge: ReleaseMerge | null;
 }
@@ -149,7 +156,12 @@ export interface SourceHint extends GitSource {
 export interface ReleaseView {
   root: string;
   name: string;
+  /** A que será lançada. */
   branch: string | null;
+  /** A que está aberta. */
+  current: string | null;
+  /** Todas as locais. */
+  branches: string[];
   head: string;
   last: LastVersion | null;
   /** Nomes de todas as tags. */
@@ -177,7 +189,7 @@ export interface ReleaseCheck {
   warnings: string[];
   steps: ReleaseStep[];
   partial: boolean;
-  /** Pasta da release parcial. */
+  /** Pasta onde a release é montada. */
   path: string;
   seen: ReleaseSeen;
 }

@@ -3,7 +3,7 @@ import type { IpcRegistry } from '../registry';
 
 /** Janela "Nova release". */
 export function registerReleaseHandlers(ipc: IpcRegistry, { release }: { release: ReleaseService }): void {
-  ipc.handle('release:view', ({ cwd, start, source }) => release.view(cwd, start, source));
+  ipc.handle('release:view', ({ cwd, start, source, branch }) => release.view(cwd, start, source, branch));
   ipc.handle('release:save', ({ cwd, draft }) => release.saveDraft(cwd, draft));
   ipc.handle('release:check', ({ cwd, request }) => release.check(cwd, request));
   ipc.handle('release:start', ({ cwd, request, draft, seen }) => release.start(cwd, request, draft, seen));

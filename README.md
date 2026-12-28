@@ -75,7 +75,9 @@ No painel Git, **Mais > Nova release…** (ou **Nova release do repositório atu
 3. **Notas:** arraste, reescreva ou tire itens. Os commits não mudam.
 4. **Conferir:** só preparar ou criar a tag, com ou sem envio a um remoto. As etapas aparecem com os comandos antes de qualquer mudança.
 
-**Commits de outra branch:** em **Trazer commits de**, escolha por exemplo a `develop` para lançar pela `main` o que ainda não chegou nela. Na branch principal, o app avisa quando a `develop` (ou outra branch de integração conhecida) tem commits faltando. Com tudo marcado, a release começa juntando a branch na atual com um merge; se você cancelar antes do envio, o merge é desfeito, a não ser que já haja outros commits depois dele. Com só alguns marcados, é uma release parcial, e nenhuma das duas branches muda.
+**Branch da release:** começa na que está aberta e pode ser qualquer outra branch local. Escolher outra não troca a sua: se a release precisar mudar arquivos dela (o merge ou o número da versão), isso é feito em uma pasta ao lado da sua, que você remove ao concluir.
+
+**Commits de outra branch:** em **Trazer commits de**, escolha por exemplo a `develop` para lançar pela `main` o que ainda não chegou nela. Na branch principal, o app avisa quando a `develop` (ou outra branch de integração conhecida) tem commits faltando. Com tudo marcado, a release começa juntando essa branch na da release com um merge; se você cancelar antes do envio, o merge é desfeito, a não ser que já haja outros commits depois dele. Com só alguns marcados, é uma release parcial, e nenhuma das duas branches muda.
 
 A release parcial é montada na branch `release/<versão>`, em uma pasta ao lado da sua, então seu trabalho atual não muda. Ela para depois de montada, para você testar antes da tag. Conflitos são resolvidos no painel Git, e **Cancelar a release** apaga só o que ela criou. A montagem fica salva se você fechar o app.
 

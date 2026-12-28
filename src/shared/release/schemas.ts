@@ -9,8 +9,10 @@ const files = z.array(gitPathSchema).max(200);
 const text = z.string().max(200_000);
 /** Arquivos gravados antes de existir a escolha não têm o campo. */
 const source = gitSourceSchema.nullable().default(null);
+const branch = gitSourceSchema.shape.name.nullable().default(null);
 
 export const releaseDraftSchema: z.ZodType<ReleaseDraft> = z.object({
+  branch,
   start: gitHashSchema.nullable(),
   source,
   opened: hashes,
@@ -24,8 +26,8 @@ export const releaseDraftSchema: z.ZodType<ReleaseDraft> = z.object({
   remote,
 });
 
-export const releaseRequestSchema: z.ZodType<ReleaseRequest> = z.object({ start: gitHashSchema.nullable(), source, opened: hashes, selected: hashes, version: z.string().min(1).max(100), files, notes: text, target, remote });
-export const releaseSeenSchema: z.ZodType<ReleaseSeen> = z.object({ head: gitHashSchema, last: gitHashSchema.nullable(), source: gitHashSchema.nullable() });
+export const releaseRequestSchema: z.ZodType<ReleaseRequest> = z.object({ branch, start: gitHashSchema.nullable(), source, opened: hashes, selected: hashes, version: z.string().min(1).max(100), files, notes: text, target, remote });
+export const releaseSeenSchema: z.ZodType<ReleaseSeen> = z.object({ head: gitHashSchema, last: gitHashSchema.nullable(), source: gitHashSchema.nullable(), apart: z.boolean() });
 
 const step: z.ZodType<ReleaseStep> = z.object({
   id: z.string(),
@@ -40,6 +42,7 @@ const run: z.ZodType<ReleaseRun> = z.object({
   version: z.string(),
   tag: z.string(),
   partial: z.boolean(),
+  apart: z.boolean().default(false),
   target,
   remote,
   branch: z.string(),
