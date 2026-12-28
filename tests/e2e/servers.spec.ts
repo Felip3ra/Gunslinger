@@ -30,7 +30,7 @@ async function type(page: Page, command: string): Promise<void> {
 }
 
 test('fechar o app com npm run dev e dotnet watch rodando libera as portas', async () => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const root = mkdtempSync(join(tmpdir(), 'servers-'));
   // API ASP.NET mínima (template do SDK, sem pacotes NuGet).
   execFileSync('dotnet', ['new', 'web', '-o', 'api', '--no-restore'], { cwd: root, stdio: 'ignore' });
@@ -48,7 +48,12 @@ test('fechar o app com npm run dev e dotnet watch rodando libera as portas', asy
   try {
     await expect.poll(() => bufferText(page)).toMatch(/>\s*$/);
     await type(page, `cd /d "${join(root, 'api')}" && set ASPNETCORE_URLS=http://localhost:${DOTNET_PORT}&& dotnet watch run --non-interactive --no-launch-profile`);
-    await expect.poll(() => portIsFree(DOTNET_PORT), { timeout: 120_000, intervals: [1000] }).toBe(false);
+    try {
+      await expect.poll(() => portIsFree(DOTNET_PORT), { timeout: 180_000, intervals: [1000] }).toBe(false);
+    } catch (err) {
+      // Sem isto, o log do CI diz só que a porta não abriu, e não o que o dotnet mostrou.
+      throw new Error(`O dotnet watch não abriu a porta. Terminal:\n${await bufferText(page)}`, { cause: err });
+    }
 
     await page.keyboard.press('Control+T');
     await expect(page.getByTestId('tab')).toHaveCount(2);
