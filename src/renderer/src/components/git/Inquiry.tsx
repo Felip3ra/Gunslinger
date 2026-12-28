@@ -4,7 +4,7 @@ import { api } from '../../api';
 import { copyText, errorText, selectRow, shortHash } from '../../git';
 import { replay } from '../../git-history';
 import { useStore } from '../../store';
-import type { GitView } from '../../store/git-slice';
+import type { GitInquiryView } from '../../store/git-slice';
 import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { useVirtualRows } from './use-virtual';
 
@@ -20,7 +20,7 @@ const BY = [
 ] as const;
 type Search = Extract<GitQuery, { kind: 'search' }>;
 
-const show = (tabKey: string, view: GitView | null): void => useStore.getState().updateGit(tabKey, { view });
+const show = (tabKey: string, view: GitInquiryView | null): void => useStore.getState().updateGit(tabKey, { view });
 
 /** Resposta mais recente do main; a de um pedido anterior é descartada. */
 function useAnswer<T>(ask: () => Promise<T>, deps: unknown[]): T | { ok: false; message: string } | null {
@@ -204,7 +204,7 @@ function Blame({ tabKey, path, hash }: { tabKey: string; path: string; hash: str
 }
 
 /** Investigação, no lugar do grafo: pesquisa, reflog, histórico de um arquivo e autoria. */
-export function Inquiry({ tabKey, view }: { tabKey: string; view: GitView }): JSX.Element {
+export function Inquiry({ tabKey, view }: { tabKey: string; view: GitInquiryView }): JSX.Element {
   const tab = (kind: 'search' | 'reflog', label: string): JSX.Element => (
     <button className="small" aria-pressed={view.kind === kind} onClick={() => show(tabKey, { kind })}>
       {label}

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { GitAction } from './actions';
 import type { GitQuery } from './inquiry';
 import type { CloneRequest } from './repos';
+import type { MergeDraft } from './merge';
 import type { GitDiffTarget } from './types';
 
 /** Relativo à raiz: sem byte nulo, sem sair da pasta e sem ser absoluto. O main ainda confere com o status. */
@@ -43,6 +44,7 @@ export const gitActionSchema: z.ZodType<GitAction> = z.discriminatedUnion('type'
   z.object({ type: z.enum(['stashApply', 'stashPop', 'stashDrop']), hash: gitHashSchema }),
   z.object({ type: z.literal('takeSide'), path: gitPathSchema, side: z.enum(['ours', 'theirs']), remove: z.boolean() }),
   z.object({ type: z.literal('markResolved'), paths }),
+  z.object({ type: z.literal('redoConflict'), path: gitPathSchema }),
   z.object({ type: z.enum(['continueOp', 'skipOp', 'abortOp']), op: z.enum(['merge', 'rebase', 'cherryPick', 'revert']) }),
   z.object({ type: z.literal('merge'), into: branch, intoHash: gitHashSchema, source, hash: gitHashSchema }),
   z.object({ type: z.literal('rebase'), branch, branchHash: gitHashSchema, onto: source, hash: gitHashSchema }),
@@ -84,3 +86,14 @@ export const gitDiffTargetSchema: z.ZodType<GitDiffTarget> = z.discriminatedUnio
   z.object({ kind: z.literal('local'), group: z.enum(['conflict', 'staged', 'unstaged', 'untracked']), path: gitPathSchema }),
   z.object({ kind: z.literal('commit'), hash: gitHashSchema, path: gitPathSchema }),
 ]);
+
+const position = z.number().int().min(0);
+export const mergeDraftSchema: z.ZodType<MergeDraft> = z
+  .object({
+    id: z.string().regex(/^[0-9a-f]{64}$/),
+    from: z.enum(['fresh', 'current']),
+    text: z.string().max(8 * 1024 * 1024),
+    ranges: z.array(z.object({ from: position, to: position, choice: z.enum(['ours', 'theirs', 'oursFirst', 'theirsFirst', 'ignored', 'edited']).nullable() })).max(100_000),
+  })
+  .refine(({ text, ranges }) => ranges.every((r) => r.from <= r.to && r.to <= text.length), 'trechos fora do texto');
+export const mergeDraftFileSchema = z.object({ version: z.literal(1), path: gitPathSchema, draft: mergeDraftSchema });

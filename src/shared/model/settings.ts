@@ -108,6 +108,7 @@ export const actionIds = [
   'sftp.open',
   'pane.broadcastToggle',
   'git.openPanel',
+  'release.new',
 ] as const;
 export type ActionId = (typeof actionIds)[number];
 
@@ -146,6 +147,7 @@ export const defaultKeybindings: Record<ActionId, string | null> = {
   'sftp.open': null,
   'pane.broadcastToggle': 'Ctrl+Shift+I',
   'git.openPanel': 'Ctrl+Shift+G',
+  'release.new': null,
 };
 
 export const settingsSchema = z.object({

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { GitAction } from '@shared/git/actions';
 import { LOCAL_ROW } from '@shared/git/graph';
 import { MIN_GIT_VERSION } from '@shared/git/types';
 import { cancelGit, connectGit, copyText, insertCommand, isNetwork, openCommandLine, pull, pushAction, refreshGit, runGit, setScope, shortHash } from '../../git';
 import { push, stashAndRetry, undoLast, UNDO_NAMES } from '../../git-history';
 import { askClone, initRepo } from '../../git-repos';
+import { openRelease } from '../../release';
 import { hasModalOpen, useStore, type Tab } from '../../store';
 import type { GitPanel as Panel } from '../../store/git-slice';
 import { closeTab } from '../../tabs';
@@ -17,6 +18,9 @@ import { Details } from './Details';
 import { DiffView } from './DiffView';
 import { GitFormBar } from './GitForms';
 import { Inquiry } from './Inquiry';
+
+/** Traz o CodeMirror: só é carregado quando alguém abre um conflito. */
+const MergeEditor = lazy(() => import('./MergeEditor').then((m) => ({ default: m.MergeEditor })));
 
 /** Depois disso, uma operação de rede pode estar esperando uma senha que o painel não pede. */
 const HINT_AFTER_MS = 10_000;
@@ -52,6 +56,7 @@ const NAMES: Record<GitAction['type'], string> = {
   stashDrop: 'Excluir stash',
   takeSide: 'Escolher um lado',
   markResolved: 'Marcar como resolvido',
+  redoConflict: 'Refazer conflito',
   continueOp: 'Continuar',
   skipOp: 'Pular commit',
   abortOp: 'Abortar',
@@ -137,7 +142,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
         Linha de comando
       </button>
       <button
-        title="Limpar arquivos, worktree, bisect e clonar"
+        title="Nova release, limpar arquivos, worktree, bisect e clonar"
         aria-haspopup="menu"
         data-testid="git-more"
         onClick={(e) => {
@@ -149,6 +154,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
       </button>
       {more && (
         <ContextMenu at={more} onClose={() => setMore(null)} testId="git-more-menu">
+          {item('Nova release…', () => void openRelease(panel.root), busy || !status.head)}
           {item('Limpar arquivos…', () => useStore.setState({ gitClean: { key: tabKey } }), busy)}
           {item('Nova worktree…', () => update({ form: { kind: 'worktree', branch: null } }), busy || !status.head)}
           {item('Procurar o commit que quebrou…', () => update({ form: { kind: 'bisect', bad: status.head, good: null } }), busy || !status.head || !!status.ongoing || !!panel.snapshot!.bisect)}
@@ -304,14 +310,20 @@ export function GitPanel({ tab, active, highlight }: { tab: Tab; active: boolean
               Não foi possível atualizar: {panel.error}
             </div>
           )}
-          <div className={`git-columns branches-${branches}`}>
-            <BranchList tabKey={tab.key} />
-            {panel.view ? <Inquiry tabKey={tab.key} view={panel.view} /> : <CommitGraph tabKey={tab.key} />}
-            <div className="git-right">
-              <Details tabKey={tab.key} local={panel.selected === LOCAL_ROW} />
-              <DiffView tabKey={tab.key} />
+          {panel.view?.kind === 'merge' ? (
+            <Suspense fallback={<p className="git-empty">Abrindo o editor…</p>}>
+              <MergeEditor key={panel.view.path} tabKey={tab.key} path={panel.view.path} />
+            </Suspense>
+          ) : (
+            <div className={`git-columns branches-${branches}`}>
+              <BranchList tabKey={tab.key} />
+              {panel.view ? <Inquiry tabKey={tab.key} view={panel.view} /> : <CommitGraph tabKey={tab.key} />}
+              <div className="git-right">
+                <Details tabKey={tab.key} local={panel.selected === LOCAL_ROW} />
+                <DiffView tabKey={tab.key} />
+              </div>
             </div>
-          </div>
+          )}
           {panel.logOpen && <CommandLog panel={panel} />}
         </>
       )}

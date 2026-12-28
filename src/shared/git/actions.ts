@@ -42,6 +42,8 @@ export type GitAction =
   /** `ours` e `theirs` do Git; `remove`: esse lado excluiu o arquivo. */
   | { type: 'takeSide'; path: string; side: 'ours' | 'theirs'; remove: boolean }
   | { type: 'markResolved'; paths: string[] }
+  /** Volta a deixar em conflito um arquivo já resolvido. */
+  | { type: 'redoConflict'; path: string }
   | { type: 'continueOp' | 'skipOp' | 'abortOp'; op: GitOngoing }
   /** `into` e `branch`: a branch que muda, que precisa ser a atual. Os hashes são os que a pessoa viu. */
   | { type: 'merge'; into: string; intoHash: string; source: GitSource; hash: string }
@@ -242,6 +244,8 @@ export function planAction(action: GitAction, branch: string | null, stash = 'st
         then: withPaths(['add'], [action.path]),
         kind: 'local',
       };
+    case 'redoConflict':
+      return { args: ['--literal-pathspecs', 'checkout', '--merge', '--', action.path], display: ['checkout', '--merge', '--', action.path], kind: 'local' };
     case 'markResolved':
       return withPaths(['add'], action.paths);
     case 'continueOp':

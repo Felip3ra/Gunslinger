@@ -33,9 +33,14 @@ import { CompletionService } from './completion/completion-service';
 import { registerCompletionHandlers } from './ipc/handlers/completion';
 import { GitRunner } from './git/git-runner';
 import { GitInquiry } from './git/git-inquiry';
+import { GitMerge } from './git/git-merge';
+import { MergeDrafts } from './git/merge-drafts';
 import { GitService } from './git/git-service';
 import { GitSetup } from './git/git-setup';
 import { registerGitHandlers } from './ipc/handlers/git';
+import { registerReleaseHandlers } from './ipc/handlers/release';
+import { ReleaseService } from './release/release-service';
+import { ReleaseStore } from './release/release-store';
 import { RepoWatcher } from './git/repo-watcher';
 import { GitStatusProvider } from './status/git-status-provider';
 import { registerDiagnosticsHandlers } from './ipc/handlers/diagnostics';
@@ -104,7 +109,7 @@ export interface AppServices {
   dialogs: DialogPort;
   tunnels: Pick<TunnelService, 'activeSummary'>;
   sftp: Pick<SftpService, 'busy' | 'dispose'>;
-  git: Pick<GitService, 'busyCount'>;
+  git: Pick<GitService, 'busyCount'> & Pick<GitMerge, 'unsavedMerges'>;
   /** Libera observadores e recursos antes de sair. */
   dispose(): void;
   /** Encerra os testes em execução (senão `dotnet test`/`npm test` ficariam órfãos). */
@@ -331,7 +336,18 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
   registerSftpHandlers(ipc, { sftp });
   const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onChanged: (panelId) => send('git:changed', { panelId }) });
   const gitSetup = new GitSetup(gitRunner, (line) => send('git:cloneProgress', { line }));
-  registerGitHandlers(ipc, { git: gitPanels, setup: gitSetup, inquiry: new GitInquiry(gitRunner, (panelId) => gitPanels.location(panelId)) });
+  const mergeDrafts = new MergeDrafts(join(config.dir, 'merge-drafts'));
+  void mergeDrafts.prune();
+  const gitMerge = new GitMerge(gitRunner, (panelId) => gitPanels.location(panelId), (key, work) => gitPanels.exclusive(key, work), mergeDrafts);
+  registerGitHandlers(ipc, { git: gitPanels, merge: gitMerge, setup: gitSetup, inquiry: new GitInquiry(gitRunner, (panelId) => gitPanels.location(panelId)) });
+  const releases = new ReleaseService({
+    git: gitRunner,
+    store: new ReleaseStore(config.dir),
+    dialogs,
+    exclusive: (repoKey, job) => gitPanels.exclusive(repoKey, job),
+    onProgress: (root, run) => send('release:progress', { root, run }),
+  });
+  registerReleaseHandlers(ipc, { release: releases });
   const sshSessions = new SshSessionService({
     pool: sshPool,
     pty,
@@ -361,7 +377,7 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
     dialogs,
     tunnels,
     sftp,
-    git: { busyCount: () => gitPanels.busyCount() + gitSetup.busyCount() },
+    git: { busyCount: () => gitPanels.busyCount() + gitSetup.busyCount() + releases.busyCount(), unsavedMerges: () => gitMerge.unsavedMerges() },
     cancelTests: () => runner.cancelAll(),
     attachWindow: (win, quitFn) => {
       quit = quitFn;
@@ -381,6 +397,7 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
       status.dispose();
       gitPanels.dispose();
       gitSetup.cancel();
+      releases.stopAll();
       repoWatcher.dispose();
       prompts.cancelAll();
       tunnels.stopAll();

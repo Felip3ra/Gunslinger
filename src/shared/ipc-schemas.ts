@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { InvokeChannel, SendChannel } from './ipc-contract';
-import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema } from './git/schemas';
+import { releaseDraftSchema, releaseRequestSchema, releaseSeenSchema } from './release/schemas';
+import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema, mergeDraftSchema } from './git/schemas';
 import { environmentProfileSchema } from './env-profiles';
 import { commandHistoryEntrySchema } from './command-history';
 import {
@@ -99,10 +100,28 @@ export const invokeSchemas = {
   'git:insertable': z.object({ panelId: id, action: gitActionSchema, shell: z.enum(shellTypes) }),
   'git:run': z.object({ panelId: id, action: gitActionSchema }),
   'git:cancel': z.object({ panelId: id }),
+  'git:mergeRead': z.object({ panelId: id, path: gitPathSchema }),
+  'git:mergeSave': z.object({
+    panelId: id,
+    path: gitPathSchema,
+    id: z.string().regex(/^[0-9a-f]{64}$/),
+    text: z.string().max(8 * 1024 * 1024),
+    format: z.object({ eol: z.enum(['\n', '\r\n']), bom: z.boolean(), encoding: z.enum(['utf-8', 'windows-1252']) }),
+  }),
+  'git:mergeDraft': z.object({ panelId: id, path: gitPathSchema, draft: mergeDraftSchema.nullable() }),
   'git:cleanList': z.object({ panelId: id, ignored: z.boolean() }),
   'git:init': z.object({ cwd: filePath }),
   'git:clone': gitCloneSchema,
   'git:cancelClone': z.undefined(),
+  'release:view': z.object({ cwd: filePath, start: gitHashSchema.nullable() }),
+  'release:save': z.object({ cwd: filePath, draft: releaseDraftSchema.nullable() }),
+  'release:check': z.object({ cwd: filePath, request: releaseRequestSchema }),
+  'release:start': z.object({ cwd: filePath, request: releaseRequestSchema, draft: releaseDraftSchema, seen: releaseSeenSchema }),
+  'release:resume': z.object({ cwd: filePath, publish: z.boolean(), head: gitHashSchema.nullable() }),
+  'release:stop': z.object({ cwd: filePath }),
+  'release:cancel': z.object({ cwd: filePath, seen: z.object({ head: gitHashSchema, dirty: z.number().int().min(0) }).nullable() }),
+  'release:finish': z.object({ cwd: filePath, removeFolder: z.boolean() }),
+  'release:saveNotes': z.object({ cwd: filePath, version: z.string().regex(/^[0-9A-Za-z.-]{1,100}$/), text: z.string().max(200_000) }),
   'complete:paths': z.object({ cwd: filePath, prefix: z.string().max(4096) }),
   'complete:gitBranches': z.object({ cwd: filePath }),
   'diagnostics:copy': z.undefined(),

@@ -55,7 +55,6 @@ export class PluginService {
 
   async start(debounceMs = 300): Promise<void> {
     await mkdir(this.dir, { recursive: true });
-    await this.reload();
     try {
       this.watcher = watch(this.dir, { recursive: true }, () => {
         if (this.timer) clearTimeout(this.timer);
@@ -69,6 +68,8 @@ export class PluginService {
     } catch {
       // Sem observação (pasta em rede, por exemplo): "Recarregar" continua funcionando.
     }
+    // Depois de começar a observar, para não perder o que mudar entre uma coisa e outra.
+    await this.reload();
     // Ativar/desativar (ou editar settings.json à mão) recalcula sem reler a pasta.
     this.unsubscribe = this.settings.onChange(() => this.resolve());
   }

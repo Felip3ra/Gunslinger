@@ -4,6 +4,7 @@ import type { GitDiffTarget, GitFile, GitRef, GitRunResult } from '@shared/git/t
 import { api } from './api';
 import { containsPane, sharePane } from './layout/layout';
 import { askDialog, confirmDialog, groupOf, profileOf, useStore } from './store';
+import { dropMerges, flushMerges } from './git-merge';
 import type { GitPanel } from './store/git-slice';
 import { openTab } from './tabs';
 import { terminals } from './terminal/terminal-registry';
@@ -91,6 +92,8 @@ async function read(key: string): Promise<void> {
 }
 
 export async function confirmCloseGit(key: string): Promise<boolean> {
+  const merges = await flushMerges(key);
+  if (merges.length > 0 && !(await confirmDialog('Fechar painel Git', `Não foi possível guardar o rascunho destes arquivos, e o que você resolveu neles será perdido: ${merges.join(', ')}. Os arquivos não mudaram.`, 'Fechar'))) return false;
   if (!panelOf(key)?.running) return true;
   return confirmDialog('Fechar painel Git', 'Há uma operação do Git em andamento. Ela será interrompida.', 'Fechar');
 }
@@ -103,6 +106,7 @@ export function disposeGit(key: string): void {
     return { gitPanels: rest };
   });
   stale.delete(key);
+  dropMerges(key);
   if (panel.panelId) void api.invoke('git:close', { panelId: panel.panelId }).catch(() => undefined);
 }
 
@@ -210,6 +214,12 @@ export function cancelGit(key: string): void {
 }
 
 const listNames = (paths: string[]): string => [...paths.slice(0, NAMES_IN_DIALOG), ...(paths.length > NAMES_IN_DIALOG ? [`… e mais ${paths.length - NAMES_IN_DIALOG}`] : [])].join('\n');
+
+/** Registro de algo que o painel executou por outro canal. */
+export function logCommand(key: string, result: GitRunResult): void {
+  const panel = panelOf(key);
+  if (panel) update(key, { log: [{ ...result, id: ++logId, at: Date.now() }, ...panel.log].slice(0, LOG_MAX) });
+}
 
 /** Descarta alterações não preparadas (versionados) e arquivos novos, depois de confirmar. */
 export async function discardFiles(key: string, files: GitFile[]): Promise<void> {

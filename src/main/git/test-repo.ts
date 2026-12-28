@@ -27,7 +27,7 @@ export class TestRepo {
   /** Caminhos mandados para a Lixeira (que aqui apaga). */
   readonly trashed: string[] = [];
   readonly progress: string[] = [];
-  private readonly runner = new GitRunner(getPlatformAdapter(), () => env);
+  readonly runner = new GitRunner(getPlatformAdapter(), () => env);
   readonly service = new GitService({ git: this.runner, watcher: new RepoWatcher(false), desktop: { trashItem: async (path) => void (this.trashed.push(path), rmSync(path, { recursive: true })) }, onChanged: () => undefined });
   readonly inquiry = new GitInquiry(this.runner, (id) => this.service.location(id));
   readonly setup = new GitSetup(this.runner, (line) => this.progress.push(line));

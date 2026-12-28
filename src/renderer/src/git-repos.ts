@@ -9,7 +9,8 @@ import { terminals } from './terminal/terminal-registry';
 const NAMES_SHOWN = 8;
 const notice = (kind: 'info' | 'error', text: string): void => useStore.getState().pushNotice(kind, text);
 const plural = (n: number, one: string, many: string): string => (n === 1 ? `1 ${one}` : `${n} ${many}`);
-const inside = (path: string, folder: string): boolean => {
+/** `path` é `folder` ou está dentro dela. */
+export const inside = (path: string, folder: string): boolean => {
   const normal = (p: string): string => `${p.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase()}/`;
   return normal(path).startsWith(normal(folder));
 };

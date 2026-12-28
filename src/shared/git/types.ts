@@ -126,7 +126,7 @@ export interface GitRemote {
   url: string;
 }
 
-export type GitSnapshot = { status: GitRepoStatus; refs: GitRef[]; commits: GitCommit[]; hasMore: boolean; stashes: GitStash[]; sides: GitSides | null; undo: GitUndo | null; worktrees: GitWorktree[]; submodules: GitSubmodule[]; bisect: GitBisect | null };
+export type GitSnapshot = { status: GitRepoStatus; refs: GitRef[]; commits: GitCommit[]; hasMore: boolean; stashes: GitStash[]; sides: GitSides | null; /** Arquivos cujo conflito já foi resolvido nesta operação e pode ser refeito. */ resolved: string[]; undo: GitUndo | null; worktrees: GitWorktree[]; submodules: GitSubmodule[]; bisect: GitBisect | null };
 
 /** `restore`, `switch` e `--pathspec-from-file` existem a partir dela. */
 export const MIN_GIT_VERSION = '2.25';

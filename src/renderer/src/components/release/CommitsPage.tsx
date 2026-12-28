@@ -1,0 +1,114 @@
+import { choose, relatedCommits, toggleMerge } from '@shared/release/selection';
+import type { ReleaseCommit, ReleaseDraft, ReleaseView } from '@shared/release/types';
+import { shortHash } from '../../git';
+import { changeDraft, startFrom, type Assembly } from '../../release';
+
+const WARNINGS_SHOWN = 5;
+export interface PageProps {
+  view: ReleaseView;
+  draft: ReleaseDraft;
+  assembly: Assembly;
+}
+
+const day = (seconds: number): string => new Date(seconds * 1000).toLocaleDateString('pt-BR');
+
+function Row({ commit, draft, view, inside = false }: { commit: ReleaseCommit; draft: ReleaseDraft; view: ReleaseView; inside?: boolean }): JSX.Element {
+  const children = commit.children ?? [];
+  const open = children.length > 0 && draft.opened.includes(commit.hash);
+  return (
+    <>
+      <li className={`release-commit ${inside ? 'inside' : ''}`} data-testid="release-commit">
+        <label title={commit.files.slice(0, 20).join('\n')}>
+          {!open && <input type="checkbox" checked={draft.selected.includes(commit.hash)} onChange={(e) => changeDraft(choose(draft, view.commits, [commit.hash], e.target.checked))} />}
+          <span>{commit.subject || '(sem mensagem)'}</span>
+        </label>
+        {children.length > 0 && (
+          <button className="small" aria-expanded={open} title={open ? 'Tratar o merge como um item só' : 'Escolher os commits deste merge um a um'} onClick={() => changeDraft(toggleMerge(draft, view.commits, commit.hash))}>
+            {open ? 'Juntar' : `Abrir (${children.length})`}
+          </button>
+        )}
+        <small title={commit.author}>
+          {shortHash(commit.hash)} · {day(commit.date)}
+        </small>
+      </li>
+      {open && [...children].reverse().map((c) => <Row key={c.hash} commit={c} draft={draft} view={view} inside />)}
+    </>
+  );
+}
+
+function Column({ title, commits, testId }: { title: string; commits: readonly ReleaseCommit[]; testId: string }): JSX.Element {
+  return (
+    <section aria-label={title} data-testid={testId}>
+      <h3>
+        {title} ({commits.length})
+      </h3>
+      <ul>{[...commits].reverse().map((c) => <li key={c.hash}>{c.subject}</li>)}</ul>
+    </section>
+  );
+}
+
+export function CommitsPage({ view, draft, assembly: { selection } }: PageProps): JSX.Element {
+  const { included, left, partial } = selection;
+  const related = relatedCommits(view.commits, draft.opened, draft.selected);
+  const all = (on: boolean): void => changeDraft(choose(draft, view.commits, [...included, ...left].map((c) => c.hash), on));
+  return (
+    <>
+      <p>Marque o que entra no código desta release. {partial ? <strong>Release parcial: só os marcados, sobre {view.last?.tag ?? 'o ponto de partida'}, em uma pasta separada.</strong> : 'Com tudo marcado, ela sai da branch atual como está.'}</p>
+      {!view.last && (
+        <label className="field">
+          <span>Ponto de partida (nenhuma versão foi lançada ainda)</span>
+          <select value={draft.start ?? ''} data-testid="release-start" onChange={(e) => void startFrom(e.target.value || null)}>
+            <option value="">Desde o primeiro commit</option>
+            {draft.start && <option value={draft.start}>Depois de {shortHash(draft.start)}</option>}
+            {[...view.commits].reverse().slice(1).map((c) => (
+              <option key={c.hash} value={c.hash}>
+                Depois de {shortHash(c.hash)} {c.subject.slice(0, 80)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="release-columns">
+        <div>
+          <div className="release-tools">
+            <button className="small" disabled={left.length === 0} onClick={() => all(true)}>
+              Marcar todos
+            </button>
+            <button className="small" disabled={included.length === 0} onClick={() => all(false)}>
+              Desmarcar todos
+            </button>
+          </div>
+          <ul className="release-commits" aria-label="Commits ainda não lançados, do mais novo ao mais antigo">
+            {[...view.commits].reverse().map((c) => (
+              <Row key={c.hash} commit={c} draft={draft} view={view} />
+            ))}
+          </ul>
+        </div>
+        <div className="release-result">
+          <Column title="Entra" commits={included} testId="release-included" />
+          <Column title="Fica para depois" commits={left} testId="release-left" />
+        </div>
+      </div>
+      {view.truncated && <small>Há mais commits do que os mostrados; eles também entram.</small>}
+      {related.length > 0 && (
+        <section className="release-related" aria-label="Commits que podem depender de outros" data-testid="release-related">
+          <p className="git-warning">⚠ Estes commits mexem nos mesmos arquivos de outros que ficaram de fora, e podem depender deles.</p>
+          <ul>
+            {related.slice(0, WARNINGS_SHOWN).map(({ commit, missing, files }) => (
+              <li key={commit.hash + missing.hash}>
+                <span>
+                  “{commit.subject}” entra e “{missing.subject}” não: {files.slice(0, 3).join(', ')}
+                  {files.length > 3 && ` e mais ${files.length - 3}`}
+                </span>
+                <button className="small" onClick={() => changeDraft(choose(draft, view.commits, [missing.hash], true))}>
+                  Incluir também
+                </button>
+              </li>
+            ))}
+          </ul>
+          {related.length > WARNINGS_SHOWN && <small>… e mais {related.length - WARNINGS_SHOWN}.</small>}
+        </section>
+      )}
+    </>
+  );
+}

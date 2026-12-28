@@ -103,9 +103,11 @@ export function quitQuestion(
   tunnels: { tunnels: number; connections: number },
   sftp: { transfers: number; edits: string[] } = { transfers: 0, edits: [] },
   gitOperations = 0,
+  merges: string[] = [],
 ): { message: string; detail: string } | null {
   const lost = [
     gitOperations > 0 ? `${plural(gitOperations, 'operação do Git será interrompida', 'operações do Git serão interrompidas')}.` : '',
+    merges.length > 0 ? `Conflitos resolvidos e ainda não concluídos serão perdidos: ${merges.join(', ')}.` : '',
     sftp.transfers > 0 ? `${plural(sftp.transfers, 'transferência SFTP será interrompida', 'transferências SFTP serão interrompidas')}.` : '',
     sftp.edits.length > 0 ? `Alterações não enviadas ao servidor serão perdidas: ${sftp.edits.join(', ')}.` : '',
   ].filter(Boolean);

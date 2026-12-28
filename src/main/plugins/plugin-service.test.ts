@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginService, type PluginSettings } from './plugin-service';
 
 let dir: string;
@@ -71,10 +71,17 @@ describe('PluginService', () => {
     await service.start(20);
     try {
       expect(service.snapshot().plugins).toEqual([]);
-      await plugin('novo', '{ "id": "novo", "name": "Novo", "version": "1" }');
-      await expect.poll(() => service.snapshot().plugins.map((p) => p.id), { timeout: 5000 }).toEqual(['novo']);
+      // O macOS pode demorar a começar a avisar: grava de novo até a primeira mudança ser vista.
+      await vi.waitFor(
+        async () => {
+          await plugin('novo', '{ "id": "novo", "name": "Novo", "version": "1" }');
+          await new Promise((r) => setTimeout(r, 400));
+          expect(service.snapshot().plugins.map((p) => p.id)).toEqual(['novo']);
+        },
+        { timeout: 15_000 },
+      );
     } finally {
       service.stop();
     }
-  });
+  }, 20_000);
 });

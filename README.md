@@ -50,7 +50,7 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 - **Alterações locais:** prepare arquivos pelos botões, com Espaço ou arrastando entre os grupos, escreva a mensagem e faça o commit (Ctrl+Enter). Os hooks sempre rodam. Cada trecho do diff também pode ser preparado (**+ trecho**) ou descartado (↶) sozinho. **Corrigir o último** refaz o último commit com outra mensagem ou com o que faltou, e avisa se ele já estiver no remoto. Descartar pede confirmação; arquivos novos vão para a Lixeira.
 - **Branches, tags e remotos:** o botão ☰ mostra a lista. O botão direito renomeia, exclui, cria e envia tags; em **Remotos** você adiciona, renomeia, muda o endereço ou remove. Antes de excluir, o painel diz quantos commits só existem ali.
 - **Juntar branches:** arraste a etiqueta de uma branch sobre outra (ou use **Juntar com…** no botão direito). Soltar só abre a confirmação, com merge e rebase, qual branch muda e o desenho do antes e depois.
-- **Conflitos:** o painel mostra a operação, os arquivos que faltam e de quem é cada lado, pelo nome da branch ou do commit. Fique com um lado, edite no seu editor ou marque como resolvido; depois, **Continuar**, **Pular** ou **Abortar**.
+- **Conflitos:** o painel mostra a operação, os arquivos que faltam e de quem é cada lado, pelo nome da branch ou do commit. **Resolver** abre os dois lados e o resultado: em cada conflito, aceite um lado, o outro ou os dois, ignore ou edite à mão. F8 e Shift+F8 vão ao próximo e ao anterior, e o arquivo só muda em **Concluir**. **Mostrar antes** traz o texto original, e **Refazer…** devolve o conflito de um arquivo já resolvido enquanto a operação está aberta. O que você não concluiu fica guardado na pasta de dados do app (com o texto do arquivo) e volta quando você reabrir. Também dá para ficar com um lado inteiro, editar no seu editor ou marcar como resolvido; depois, **Continuar**, **Pular** ou **Abortar**.
 - **Reorganizar commits** (rebase interativo): botão direito num commit, **Reorganizar daqui até…**. Cada commit é um cartão: arraste para entre outros dois para mudar a ordem, ou sobre outro para juntar; mude a mensagem ou remova. O resultado aparece ao lado, e nada muda até confirmar. Com merges no meio, use a linha de comando.
 - **Investigar:** pesquisa por mensagem, autor, arquivo ou conteúdo em todas as branches, e o reflog, que mostra commits que saíram das branches e permite recuperá-los com uma branch nova. No diff de um arquivo, **Histórico** segue as renomeações e **Autoria** diz quem escreveu cada linha.
 - **Iniciar e clonar:** numa pasta sem repositório, o painel oferece **Iniciar repositório aqui**. Para clonar, use **Mais** ou a paleta (`Ctrl+P`); o clone mostra o andamento, pode ser cancelado e nunca usa uma pasta com arquivos.
@@ -64,6 +64,17 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 - **Registro:** o que o painel executou, com a saída.
 
 Em pastas do WSL e, no Linux, para arquivos salvos por outros programas, ele se atualiza ao voltar para a janela, ao fim de um comando ao lado ou em **Atualizar**.
+
+## Nova release
+
+No painel Git, **Mais > Nova release…** (ou **Nova release do repositório atual** na paleta) monta uma versão em quatro partes:
+
+1. **Commits:** os que ainda não foram lançados, todos marcados. Desmarcar algum faz uma **release parcial**: o código dela é o da última versão mais os commits marcados. Um merge vale por um item e pode ser aberto. O app avisa quando um commit marcado mexe nos mesmos arquivos de um que ficou de fora.
+2. **Versão:** sugerida pelos commits. Pode ser gravada em `package.json`, `package-lock.json`, `.csproj` e `Directory.Build.props`.
+3. **Notas:** arraste, reescreva ou tire itens. Os commits não mudam.
+4. **Conferir:** só preparar ou criar a tag, com ou sem envio a um remoto. As etapas aparecem com os comandos antes de qualquer mudança.
+
+A release parcial é montada na branch `release/<versão>`, em uma pasta ao lado da sua, então seu trabalho atual não muda. Ela para depois de montada, para você testar antes da tag. Conflitos são resolvidos no painel Git, e **Cancelar a release** apaga só o que ela criou. A montagem fica salva se você fechar o app.
 
 ## Digitar em vários painéis
 

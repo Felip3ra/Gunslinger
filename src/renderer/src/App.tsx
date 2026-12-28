@@ -5,6 +5,7 @@ import { Palette } from './components/Palette';
 import { ProjectSection } from './components/ProjectSection';
 import { ProjectsDialog } from './components/ProjectsDialog';
 import { DialogHost } from './components/DialogHost';
+import { ReleaseDialog } from './components/release/ReleaseDialog';
 import { CleanDialog } from './components/git/CleanDialog';
 import { CloneDialog } from './components/git/CloneDialog';
 import { GitChoiceDialog } from './components/git/GitChoiceDialog';
@@ -79,6 +80,7 @@ export function App(): JSX.Element {
         <RewriteDialog />
         <CleanDialog />
         <CloneDialog />
+        <ReleaseDialog />
         <DialogHost />
         <SshPromptDialog />
       </ErrorBoundary>

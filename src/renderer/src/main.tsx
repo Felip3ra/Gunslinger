@@ -16,6 +16,7 @@ import { wirePtyEvents } from './tabs';
 import { wireSshEvents } from './ssh';
 import { wireBroadcast } from './broadcast';
 import { wireGitEvents } from './git';
+import { wireReleaseEvents } from './release';
 import { wireSftpEvents } from './sftp';
 import { wireTunnelEvents } from './tunnels';
 import { autocomplete } from './terminal/autocomplete';
@@ -79,6 +80,7 @@ async function bootstrap(): Promise<void> {
   wireTunnelEvents();
   wireSftpEvents();
   wireGitEvents();
+  wireReleaseEvents();
   applyUiColors(config.settings.appearance.ui);
   useStore.setState({ plugins, update });
   api.on('update:changed', (status) => useStore.setState({ update: status }));
