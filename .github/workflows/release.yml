@@ -66,7 +66,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright test
       - name: Instalador
         run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
@@ -77,6 +76,28 @@ jobs:
             dist/latest*.yml
           if-no-files-found: error
           retention-days: 7
+
+  windows-e2e:
+    needs: versao
+    # Abrem o app e terminais reais. Um por vez em cada máquina, em três máquinas ao mesmo tempo.
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm version "${{ needs.versao.outputs.versao }}" --no-git-tag-version --allow-same-version
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test --shard=${{ matrix.parte }}/3
 
   linux:
     needs: versao
@@ -147,7 +168,7 @@ jobs:
           retention-days: 7
 
   publicar:
-    needs: [versao, windows, linux, macos]
+    needs: [versao, windows, windows-e2e, linux, macos]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

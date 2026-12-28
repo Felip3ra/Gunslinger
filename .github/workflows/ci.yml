@@ -24,9 +24,27 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # Smoke e2e: abre a janela e um PTY real (valida node-pty/ConPTY no runtime do Electron).
-      - run: npx playwright test
       - run: npx electron-builder --win --dir
+
+  windows-e2e:
+    # Abrem o app e terminais reais. Um por vez em cada máquina, em três máquinas ao mesmo tempo.
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright test --shard=${{ matrix.parte }}/3
 
   linux:
     runs-on: ubuntu-22.04
