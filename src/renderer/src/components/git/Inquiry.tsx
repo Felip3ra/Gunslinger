@@ -26,7 +26,7 @@ type Search = Extract<GitQuery, { kind: 'search' }>;
 const show = (tabKey: string, view: GitInquiryView | null): void => useStore.getState().updateGit(tabKey, { view });
 
 /** Resposta mais recente do main; a de um pedido anterior é descartada. */
-function useAnswer<T>(ask: () => Promise<T>, deps: unknown[]): T | { ok: false; message: string } | null {
+export function useAnswer<T>(ask: () => Promise<T>, deps: unknown[]): T | { ok: false; message: string } | null {
   const [answer, setAnswer] = useState<T | { ok: false; message: string } | null>(null);
   useEffect(() => {
     let gone = false;
@@ -41,7 +41,7 @@ function useAnswer<T>(ask: () => Promise<T>, deps: unknown[]): T | { ok: false; 
   return answer;
 }
 
-function FoundList({ tabKey, query }: { tabKey: string; query: GitQuery }): JSX.Element {
+export function FoundList({ tabKey, query }: { tabKey: string; query: GitQuery }): JSX.Element {
   const panelId = useStore((s) => s.gitPanels[tabKey]!.panelId)!;
   // O histórico muda com as operações; uma pesquisa já feita fica como está.
   const refs = useStore((s) => (query.kind === 'search' ? null : s.gitPanels[tabKey]!.snapshot!.refs));

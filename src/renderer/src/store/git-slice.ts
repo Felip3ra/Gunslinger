@@ -2,7 +2,7 @@ import type { StateCreator } from 'zustand';
 import type { GitAction, GitPreview } from '@shared/git/actions';
 import type { Picture } from '@shared/git/join';
 import type { GitRange } from '@shared/git/rewrite';
-import type { GitCommitDetails, GitDiff, GitDiffTarget, GitOpenProblem, GitRunResult, GitSnapshot } from '@shared/git/types';
+import type { AutoFetchResult, GitCommitDetails, GitDiff, GitDiffTarget, GitOpenProblem, GitRef, GitRunResult, GitSnapshot } from '@shared/git/types';
 import { LOCAL_ROW } from '@shared/git/graph';
 
 export interface GitLogEntry extends GitRunResult {
@@ -43,7 +43,17 @@ export interface GitChoiceOption {
   };
 }
 /** O que aparece no lugar do grafo. */
-export type GitView = GitInquiryView | { kind: 'merge'; path: string };
+export type GitView = GitInquiryView | { kind: 'merge'; path: string } | GitCompareView;
+/** `ref` null: um commit; senão, onde a branch ou tag estiver. */
+export interface GitCompareSide {
+  ref: Pick<GitRef, 'kind' | 'name'> | null;
+  hash: string;
+}
+export interface GitCompareView {
+  kind: 'compare';
+  from: GitCompareSide;
+  to: GitCompareSide;
+}
 export type GitInquiryView = { kind: 'search' } | { kind: 'reflog' } | { kind: 'file' | 'blame'; path: string; hash: string | null };
 export interface GitRewrite {
   key: string;
@@ -64,6 +74,8 @@ export interface GitPanel {
   wslDistro: string | null;
   problem: { problem: GitOpenProblem | 'error'; message: string } | null;
   snapshot: GitSnapshot | null;
+  /** Última busca automática. */
+  autoFetch: AutoFetchResult | null;
   /** Falha da última leitura (o que estava na tela continua). */
   error: string | null;
   scope: 'all' | 'head';
@@ -73,6 +85,8 @@ export interface GitPanel {
   details: GitCommitDetails | null;
   file: GitDiffTarget | null;
   diff: GitDiff | null;
+  /** O diff usa a largura toda: branches e grafo ficam escondidos. */
+  wide: boolean;
   /** Mensagem do próximo commit. */
   message: string;
   running: { action: GitAction; since: number } | null;
@@ -109,12 +123,14 @@ export const newGitPanel = (cwd: string): GitPanel => ({
   problem: null,
   snapshot: null,
   error: null,
+  autoFetch: null,
   scope: 'all',
   limit: 200,
   selected: LOCAL_ROW,
   details: null,
   file: null,
   diff: null,
+  wide: false,
   message: '',
   running: null,
   failure: null,

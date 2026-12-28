@@ -59,10 +59,10 @@ afterEach(() => {
 
 describe('GitService: trechos', () => {
   const long = (first: string, last: string, eol = '\n'): string => [first, ...Array.from({ length: 20 }, (_, i) => `linha ${i}`), last, ''].join(eol);
-  const hunk = async (type: 'stageHunk' | 'unstageHunk' | 'discardHunk', path: string, index: number) => {
+  const hunk = async (type: 'stageHunk' | 'unstageHunk' | 'discardHunk', path: string, index: number, lines?: number[]) => {
     const d = await service.diff(panelId, { kind: 'local', group: type === 'unstageHunk' ? 'staged' : 'unstaged', path }, false);
     if (d.kind !== 'text' || !d.id) throw new Error(`sem trechos: ${JSON.stringify(d)}`);
-    return run({ type, path, hunk: index, diffId: d.id });
+    return run({ type, path, hunk: index, diffId: d.id, ...(lines ? { lines } : {}) });
   };
   const index = (path: string): Buffer => execFileSync('git', ['show', `:${path}`], { cwd: dir, env: env as NodeJS.ProcessEnv });
 
@@ -130,6 +130,78 @@ describe('GitService: trechos', () => {
     rmSync(join(dir, 'x.txt'));
     expect(await hunk('stageHunk', 'x.txt', 0)).toMatchObject({ ok: true });
     expect(await files()).toEqual(['staged:x.txt', 'untracked:novo.txt']);
+  });
+
+  it('linhas soltas: prepara, desfaz e descarta só as escolhidas, sem mudar os outros bytes', async () => {
+    const bytes = (...l: string[]): Buffer => Buffer.from(l.map((x) => `${x}\r\n`).join(''), 'latin1');
+    write('l.txt', bytes('um', 'dois', 'três', 'fim'));
+    commitAll(dir, 'a');
+    write('l.txt', bytes('um', 'DOIS', 'TRÊS', 'novo', 'fim'));
+    // Trecho: 0 um, 1 -dois, 2 -três, 3 +DOIS, 4 +TRÊS, 5 +novo, 6 fim.
+    expect(await hunk('stageHunk', 'l.txt', 0, [2, 4])).toMatchObject({ ok: true });
+    expect(index('l.txt')).toEqual(bytes('um', 'dois', 'TRÊS', 'fim'));
+    // Preparado: 0 um, 1 dois, 2 -três, 3 +TRÊS, 4 fim. Só o acréscimo volta: a remoção continua preparada.
+    expect(await hunk('unstageHunk', 'l.txt', 0, [3])).toMatchObject({ ok: true });
+    expect(index('l.txt')).toEqual(bytes('um', 'dois', 'fim'));
+    git(dir, 'reset', '-q');
+    expect(await hunk('discardHunk', 'l.txt', 0, [5])).toMatchObject({ ok: true });
+    expect(readFileSync(join(dir, 'l.txt'))).toEqual(bytes('um', 'DOIS', 'TRÊS', 'fim'));
+    expect(await hunk('discardHunk', 'l.txt', 0, [1, 3])).toMatchObject({ ok: true });
+    expect(readFileSync(join(dir, 'l.txt'))).toEqual(bytes('um', 'dois', 'TRÊS', 'fim'));
+  });
+
+  it('linhas soltas ao acaso: preparar todas, uma de cada vez, dá o arquivo inteiro', async () => {
+    let seed = 7;
+    const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
+    for (let round = 0; round < 2; round++) {
+      const before = Array.from({ length: 9 }, () => `l${random(5)}`);
+      const after = before.flatMap((l) => [[l], [], [`x${random(5)}`], [l, `y${random(5)}`]][random(4)]!);
+      write('r.txt', `${before.join('\n')}\n`);
+      commitAll(dir, `r${round}`);
+      write('r.txt', `${after.join('\n')}\n`);
+      for (let guard = 0; guard < 60; guard++) {
+        const d = await service.diff(panelId, { kind: 'local', group: 'unstaged', path: 'r.txt' }, false);
+        if (d.kind !== 'text' || !d.id) break;
+        const at = random(d.hunks.length);
+        const changes = d.hunks[at]!.lines.flatMap((l, i) => (l.type === 'add' || l.type === 'del' ? [i] : []));
+        expect(await hunk('stageHunk', 'r.txt', at, [changes[random(changes.length)]!])).toMatchObject({ ok: true });
+      }
+      expect(index('r.txt').toString()).toBe(`${after.join('\n')}\n`);
+    }
+  }, 60_000);
+
+  it('linhas soltas de arquivo novo, excluído e sem quebra no fim', async () => {
+    write('x.txt', 'a\nb\nc\n');
+    write('s.txt', 'a\nb');
+    commitAll(dir, 'a');
+    write('novo.txt', 'um\ndois\n');
+    git(dir, 'add', 'novo.txt');
+    expect(await hunk('unstageHunk', 'novo.txt', 0, [1])).toMatchObject({ ok: true });
+    expect(index('novo.txt').toString()).toBe('um\n');
+    rmSync(join(dir, 'x.txt'));
+    expect(await hunk('stageHunk', 'x.txt', 0, [1])).toMatchObject({ ok: true });
+    expect(index('x.txt').toString()).toBe('a\nc\n');
+    // -b (sem quebra), +b, +c: só a última linha não dá para separar.
+    write('s.txt', 'a\nb\nc\n');
+    const r = await hunk('stageHunk', 's.txt', 0, [4]);
+    expect(r).toMatchObject({ ok: false });
+    expect(r.output).toContain('fim do arquivo');
+    expect(index('s.txt').toString()).toBe('a\nb');
+    expect(await hunk('stageHunk', 's.txt', 0)).toMatchObject({ ok: true });
+  });
+
+  it('ignorar espaços esconde a mudança e não deixa operar em trechos; imagens vêm dos dois lados', async () => {
+    write('e.txt', 'a\n\tb\nc\n');
+    write('i.png', Buffer.from([137, 80, 78, 71, 0, 1]));
+    commitAll(dir, 'a');
+    write('e.txt', 'a\n  b\nC\n');
+    write('i.png', Buffer.from([137, 80, 78, 71, 0, 2]));
+    const d = await service.diff(panelId, { kind: 'local', group: 'unstaged', path: 'e.txt' }, false, true);
+    expect(d).toMatchObject({ kind: 'text', id: null });
+    expect(d.kind === 'text' && d.hunks[0]!.lines.filter((l) => l.type === 'del').map((l) => l.text)).toEqual(['c']);
+    const url = (last: number): string => `data:image/png;base64,${Buffer.from([137, 80, 78, 71, 0, last]).toString('base64')}`;
+    expect(await service.diff(panelId, { kind: 'local', group: 'unstaged', path: 'i.png' }, false)).toEqual({ kind: 'binary', images: { before: url(1), after: url(2) } });
+    expect(await service.diff(panelId, { kind: 'commit', hash: git(dir, 'rev-parse', 'HEAD').trim(), path: 'i.png' }, false)).toEqual({ kind: 'binary', images: { before: null, after: url(1) } });
   });
 
   it('renomeado não tem trechos avulsos', async () => {

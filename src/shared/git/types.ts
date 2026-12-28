@@ -95,7 +95,23 @@ export interface GitCommitDetails {
   stash?: boolean;
 }
 
-export type GitDiffTarget = { kind: 'local'; group: GitFileGroup; path: string } | { kind: 'commit'; hash: string; path: string };
+export type GitDiffTarget = { kind: 'local'; group: GitFileGroup; path: string } | { kind: 'commit'; hash: string; path: string } /** Entre dois commits. */ | { kind: 'compare'; from: string; to: string; path: string; oldPath?: string };
+
+/** O que há de diferente entre `from` e `to`. */
+export type GitCompare =
+  | {
+      ok: true;
+      /** De onde sai a comparação dos arquivos: o commit em que se separaram ou, na comparação direta, `from`. */
+      base: string;
+      /** Não têm nenhum commit em comum. */
+      unrelated: boolean;
+      files: Omit<GitFile, 'group'>[];
+      truncated: boolean;
+      /** Commits só de cada lado. */
+      onlyFrom: number;
+      onlyTo: number;
+    }
+  | { ok: false; message: string };
 
 export interface DiffLine {
   type: 'add' | 'del' | 'context' | 'note';
@@ -115,10 +131,19 @@ export interface DiffHunk {
 export type GitDiff =
   /** `id`: identifica este diff ao operar num trecho; null se os trechos não podem ser usados sozinhos. */
   | { kind: 'text'; hunks: DiffHunk[]; id: string | null }
-  | { kind: 'binary' }
+  /** `images`: os dois lados como `data:`, quando são imagens; null se o arquivo não existe nele. */
+  | { kind: 'binary'; images?: { before: string | null; after: string | null } }
   /** `forced`: nem com "Mostrar mesmo assim" dá para mostrar. */
   | { kind: 'tooLarge'; bytes: number; lines: number; forced: boolean }
   | { kind: 'error'; message: string };
+
+/** O que a busca automática trouxe. */
+export interface AutoFetchResult {
+  at: number;
+  error: string | null;
+  /** Commits novos no remoto da branch atual. */
+  news: { count: number; upstream: string } | null;
+}
 
 export interface GitRemote {
   name: string;

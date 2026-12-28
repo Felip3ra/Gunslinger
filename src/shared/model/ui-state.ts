@@ -11,6 +11,8 @@ export const uiStateSchema = z.object({
   lastSession: z.array(workspaceLayoutSchema).max(50).default([]),
   /** Comandos digitados nos terminais, o mais recente primeiro. */
   commandHistory: z.array(commandHistoryEntrySchema).default([]),
+  /** Como o painel Git mostra os diffs. */
+  gitDiff: z.object({ sideBySide: z.boolean(), ignoreSpace: z.boolean() }).default({ sideBySide: false, ignoreSpace: false }),
 });
 export type UiState = z.infer<typeof uiStateSchema>;
 export const defaultUiState: UiState = {
@@ -20,4 +22,5 @@ export const defaultUiState: UiState = {
   detectedProfiles: [],
   lastSession: [],
   commandHistory: [],
+  gitDiff: { sideBySide: false, ignoreSpace: false },
 };

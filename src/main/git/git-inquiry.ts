@@ -1,11 +1,14 @@
 import { FILE_FORMAT, parseBlame, parseFileHistory, parseReflog, REFLOG_FORMAT, searchArgs, type GitBlame, type GitInquiryResult, type GitQuery } from '@shared/git/inquiry';
 import { LOG_FORMAT, parseLog } from '@shared/git/log';
 import type { GitRange, RewriteCommit } from '@shared/git/rewrite';
+import { parseNameStatus } from '@shared/git/status';
+import type { GitCompare } from '@shared/git/types';
 import type { ToolBytesResult } from '../tools/run-tool';
 import { decode } from './decode';
 import type { GitRunner, RepoLocation } from './git-runner';
 
 const LIMIT = 300;
+const MAX_FILES = 5000;
 /** Procurar em conteúdo e autoria percorrem o histórico inteiro. */
 const TIMEOUT_MS = 90_000;
 /** Commits num rebase interativo. */
@@ -35,6 +38,7 @@ export class GitInquiry {
     let args: string[];
     if (query.kind === 'reflog') args = ['log', '-g', '--date=unix', ...LOG, max, `--format=${REFLOG_FORMAT}`, 'HEAD', '--'];
     else if (query.kind === 'file') args = ['--literal-pathspecs', 'log', '--follow', '-z', '--name-status', '--no-ext-diff', ...LOG, max, `--format=${FILE_FORMAT}`, query.hash ?? 'HEAD', '--', query.path];
+    else if (query.kind === 'between') args = ['log', '-z', '--topo-order', ...LOG, max, `--format=format:${LOG_FORMAT}`, query.to, '--not', query.from, '--'];
     else {
       const { options, paths } = searchArgs(query);
       args = ['log', '-z', '--no-ext-diff', '--no-textconv', ...LOG, max, `--format=format:${LOG_FORMAT}`, ...options, '--branches', '--remotes', '--tags', 'HEAD', '--', ...paths];
@@ -51,6 +55,22 @@ export class GitInquiry {
       return { ok: true, found: found.map((f) => ({ ...f, lost: set.has(f.hash) })), more: all.length > LIMIT };
     }
     return { ok: true, found, more: all.length > LIMIT };
+  }
+
+  /** `direct`: os arquivos dos dois commits como estão; senão, só o que `to` mudou desde que se separou de `from`. */
+  async compare(panelId: string, from: string, to: string, direct: boolean): Promise<GitCompare> {
+    const [common, counts] = await Promise.all([this.run(panelId, ['merge-base', from, to]), this.run(panelId, ['rev-list', '--left-right', '--count', `${from}...${to}`, '--'])]);
+    const problem = this.problem(counts);
+    if (problem) return { ok: false, message: problem };
+    // Sem um commit em comum, o Git sai com 1.
+    const shared = common.exitCode === 0 ? common.stdout.toString('utf8').trim() : null;
+    const base = direct || !shared ? from : shared;
+    const names = await this.run(panelId, ['diff', '-z', '--name-status', '--no-ext-diff', '--find-renames', base, to, '--']);
+    const message = this.problem(names);
+    if (message) return { ok: false, message };
+    const files = parseNameStatus(names.stdout.toString('utf8'));
+    const [onlyFrom, onlyTo] = counts.stdout.toString('utf8').trim().split(/\s+/).map(Number) as [number, number];
+    return { ok: true, base, unrelated: !shared, files: files.slice(0, MAX_FILES), truncated: files.length > MAX_FILES, onlyFrom, onlyTo };
   }
 
   /** `hash` null: o arquivo como está na pasta, com as linhas ainda não commitadas. */

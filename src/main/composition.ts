@@ -119,6 +119,8 @@ export interface AppServices {
 }
 
 /** Espera o Windows terminar de espalhar o aviso (vários chegam juntos) antes de reler o registro. */
+/** De quanto em quanto tempo conferir se já é hora da busca automática. */
+const AUTO_FETCH_CHECK_MS = 30_000;
 const ENV_CHANGE_DEBOUNCE_MS = 1000;
 
 /** Raiz de composição: instancia os serviços, liga os eventos e registra os handlers de IPC. */
@@ -334,7 +336,8 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
   });
   await sftp.start();
   registerSftpHandlers(ipc, { sftp });
-  const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onChanged: (panelId) => send('git:changed', { panelId }) });
+  const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onChanged: (panelId) => send('git:changed', { panelId }), autoFetchMinutes: () => config.snapshot().settings.git.autoFetchMinutes, onFetched: (panelId, result) => send('git:fetched', { panelId, result }) });
+  const autoFetch = setInterval(() => void gitPanels.autoFetch(), AUTO_FETCH_CHECK_MS);
   const gitSetup = new GitSetup(gitRunner, (line) => send('git:cloneProgress', { line }));
   const mergeDrafts = new MergeDrafts(join(config.dir, 'merge-drafts'));
   void mergeDrafts.prune();
@@ -395,6 +398,7 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
       plugins.stop();
       analysis.closeAll();
       status.dispose();
+      clearInterval(autoFetch);
       gitPanels.dispose();
       gitSetup.cancel();
       releases.stopAll();

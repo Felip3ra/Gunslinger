@@ -1,4 +1,5 @@
 import type { ShellType } from '../model';
+import type { IgnoreRule } from './ignore';
 import { SEQUENCE_EDITOR, type RewriteGroup } from './rewrite';
 import type { GitCommit, GitOngoing, GitUndo } from './types';
 
@@ -11,6 +12,8 @@ export interface GitSource {
 /** Operações que o renderer pode pedir. Os argumentos do Git são montados só no main, por `planAction`. */
 export type GitAction =
   | { type: 'stage' | 'unstage' | 'discard' | 'trash'; paths: string[] }
+  /** Acrescenta uma linha ao `.gitignore` da raiz. */
+  | { type: 'ignore'; path: string; rule: IgnoreRule }
   | { type: 'commit'; message: string }
   /** `remote`: branch remota, que ganha uma local correspondente. */
   | { type: 'switch'; branch: string; remote: boolean }
@@ -20,8 +23,8 @@ export type GitAction =
   | { type: 'pull'; mode: 'ff' | 'merge' | 'rebase' }
   /** `setUpstream`: remoto em que a branch será criada. */
   | { type: 'push'; setUpstream: string | null }
-  /** Trecho `hunk` do diff identificado por `diffId`: se o arquivo mudou, nada é aplicado. */
-  | { type: 'stageHunk' | 'unstageHunk' | 'discardHunk'; path: string; hunk: number; diffId: string }
+  /** Trecho `hunk` do diff identificado por `diffId`: se o arquivo mudou, nada é aplicado. `lines`: só estas linhas dele. */
+  | { type: 'stageHunk' | 'unstageHunk' | 'discardHunk'; path: string; hunk: number; diffId: string; lines?: number[] }
   /** `head`: o commit que será refeito. */
   | { type: 'amend'; message: string; head: string }
   | { type: 'renameBranch'; from: string; to: string }
@@ -173,6 +176,9 @@ export function planAction(action: GitAction, branch: string | null, stash = 'st
     case 'trash':
       // Só no WSL, que não tem Lixeira.
       return { args: ['--literal-pathspecs', 'clean', '-f', '-q', '--', ...action.paths], display: ['clean', '-f', '--', ...action.paths], kind: 'local' };
+    case 'ignore':
+      // O app escreve no `.gitignore`: não há comando.
+      return plain([]);
     case 'commit':
       return { args: ['commit', '-F', '-'], input: action.message, display: ['commit', '-m', action.message], kind: 'commit' };
     case 'switch':

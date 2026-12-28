@@ -1,10 +1,14 @@
-import { Minus, Plus, Undo2 } from 'lucide-react';
+import { EyeOff, Minus, Plus, Undo2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { GitAction } from '@shared/git/actions';
+import { ignoreLine, type IgnoreRule } from '@shared/git/ignore';
 import type { GitChangeType, GitFile, GitFileGroup } from '@shared/git/types';
 import { discardFiles, loadDiff, runGit } from '../../git';
 import { useStore } from '../../store';
+import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { ActionButton } from './ActionButton';
+import { CommandLabel } from './CommandLabel';
 import { useVirtualRows } from './use-virtual';
 
 const ROW = 24;
@@ -29,6 +33,17 @@ const idOf = (f: GitFile): string => `${f.group}:${f.path}`;
 /** Uma renomeação tem dois caminhos: o preparo é desfeito nos dois. */
 const pathsOf = (files: GitFile[]): string[] => files.flatMap((f) => (f.oldPath && f.group === 'staged' && f.type === 'renamed' ? [f.path, f.oldPath] : [f.path]));
 
+const IGNORE: [IgnoreRule, string][] = [
+  ['file', 'Ignorar este arquivo'],
+  ['folder', 'Ignorar a pasta inteira'],
+  ['extension', 'Ignorar todos desta extensão'],
+];
+/** Pelo teclado, o clique vem sem posição. */
+const belowOf = (el: Element): { clientX: number; clientY: number } => {
+  const box = el.getBoundingClientRect();
+  return { clientX: box.left, clientY: box.bottom };
+};
+
 type Item = { group: GitFileGroup; file?: GitFile; hint?: string; title?: string; count?: number };
 
 /** Arquivos alterados por grupo; arrastar entre os grupos prepara ou desfaz o preparo. */
@@ -38,6 +53,7 @@ export function ChangedFiles({ tabKey }: { tabKey: string }): JSX.Element {
   const busy = useStore((s) => !!s.gitPanels[tabKey]!.running);
   const [selection, setSelection] = useState<string[]>([]);
   const [over, setOver] = useState<'staged' | 'unstaged' | null>(null);
+  const [ignoring, setIgnoring] = useState<{ at: MenuAt; path: string } | null>(null);
   const anchor = useRef<string | null>(null);
   const cursor = useRef<string | null>(null);
 
@@ -188,10 +204,20 @@ export function ChangedFiles({ tabKey }: { tabKey: string }): JSX.Element {
               }}
               onDragEnd={() => setOver(null)}
               onClick={(e) => select(file, e)}
+              onContextMenu={(e) => {
+                if (file.group !== 'untracked' || busy) return;
+                e.preventDefault();
+                setIgnoring({ at: menuAt(e), path: file.path });
+              }}
               {...dragProps(file.group)}
             >
               <span className={`git-type ${file.type}`}>{letter}</span>
               <span className="git-path">{name}</span>
+              {file.group === 'untracked' && (
+                <button className="icon" disabled={busy} title="Ignorar…: acrescentar ao .gitignore" aria-label={`Ignorar ${file.path}`} onClick={(e) => { e.stopPropagation(); setIgnoring({ at: menuAt(e.clientX ? e : belowOf(e.currentTarget)), path: file.path }); }}>
+                  <EyeOff />
+                </button>
+              )}
               {canDiscard(file) && (
                 <button className="icon" disabled={busy} title="Descartar…" aria-label={`Descartar ${file.path}`} onClick={(e) => { e.stopPropagation(); discard(targets(file)); }}>
                   <Undo2 />
@@ -211,6 +237,26 @@ export function ChangedFiles({ tabKey }: { tabKey: string }): JSX.Element {
           );
         })}
       </div>
+      {ignoring && (
+        <ContextMenu at={ignoring.at} onClose={() => setIgnoring(null)} testId="git-ignore-menu">
+          {IGNORE.map(([rule, label]) => {
+            const line = ignoreLine(ignoring.path, rule);
+            return (
+              line && (
+                <DropdownMenuItem
+                  key={rule}
+                  onSelect={() => {
+                    setIgnoring(null);
+                    void runGit(tabKey, { type: 'ignore', path: ignoring.path, rule });
+                  }}
+                >
+                  <CommandLabel label={label} command={line} />
+                </DropdownMenuItem>
+              )
+            );
+          })}
+        </ContextMenu>
+      )}
     </div>
   );
 }

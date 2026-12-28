@@ -1,6 +1,7 @@
 import { splitRemoteBranch, type GitAction, type GitPreview } from '@shared/git/actions';
 import { LOCAL_ROW } from '@shared/git/graph';
 import type { GitDiffTarget, GitFile, GitRef, GitRunResult } from '@shared/git/types';
+import type { UiState } from '@shared/model';
 import { api } from './api';
 import { containsPane, sharePane } from './layout/layout';
 import { askDialog, confirmDialog, groupOf, profileOf, useStore } from './store';
@@ -127,6 +128,14 @@ export function wireGitEvents(): void {
     const key = keyOfPanel(panelId);
     if (key) onRepoChanged(key);
   });
+  api.on('git:fetched', ({ panelId, result }) => {
+    const key = keyOfPanel(panelId);
+    if (!key) return;
+    update(key, { autoFetch: result });
+    onRepoChanged(key);
+    const { news } = result;
+    if (news) useStore.getState().pushNotice('info', `${panelOf(key)!.name}: ${news.count === 1 ? '1 commit novo' : `${news.count} commits novos`} em ${news.upstream}.`);
+  });
   // Onde não há observação de arquivos (WSL, árvore de trabalho no Linux), a volta à janela atualiza.
   window.addEventListener('focus', () => Object.keys(useStore.getState().gitPanels).forEach(onRepoChanged));
   useStore.subscribe((s, prev) => {
@@ -146,8 +155,10 @@ export function wireGitEvents(): void {
 /** `path`: arquivo do commit a mostrar (sem ele, o primeiro). */
 export async function selectRow(key: string, id: string, path?: string): Promise<void> {
   const panel = panelOf(key);
+  // Na comparação, o diff à mostra não é o do commit selecionado.
+  const compared = panel?.file?.kind === 'compare';
   if (panel?.selected === id && panel.details && path) return loadDiff(key, { kind: 'commit', hash: id, path }, false);
-  if (!panel || (panel.selected === id && (id === LOCAL_ROW || panel.details))) return;
+  if (!panel || (panel.selected === id && !compared && (id === LOCAL_ROW || panel.details))) return;
   update(key, { selected: id, details: null, file: null, diff: null });
   if (id === LOCAL_ROW || !panel.panelId) return;
   try {
@@ -169,9 +180,20 @@ export async function loadDiff(key: string, target: GitDiffTarget, force: boolea
   if (!panel?.panelId) return;
   // Mesmo arquivo: o diff antigo fica na tela até o novo chegar.
   update(key, sameTarget(panel.file, target) ? {} : { file: target, diff: null });
-  const diff = await api.invoke('git:diff', { panelId: panel.panelId, target, force }).catch((err): { kind: 'error'; message: string } => ({ kind: 'error', message: errorText(err) }));
+  const diff = await api.invoke('git:diff', { panelId: panel.panelId, target, force, ignoreSpace: useStore.getState().ui?.gitDiff.ignoreSpace ?? false }).catch((err): { kind: 'error'; message: string } => ({ kind: 'error', message: errorText(err) }));
   const now = panelOf(key);
   if (now && sameTarget(now.file, target)) update(key, { diff });
+}
+
+/** Vale para todos os painéis e fica salvo. */
+export async function setDiffOptions(key: string, change: Partial<UiState['gitDiff']>): Promise<void> {
+  const { ui, setUi } = useStore.getState();
+  if (!ui) return;
+  const gitDiff = { ...ui.gitDiff, ...change };
+  setUi({ ...ui, gitDiff });
+  void api.invoke('state:patch', { gitDiff }).catch(() => undefined);
+  const { file } = panelOf(key) ?? {};
+  if (file && change.ignoreSpace !== undefined) await loadDiff(key, file, false);
 }
 
 export function loadMore(key: string): void {
