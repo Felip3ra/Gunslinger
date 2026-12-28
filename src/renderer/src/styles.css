@@ -2247,6 +2247,8 @@ button.danger {
 }
 
 .git-ongoing-head,
+.git-conflict-all,
+.merge-assist,
 .git-conflict > div {
   display: flex;
   flex-wrap: wrap;
@@ -2256,6 +2258,10 @@ button.danger {
 .git-conflict {
   margin-top: 6px;
 }
+.git-conflict-all {
+  margin-top: 6px;
+}
+.git-conflict-all .small,
 .git-conflict .small {
   max-width: 220px;
   overflow: hidden;

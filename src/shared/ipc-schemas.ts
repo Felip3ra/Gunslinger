@@ -45,6 +45,8 @@ const secretChange = z.discriminatedUnion('action', [
 ]);
 
 /** Schemas das requisições invoke; o main valida antes de executar o handler. */
+const mergeText = z.string().max(200_000);
+
 export const invokeSchemas = {
   'profiles:list': z.undefined(),
   'profiles:save': customProfileSchema,
@@ -113,6 +115,7 @@ export const invokeSchemas = {
     id: z.string().regex(/^[0-9a-f]{64}$/),
     text: z.string().max(8 * 1024 * 1024),
     format: z.object({ eol: z.enum(['\n', '\r\n']), bom: z.boolean(), encoding: z.enum(['utf-8', 'windows-1252']) }),
+    solutions: z.array(z.object({ ours: mergeText, base: mergeText, theirs: mergeText, text: mergeText })).max(1000).optional(),
   }),
   'git:mergeDraft': z.object({ panelId: id, path: gitPathSchema, draft: mergeDraftSchema.nullable() }),
   'git:cleanList': z.object({ panelId: id, ignored: z.boolean() }),

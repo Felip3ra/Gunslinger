@@ -1,8 +1,9 @@
 import { Check } from 'lucide-react';
+import { useState } from 'react';
 import type { GitAction } from '@shared/git/actions';
 import type { GitFile } from '@shared/git/types';
 import { loadDiff, runGit } from '../../git';
-import { abortOp, editFile, markResolved, redoConflict, skipOp, takeSide } from '../../git-history';
+import { abortOp, editFile, markResolved, redoConflict, skipOp, takeSide, takeSides } from '../../git-history';
 import { useStore } from '../../store';
 import { ActionButton } from './ActionButton';
 
@@ -14,6 +15,7 @@ const MAX_FILES = 100;
 export function Conflicts({ tabKey }: { tabKey: string }): JSX.Element | null {
   const { status, sides, resolved } = useStore((s) => s.gitPanels[tabKey]!.snapshot)!;
   const busy = useStore((s) => !!s.gitPanels[tabKey]!.running);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const { ongoing } = status;
   const files = status.files.filter((f) => f.group === 'conflict');
   if (!ongoing && files.length === 0) return null;
@@ -29,6 +31,13 @@ export function Conflicts({ tabKey }: { tabKey: string }): JSX.Element | null {
       </ActionButton>
     );
   };
+  // Um arquivo já resolvido sai da lista e da escolha.
+  const chosen = files.filter((f) => picked.has(f.path));
+  const takeAll = (which: 'ours' | 'theirs'): JSX.Element => (
+    <button className="small" disabled={busy || chosen.length === 0} title={`Ficar com ${names[which]} nos arquivos marcados`} onClick={() => void takeSides(tabKey, chosen, which, names).then((done) => done && setPicked(new Set()))}>
+      Ficar com {names[which]}…
+    </button>
+  );
   const proceed: GitAction | null = ongoing && { type: 'continueOp', op: ongoing };
   return (
     <div className="git-ongoing" data-testid="git-ongoing">
@@ -51,8 +60,38 @@ export function Conflicts({ tabKey }: { tabKey: string }): JSX.Element | null {
           </>
         )}
       </div>
+      {files.length > 1 && (
+        <div className="git-conflict-all" role="group" aria-label="Vários arquivos" data-testid="git-conflict-all">
+          <label>
+            <input
+              type="checkbox"
+              checked={chosen.length === files.length}
+              ref={(el) => {
+                if (el) el.indeterminate = chosen.length > 0 && chosen.length < files.length;
+              }}
+              onChange={(e) => setPicked(new Set(e.target.checked ? files.map((f) => f.path) : []))}
+            />{' '}
+            {chosen.length === 0 ? 'Marcar todos' : chosen.length === 1 ? '1 marcado' : `${chosen.length} marcados`}
+          </label>
+          {takeAll('ours')}
+          {takeAll('theirs')}
+        </div>
+      )}
       {files.slice(0, MAX_FILES).map((file) => (
         <div key={file.path} className="git-conflict" data-testid="git-file-conflict">
+          {files.length > 1 && (
+            <input
+              type="checkbox"
+              aria-label={`Marcar ${file.path}`}
+              checked={picked.has(file.path)}
+              onChange={(e) => {
+                const next = new Set(chosen.map((f) => f.path));
+                if (e.target.checked) next.add(file.path);
+                else next.delete(file.path);
+                setPicked(next);
+              }}
+            />
+          )}
           <button className="link" title="Ver o arquivo com os dois lados" onClick={() => void loadDiff(tabKey, { kind: 'local', group: 'conflict', path: file.path }, false)}>
             {file.path}
           </button>

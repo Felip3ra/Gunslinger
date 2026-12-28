@@ -20,6 +20,7 @@ import { decode } from './decode';
 import { cleanList, listCleanable } from './git-clean';
 import { occupied } from './git-setup';
 import { fromGitPath, toGitPath, versionAtLeast, WSL_UNC, type GitRunner, type RepoLocation } from './git-runner';
+import { forecastConflicts } from './merge-forecast';
 import { RepoState } from './repo-state';
 import type { RepoWatcher } from './repo-watcher';
 
@@ -480,9 +481,15 @@ export class GitService {
     if (action.type === 'deleteBranch' || action.type === 'deleteRemoteBranch' || action.type === 'deleteTag') preview.lost = await this.lostCommits(repo, action);
     if (action.type === 'amend') preview.pushed = (await this.read(repo, ['for-each-ref', '--count=1', `--contains=${action.head}`, '--format=x', 'refs/remotes'])).stdout.length > 0;
     if (action.type === 'merge') preview.compare = { own: await this.count(repo, action.intoHash, action.hash), other: await this.count(repo, action.hash, action.intoHash) };
+    if (action.type === 'merge') preview.conflicts = await this.forecast(repo, preview.compare!, action.intoHash, action.hash);
+    if (action.type === 'pull' && action.mode !== 'ff') {
+      const { head, upstream } = await this.status(repo);
+      preview.conflicts = head && upstream ? await forecastConflicts(this.deps.git, repo.location.toplevel, head, `refs/remotes/${upstream}`) : null;
+    }
     if (action.type === 'rebase') {
       const own = await this.count(repo, action.branchHash, action.hash);
       preview.compare = { own, other: await this.count(repo, action.hash, action.branchHash) };
+      preview.conflicts = await this.forecast(repo, preview.compare, action.hash, action.branchHash);
       preview.pushed = (await this.count(repo, action.branchHash, action.hash, '--remotes')) < own;
       preview.merges = own > 0 ? await this.count(repo, '--merges', action.branchHash, action.hash) : 0;
     }
@@ -506,6 +513,11 @@ export class GitService {
     }
     if (action.type === 'markResolved') preview.markers = await this.withMarkers(repo, action.paths);
     return preview;
+  }
+
+  /** Quando um dos lados só avança, não há o que conflitar. */
+  private async forecast(repo: Repo, { own, other }: NonNullable<GitPreview['compare']>, ours: string, theirs: string): Promise<string[] | null> {
+    return own === 0 || other === 0 ? [] : forecastConflicts(this.deps.git, repo.location.toplevel, ours, theirs);
   }
 
   /** Commits alcançados pela primeira revisão e por nenhuma das outras (`--merges` antes dela conta só merges). */
@@ -816,6 +828,8 @@ export class GitService {
         const file = status.files.find((f) => f.path === action.path && f.group === 'conflict');
         return file?.sides && file.sides[action.side] !== action.remove ? null : this.refused('stale', 'O conflito mudou desde que a lista foi mostrada. Confira e tente de novo.');
       }
+      case 'takeSides':
+        return action.paths.every((p) => status.files.some((f) => f.path === p && f.group === 'conflict' && f.sides?.[action.side])) ? null : this.refused('stale', 'Os conflitos mudaram desde que a lista foi mostrada. Confira e tente de novo.');
       case 'redoConflict':
         return (await this.resolved(repo, status)).includes(action.path) ? null : this.refused('stale', 'O conflito deste arquivo não pode mais ser refeito.');
       case 'markResolved':

@@ -45,6 +45,7 @@ export const gitActionSchema: z.ZodType<GitAction> = z.discriminatedUnion('type'
   z.object({ type: z.literal('stashPush'), message: z.string().max(2000).refine((m) => !/[\0\r\n]/.test(m)), untracked: z.boolean() }),
   z.object({ type: z.enum(['stashApply', 'stashPop', 'stashDrop']), hash: gitHashSchema }),
   z.object({ type: z.literal('takeSide'), path: gitPathSchema, side: z.enum(['ours', 'theirs']), remove: z.boolean() }),
+  z.object({ type: z.literal('takeSides'), paths, side: z.enum(['ours', 'theirs']) }),
   z.object({ type: z.literal('markResolved'), paths }),
   z.object({ type: z.literal('redoConflict'), path: gitPathSchema }),
   z.object({ type: z.enum(['continueOp', 'skipOp', 'abortOp']), op: z.enum(['merge', 'rebase', 'cherryPick', 'revert']) }),
@@ -97,7 +98,7 @@ export const mergeDraftSchema: z.ZodType<MergeDraft> = z
     id: z.string().regex(/^[0-9a-f]{64}$/),
     from: z.enum(['fresh', 'current']),
     text: z.string().max(8 * 1024 * 1024),
-    ranges: z.array(z.object({ from: position, to: position, choice: z.enum(['ours', 'theirs', 'oursFirst', 'theirsFirst', 'ignored', 'edited']).nullable() })).max(100_000),
+    ranges: z.array(z.object({ from: position, to: position, choice: z.enum(['ours', 'theirs', 'oursFirst', 'theirsFirst', 'ignored', 'remembered', 'edited']).nullable() })).max(100_000),
   })
   .refine(({ text, ranges }) => ranges.every((r) => r.from <= r.to && r.to <= text.length), 'trechos fora do texto');
 export const mergeDraftFileSchema = z.object({ version: z.literal(1), path: gitPathSchema, draft: mergeDraftSchema });

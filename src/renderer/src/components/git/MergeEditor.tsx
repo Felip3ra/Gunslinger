@@ -1,19 +1,21 @@
-import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, History, WandSparkles } from 'lucide-react';
 import type { EditorState, StateEffect, Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { conflictKey, spacesOnly } from '@shared/git/assist';
 import { sameLineChanged, type MergeConflict, type MergeDraft, type MergePart, type MergeReadResult } from '@shared/git/merge';
 import type { GitSides } from '@shared/git/types';
 import { copyText } from '../../git';
 import { editFile } from '../../git-history';
 import { closeMerge, dropMerge, keepMerge, mergeSession, readMerge, saveMerge, type MergeSession } from '../../git-merge';
-import { chooseSpec, createMergeState, mapScroll, mergeRanges, nextConflict, pendingOf, type MergeChoice, type MergeRange } from '../../merge/merge-state';
+import { chooseSpec, createMergeState, mapScroll, mergeRanges, nextConflict, pendingOf, solutionsOf, type MergeChoice, type MergeRange } from '../../merge/merge-state';
 import { languageOf } from '../../merge/languages';
 import { choiceLabel, markCurrent, resultExtensions, setChoices, setLanguage, sideState, type MergeNames, type Side } from '../../merge/merge-view';
 import { confirmDialog, useStore } from '../../store';
 
 type Read = Extract<MergeReadResult, { ok: true }>;
 const conflictsOf = (parts: readonly MergePart[]): MergeConflict[] => parts.filter((p) => typeof p !== 'string');
+const knownOf = (read: Read): Map<string, string> => new Map(read.remembered.map((s) => [conflictKey(s), s.text]));
 const remaining = (n: number): string => (n === 0 ? 'Nenhum conflito pendente' : n === 1 ? 'Falta 1 conflito' : `Faltam ${n} conflitos`);
 /** Espaço acima de um conflito ao ir até ele: cabe o cabeçalho com os botões. */
 const MARGIN = 60;
@@ -48,11 +50,12 @@ function newSession(read: Read, from: MergeDraft['from'], names: MergeNames, dra
 function mount(hosts: Record<Side | 'result', HTMLElement>, session: MergeSession, names: MergeNames, onState: (ranges: readonly MergeRange[], current: number) => void, onChange: (state: MergeSession['state']) => void): Editor & { destroy(): void } {
   const { parts, read } = session;
   const conflicts = conflictsOf(parts);
+  const known = knownOf(read);
   const first = session.state.field(mergeRanges);
   let current = Math.max(0, first.findIndex((r) => r.choice === null));
 
   const pick: Editor['pick'] = (index, choice) => {
-    result.dispatch(chooseSpec(result.state, index, conflicts[index]!, choice));
+    result.dispatch(chooseSpec(result.state, index, conflicts[index]!, choice, known.get(conflictKey(conflicts[index]!))));
     select(index);
   };
   const select = (index: number): void => {
@@ -207,10 +210,24 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
   const conflict = conflicts[current];
   const step = (by: 1 | -1): void => editor.current?.goTo(nextConflict(ranges, current, by), true);
   const pick = (choice: Exclude<MergeChoice, 'edited'>): void => editor.current?.pick(current, choice);
+  const known = useMemo(() => knownOf(session.read), [session]);
+  const waiting = conflicts.flatMap((c, i) => (ranges[i]?.choice === null ? [{ c, i }] : []));
+  const seen = waiting.filter(({ c }) => known.has(conflictKey(c)));
+  const spaces = waiting.flatMap(({ c, i }) => {
+    const side = spacesOnly(c);
+    return side ? [{ i, side }] : [];
+  });
+  /** Resolve vários de uma vez, cada um com o seu desfazer, e vai ao que sobrou. */
+  const pickAll = (list: { i: number; choice: Exclude<MergeChoice, 'edited'> }[]): void => {
+    for (const { i, choice } of list) editor.current?.pick(i, choice);
+    const state = editor.current?.views.result.state.field(mergeRanges) ?? [];
+    const next = state.findIndex((r) => r.choice === null);
+    editor.current?.goTo(next >= 0 ? next : list[0]!.i, true);
+  };
   const text = (): string => editor.current?.views.result.state.doc.toString() ?? '';
   const finish = async (): Promise<void> => {
     setSaving(true);
-    setProblem(await saveMerge(tabKey, path, session, text()));
+    setProblem(await saveMerge(tabKey, path, session, text(), editor.current ? solutionsOf(editor.current.views.result.state, conflicts) : []));
     setSaving(false);
   };
   /** "pix (1a2b3c4d mensagem)" sem o commit, que já está no título do lado. */
@@ -273,6 +290,21 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
           </div>
         </div>
       )}
+      {(seen.length > 0 || spaces.length > 0) && (
+        <div className="merge-assist" role="group" aria-label="Atalhos" data-testid="merge-assist">
+          {seen.length > 0 && (
+            <button className="small" title="Põe no resultado o que você escolheu quando este conflito apareceu antes. Dá para desfazer." onClick={() => pickAll(seen.map(({ i }) => ({ i, choice: 'remembered' })))}>
+              <History /> {seen.length === 1 ? 'Repetir 1 solução anterior' : `Repetir ${seen.length} soluções anteriores`}
+            </button>
+          )}
+          {spaces.length > 0 && (
+            <button className="small" title="Num destes lados só mudaram espaços, recuo ou linhas vazias: fica o lado que mudou o conteúdo. Dá para desfazer." onClick={() => pickAll(spaces.map(({ i, side }) => ({ i, choice: side })))}>
+              <WandSparkles /> {spaces.length === 1 ? 'Resolver 1 conflito só de espaço' : `Resolver ${spaces.length} conflitos só de espaço`}
+            </button>
+          )}
+          <small>Confira no resultado antes de concluir.</small>
+        </div>
+      )}
       <div className="merge-switch" role="group" aria-label="Lado à mostra">
         {(['ours', 'base', 'theirs'] as const).map((s) => (
           <button key={s} className="small" aria-pressed={shown === s} title={names[s]} onClick={() => setShown(s)}>
@@ -310,6 +342,7 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
           {option('oursFirst', `Os dois, ${short.ours} primeiro`)}
           {option('theirsFirst', `Os dois, ${short.theirs} primeiro`)}
           {option('ignored', 'Ignorar')}
+          {known.has(conflictKey(conflict)) && option('remembered', 'Como da última vez')}
           <span className="merge-status" aria-live="polite" data-testid="merge-status">
             {choiceLabel(range.choice, short)}
             {both && sameLineChanged(conflict) && '. Os dois mudaram a mesma linha: provavelmente precisa de ajuste.'}

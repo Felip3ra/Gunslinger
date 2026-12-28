@@ -1,5 +1,6 @@
 import { history, invertedEffects, isolateHistory } from '@codemirror/commands';
 import { EditorState, StateEffect, StateField, type ChangeDesc, type Extension, type Transaction, type TransactionSpec } from '@codemirror/state';
+import type { MergeSolution } from '@shared/git/assist';
 import { joinText, type MergeChoice, type MergeConflict, type MergeDraft, type MergePart, type MergeRange } from '@shared/git/merge';
 
 /** O resultado de um merge: o texto e o que foi decidido em cada conflito. Sem tela, para testar. */
@@ -74,21 +75,24 @@ export function createMergeState(parts: readonly MergePart[], extensions: Extens
   });
 }
 
-export function choiceText({ ours, theirs }: MergeConflict, choice: Exclude<MergeChoice, 'ignored' | 'edited'>): string {
+export function choiceText({ ours, theirs }: MergeConflict, choice: Exclude<MergeChoice, 'ignored' | 'remembered' | 'edited'>): string {
   return { ours, theirs, oursFirst: joinText(ours, theirs), theirsFirst: joinText(theirs, ours) }[choice];
 }
 
-/** Aplica uma escolha ao conflito `index`; `ignored` mantém o que está no resultado. */
-export function chooseSpec(state: EditorState, index: number, conflict: MergeConflict, choice: Exclude<MergeChoice, 'edited'>): TransactionSpec {
+/** Aplica uma escolha ao conflito `index`; `ignored` mantém o que está no resultado, e `remembered` traz `known`. */
+export function chooseSpec(state: EditorState, index: number, conflict: MergeConflict, choice: Exclude<MergeChoice, 'edited'>, known = ''): TransactionSpec {
   const { from, to } = state.field(mergeRanges)[index]!;
   const annotations = isolateHistory.of('full');
   if (choice === 'ignored') return { effects: choose.of({ index, choice, to }), annotations };
-  let insert = choiceText(conflict, choice);
+  let insert = choice === 'remembered' ? known : choiceText(conflict, choice);
   // A pessoa pode ter emendado a faixa com a linha de antes ou de depois.
   if (insert !== '' && from > 0 && state.sliceDoc(from - 1, from) !== '\n') insert = `\n${insert}`;
   if (insert !== '' && to < state.doc.length && !insert.endsWith('\n')) insert += '\n';
   return { changes: { from, to, insert }, effects: choose.of({ index, choice, to: from + insert.length }), annotations, scrollIntoView: false };
 }
+
+/** O que ficou em cada conflito, para lembrar. */
+export const solutionsOf = (state: EditorState, conflicts: readonly MergeConflict[]): MergeSolution[] => state.field(mergeRanges).flatMap(({ from, to }, i) => (conflicts[i] ? [{ ...conflicts[i], text: state.sliceDoc(from, to) }] : []));
 
 export const pendingOf = (ranges: readonly MergeRange[]): number => ranges.filter((r) => r.choice === null).length;
 

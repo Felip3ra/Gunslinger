@@ -10,6 +10,7 @@ O painel Git já faz as operações do dia a dia, mas ainda obriga a sair do app
 - Diff lado a lado, sem mudanças de espaço, com as palavras alteradas em destaque e prévia de imagens.
 - Busca automática opcional no remoto, com aviso.
 - Ajuda no commit: tipo, coautor, modelos e ignorar um arquivo novo.
+- Conflitos: aviso antes de juntar, soluções anteriores, conflitos só de espaço e um lado para vários arquivos.
 
 O pull request da release fica em `add-release-builder`.
 
@@ -18,7 +19,7 @@ O pull request da release fica em `add-release-builder`.
 ### New Capabilities
 
 ### Modified Capabilities
-- `git-panel`: pull requests, linhas soltas, comparação, opções do diff, busca automática e ajuda no commit.
+- `git-panel`: pull requests, linhas soltas, comparação, opções do diff, busca automática, ajuda no commit e nos conflitos.
 
 ## Impact
 

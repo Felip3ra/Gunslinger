@@ -4,6 +4,7 @@ import { locate, mergeLines } from '@shared/git/merge';
 import { GitMerge } from './git-merge';
 import { versionAtLeast } from './git-runner';
 import { MergeDrafts } from './merge-drafts';
+import { MergeMemory } from './merge-memory';
 import { TestRepo } from './test-repo';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -11,7 +12,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 it('versões sorteadas: o arquivo do Git é sempre reconhecido e cada conflito é achado nos dois lados', async () => {
   const r = await TestRepo.create();
   onTestFinished(() => r.dispose());
-  const merge = new GitMerge(r.runner, (id) => r.service.location(id), (key, work) => r.service.exclusive(key, work), new MergeDrafts(join(r.base, 'rascunhos')));
+  const merge = new GitMerge(r.runner, (id) => r.service.location(id), (key, work) => r.service.exclusive(key, work), new MergeDrafts(join(r.base, 'rascunhos')), new MergeMemory(join(r.base, 'memoria')));
   const commit = (message: string): void => {
     r.git('add', '-A');
     r.git('commit', '-q', '-m', message);

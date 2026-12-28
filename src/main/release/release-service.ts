@@ -11,6 +11,7 @@ import { tagFor, versionProblem } from '@shared/release/version';
 import { fromGitPath, toGitPath, type GitRunner, type GitRunOptions, type RepoLocation } from '../git/git-runner';
 import { occupied } from '../git/git-setup';
 import { RepoState } from '../git/repo-state';
+import { forecastConflicts } from '../git/merge-forecast';
 import type { DialogPort } from '../ports';
 import { HostError } from '../pulls/host';
 import type { PullService } from '../pulls/pull-service';
@@ -263,6 +264,10 @@ export class ReleaseService {
     } else if (!partial && chosen.current) {
       const dirty = files.filter((f) => status.files.some((s) => s.path === f));
       need(dirty.length > 0 && `${dirty.join(', ')}: há alterações não commitadas neste arquivo, que entrariam no commit da versão. Faça um commit ou guarde-as antes.`);
+    }
+    if (merge) {
+      const clash = await forecastConflicts(this.deps.git, root, base, merge.hash);
+      if (clash?.length) warnings.push(`O merge de ${merge.name} vai dar conflito em ${clash.slice(0, 5).join(', ')}${clash.length > 5 ? ` e mais ${clash.length - 5}` : ''}. A release para nele, para você resolver no painel Git.`);
     }
     if (merge && !created && chosen.current && status.head) {
       const changed = new Set((await this.reader.text(root, ['diff', '--name-only', '--no-renames', '-z', `${status.head}...${merge.hash}`, '--'])).split('\0').filter(Boolean));

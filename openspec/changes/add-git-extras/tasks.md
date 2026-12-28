@@ -13,6 +13,12 @@
 - [x] 2.3 Lista, testes e janela de pull request novo; e2e com um `gh` falso
 - [ ] 2.4 Abrir um rascunho real no GitHub e conferir com um projeto real do Azure DevOps, com autorização
 
-## 3. Fim
+## 3. Conflitos
 
-- [x] 3.1 README, CLAUDE.md e `docs/BACKLOG.md`
+- [x] 3.1 Aviso dos arquivos que vão dar conflito em merge, rebase, pull e Nova release, comparado com o merge real em teste
+- [x] 3.2 Um lado para vários arquivos marcados
+- [x] 3.3 Conflitos só de espaço e soluções anteriores no editor, com testes e e2e
+
+## 4. Fim
+
+- [x] 4.1 README, CLAUDE.md e `docs/BACKLOG.md`

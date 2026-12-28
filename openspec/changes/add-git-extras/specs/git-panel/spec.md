@@ -53,3 +53,37 @@ O campo da mensagem SHALL oferecer tipos, modelos salvos e coautores já present
 #### Scenario: Ignorar pela extensão
 - **WHEN** o usuário ignora os arquivos `.log`
 - **THEN** a regra entra no fim do `.gitignore`, sem mudar as outras linhas
+
+### Requirement: Aviso de conflitos antes de juntar
+A confirmação de merge e de rebase, e a escolha do Pull quando os dois lados têm commits próprios, SHALL dizer quais arquivos vão dar conflito, sem mudar a pasta, o índice nem as branches. Se a versão do Git não permitir saber, o app MUST NOT afirmar que não há conflitos.
+
+#### Scenario: Merge com conflito
+- **GIVEN** duas branches que mudaram a mesma linha de `Total.cs`
+- **WHEN** o usuário pede para juntar as duas
+- **THEN** a confirmação avisa que `Total.cs` vai dar conflito, e nada muda até ele confirmar
+
+#### Scenario: Git antigo
+- **GIVEN** um Git anterior ao 2.38
+- **WHEN** o usuário pede para juntar duas branches
+- **THEN** a confirmação aparece sem falar de conflitos
+
+### Requirement: Um lado para vários arquivos
+Com mais de um arquivo em conflito, o painel SHALL permitir marcar vários e ficar com o mesmo lado em todos, depois de uma confirmação com a lista do que fica e do que é excluído.
+
+#### Scenario: Arquivos gerados
+- **GIVEN** `a.lock`, `b.lock` e `total.js` em conflito
+- **WHEN** o usuário marca os dois `.lock`, escolhe um lado e confirma
+- **THEN** os dois ficam resolvidos com esse lado, e `total.js` continua em conflito
+
+### Requirement: Atalhos no editor de conflitos
+O editor SHALL oferecer, num clique, resolver os conflitos em que um dos lados só mudou espaços, recuo ou linhas vazias, e repetir a solução que o usuário deu quando o mesmo conflito apareceu antes no repositório. O app MUST NOT aplicar nenhuma das duas sem o clique. O resultado SHALL aparecer antes de concluir e poder ser desfeito. As soluções SHALL ficar só no computador e ser apagadas depois de 90 dias.
+
+#### Scenario: Só o recuo mudou
+- **GIVEN** um lado que recuou uma linha e outro que mudou o conteúdo dela
+- **WHEN** o usuário resolve os conflitos só de espaço
+- **THEN** o resultado fica com a linha de conteúdo novo, e o arquivo só muda em Concluir
+
+#### Scenario: O conflito voltou
+- **GIVEN** um conflito já resolvido e um merge abortado
+- **WHEN** o mesmo conflito aparece de novo, também com os lados trocados
+- **THEN** o editor oferece a solução anterior

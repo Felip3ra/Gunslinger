@@ -235,7 +235,7 @@ export function cancelGit(key: string): void {
   if (panelId) void api.invoke('git:cancel', { panelId });
 }
 
-const listNames = (paths: string[]): string => [...paths.slice(0, NAMES_IN_DIALOG), ...(paths.length > NAMES_IN_DIALOG ? [`… e mais ${paths.length - NAMES_IN_DIALOG}`] : [])].join('\n');
+export const listNames = (paths: string[]): string => [...paths.slice(0, NAMES_IN_DIALOG), ...(paths.length > NAMES_IN_DIALOG ? [`… e mais ${paths.length - NAMES_IN_DIALOG}`] : [])].join('\n');
 
 /** Registro de algo que o painel executou por outro canal. */
 export function logCommand(key: string, result: GitRunResult): void {
@@ -286,6 +286,10 @@ interface Confirmation {
   message: string | ((preview: GitPreview) => string);
   confirm: string;
 }
+
+/** O que `GitPreview.conflicts` diz, com os nomes se forem poucos. */
+export const conflictText = (files: readonly string[]): string =>
+  files.length === 0 ? 'Não há conflitos.' : `Vai dar conflito em ${files.length === 1 ? files[0] : files.length <= 3 ? files.join(', ') : `${files.length} arquivos`}.`;
 
 /** Mostra o que será executado e o que se perde; só o botão de confirmar executa. */
 export async function confirmAction(key: string, action: GitAction, { title, message, confirm }: Confirmation): Promise<GitRunResult | null> {
@@ -403,9 +407,11 @@ export async function pull(key: string): Promise<void> {
   if (result?.failure !== 'diverged') return;
   const { ahead, behind, upstream } = panelOf(key)?.snapshot?.status ?? {};
   update(key, { failure: null });
+  const panelId = panelOf(key)?.panelId;
+  const clash = panelId ? (await api.invoke('git:preview', { panelId, action: { type: 'pull', mode: 'merge' } }).catch(() => null))?.conflicts : null;
   const mode = await askDialog({
     title: 'As branches divergiram',
-    message: `Sua branch tem ${ahead ?? 0} commit(s) que não estão em ${upstream ?? 'no remoto'}, que tem ${behind ?? 0} commit(s) que você não tem. Como juntar?`,
+    message: `Sua branch tem ${ahead ?? 0} commit(s) que não estão em ${upstream ?? 'no remoto'}, que tem ${behind ?? 0} commit(s) que você não tem. ${clash ? `${conflictText(clash)} ` : ''}Como juntar?`,
     detail: 'Merge: cria um commit que une os dois lados (git pull --no-rebase).\nRebase: refaz os seus commits por cima dos do remoto, com hashes novos (git pull --rebase).',
     buttons: [
       { label: 'Cancelar', value: 'cancel', focus: true },
