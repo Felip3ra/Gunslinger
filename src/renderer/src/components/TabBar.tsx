@@ -1,4 +1,4 @@
-import { ChevronDown, Columns2, FolderSync, GitBranch, Plus, Radio, Server, Settings, Shield, X } from 'lucide-react';
+import { ChevronDown, Columns2, FolderSync, GitBranch, GitMerge, Plus, Radio, Server, Settings, Shield, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EMPTY, useStore } from '../store';
 import { panesOf } from '../layout/layout';
@@ -41,6 +41,7 @@ const KINDS = {
   ssh: { title: 'SSH', icon: <Server /> },
   sftp: { title: 'SFTP', icon: <FolderSync /> },
   git: { title: 'Git', icon: <GitBranch /> },
+  merge: { title: 'Conflito', icon: <GitMerge /> },
 };
 
 export function TabBar(): JSX.Element {
@@ -101,7 +102,7 @@ export function TabBar(): JSX.Element {
               e.preventDefault();
               setTabMenu({ groupId: group.id, at: menuAt(e) });
             }}
-            title={tab.cwd ?? undefined}
+            title={tab.merge?.path ?? tab.cwd ?? undefined}
           >
             {profile && <ProfileIcon icon={profile.icon} color={profile.color} data={profile.iconData} />}
             {tab.kind !== 'local' && (

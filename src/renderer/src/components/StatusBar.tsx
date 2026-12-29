@@ -51,7 +51,7 @@ function SshStatusBar({ tab }: { tab: Tab }): JSX.Element {
 
 /** Painel Git: o repositório e a branch dele, que não dependem da pasta de nenhum terminal. */
 function GitStatusBar({ tab }: { tab: Tab }): JSX.Element {
-  const status = useStore((s) => s.gitPanels[tab.key]?.snapshot?.status);
+  const status = useStore((s) => s.gitPanels[tab.merge?.panel ?? tab.key]?.snapshot?.status);
   return (
     <div className="statusbar" data-testid="statusbar">
       <span className="status-item">{profileName(tab)}</span>
@@ -81,7 +81,7 @@ export function StatusBar(): JSX.Element {
   // fnm por sessão: a versão informada pelo shell vale mais que a do ambiente do app.
   const nodeVersion = tab?.nodeVersion ?? status?.node?.version ?? null;
 
-  if (tab?.kind === 'git') return <GitStatusBar tab={tab} />;
+  if (tab?.kind === 'git' || tab?.kind === 'merge') return <GitStatusBar tab={tab} />;
   if (tab && tab.kind !== 'local') return <SshStatusBar tab={tab} />;
 
   return (

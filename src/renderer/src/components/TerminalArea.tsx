@@ -4,7 +4,9 @@ import { stageText } from '../ssh';
 import { groupOf, hostOf, useStore, type Tab, type TabGroup } from '../store';
 import { closeTab, connectSsh, restartTab } from '../tabs';
 import { BroadcastBadge } from './BroadcastBadge';
+import { PaneClose } from './PaneClose';
 import { GitPanel } from './git/GitPanel';
+import { MergePane } from './git/MergePane';
 import { SftpPanel } from './SftpPanel';
 import { Suggestions } from './Suggestions';
 import { terminals } from '../terminal/terminal-registry';
@@ -138,6 +140,7 @@ function TerminalPane({ tab, active, highlight }: { tab: Tab; active: boolean; h
       {active && <Suggestions tabKey={tab.key} />}
       {broadcast?.on && <BroadcastBadge tabKey={tab.key} excluded={excluded} />}
       <TabOverlay tab={tab} />
+      <PaneClose tabKey={tab.key} name="este terminal" floating />
     </div>
   );
 }
@@ -169,7 +172,7 @@ function LayoutView({ node, group, path, tabs, activeKey, multi }: { node: Layou
   if (node.type === 'pane') {
     const tab = tabs.find((t) => t.key === node.key);
     if (!tab) return null;
-    const Pane = tab.kind === 'sftp' ? SftpPanel : tab.kind === 'git' ? GitPanel : TerminalPane;
+    const Pane = tab.kind === 'sftp' ? SftpPanel : tab.kind === 'git' ? GitPanel : tab.kind === 'merge' ? MergePane : TerminalPane;
     return <Pane tab={tab} active={tab.key === activeKey} highlight={multi && tab.key === activeKey} />;
   }
   return (

@@ -5,8 +5,9 @@ import { LOCAL_ROW } from '@shared/git/graph';
 import { api } from './api';
 import { errorText, logCommand, refreshGit } from './git';
 import { confirmDialog, useStore } from './store';
+import { closeMergeTab } from './tabs';
 
-/** Editor de conflitos: o que está sendo resolvido, fora do React, para voltar ao grafo sem perder nada. */
+/** Editor de conflitos: o que está sendo resolvido, fora do React, para fechar a aba sem perder nada. */
 
 type Read = Extract<MergeReadResult, { ok: true }>;
 export interface MergeSession {
@@ -79,7 +80,11 @@ export function dropMerges(key: string): void {
   sessions.delete(key);
 }
 
-export const closeMerge = (key: string): void => useStore.getState().updateGit(key, { view: null, selected: LOCAL_ROW, details: null, file: null, diff: null });
+/** Volta ao painel Git, na lista de conflitos. O que foi feito fica guardado. */
+export async function closeMerge(key: string, path: string): Promise<void> {
+  useStore.getState().updateGit(key, { selected: LOCAL_ROW, details: null, file: null, diff: null });
+  await closeMergeTab(key, path);
+}
 
 export async function readMerge(key: string, path: string): Promise<MergeReadResult> {
   const panelId = useStore.getState().gitPanels[key]?.panelId;
@@ -102,7 +107,7 @@ export async function saveMerge(key: string, path: string, { read }: MergeSessio
     if (!r.ok) return { stale: r.reason === 'stale', message: r.message };
     logCommand(key, { ok: true, command: r.command, output: `${path} gravado com o resultado do editor de conflitos.`, exitCode: 0 });
     await dropMerge(key, path);
-    closeMerge(key);
+    await closeMerge(key, path);
     await refreshGit(key);
     return null;
   } catch (err) {

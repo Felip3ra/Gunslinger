@@ -250,8 +250,8 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
       }}
     >
       <header>
-        <button className="small" title="Voltar ao grafo. O que você fez aqui fica guardado, mesmo se fechar o app." onClick={() => closeMerge(tabKey)}>
-          <ArrowLeft /> Grafo
+        <button className="small" title="Fechar esta aba e voltar ao painel Git. O que você fez aqui fica guardado, mesmo se fechar o app." onClick={() => void closeMerge(tabKey, path)}>
+          <ArrowLeft /> Voltar ao Git
         </button>
         <strong className="git-path" title={path}>
           {path}
@@ -359,7 +359,7 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
   );
 }
 
-/** Resolve os conflitos de um arquivo, trecho por trecho, no lugar do grafo. */
+/** Resolve os conflitos de um arquivo, trecho por trecho. `tabKey`: o painel Git de onde o conflito veio. */
 export function MergeEditor({ tabKey, path }: { tabKey: string; path: string }): JSX.Element {
   const [read, setRead] = useState<MergeReadResult | null>(null);
   const [session, setSession] = useState<MergeSession | null>(null);
@@ -426,7 +426,7 @@ export function MergeEditor({ tabKey, path }: { tabKey: string; path: string }):
         <Body key={session.read.id} tabKey={tabKey} path={path} session={session} stale={stale} reload={() => void reload()} />
       </>
     );
-  const back = <button onClick={() => closeMerge(tabKey)}>Voltar ao grafo</button>;
+  const back = <button onClick={() => void closeMerge(tabKey, path)}>Voltar ao Git</button>;
   if (!read) return <p className="git-empty">Lendo os dois lados…</p>;
   if (!read.ok)
     return (

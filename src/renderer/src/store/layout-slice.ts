@@ -14,7 +14,8 @@ export interface TabGroup {
 
 export interface LayoutSlice {
   groups: TabGroup[];
-  addGroup(paneKey: string): void;
+  /** `after`: painel cuja aba fica logo antes; sem ele, vai para o fim. */
+  addGroup(paneKey: string, after?: string): void;
   /** Cria uma aba com um layout já montado (usado ao abrir workspaces). */
   addGroupWithRoot(root: LayoutNode, lastActive: string): void;
   addPaneToGroup(targetKey: string, newKey: string, direction: SplitDirection): void;
@@ -32,7 +33,13 @@ let groupCounter = 0;
 
 export const createLayoutSlice: StateCreator<LayoutSlice, [], [], LayoutSlice> = (set) => ({
   groups: [],
-  addGroup: (paneKey) => set((s) => ({ groups: [...s.groups, { id: `group-${++groupCounter}`, root: pane(paneKey), lastActive: paneKey, broadcast: BROADCAST_OFF }] })),
+  addGroup: (paneKey, after) =>
+    set((s) => {
+      const groups = [...s.groups];
+      const at = after ? groups.findIndex((g) => containsPane(g.root, after)) : -1;
+      groups.splice(at < 0 ? groups.length : at + 1, 0, { id: `group-${++groupCounter}`, root: pane(paneKey), lastActive: paneKey, broadcast: BROADCAST_OFF });
+      return { groups };
+    }),
   addGroupWithRoot: (root, lastActive) => set((s) => ({ groups: [...s.groups, { id: `group-${++groupCounter}`, root, lastActive, broadcast: BROADCAST_OFF }] })),
   addPaneToGroup: (targetKey, newKey, direction) =>
     set((s) => ({

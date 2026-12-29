@@ -1,8 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { firstParents } from '@shared/git/ancestors';
 import { branchNameProblem, remoteNameProblem, remoteUrlProblem, type GitAction } from '@shared/git/actions';
 import { LOCAL_ROW } from '@shared/git/graph';
 import { worktreeFolder } from '@shared/git/repos';
 import { insertCommand, runGit, shortHash } from '../../git';
+import { askReset } from '../../git-history';
 import { api } from '../../api';
 import { useStore } from '../../store';
 import type { GitForm } from '../../store/git-slice';
@@ -190,6 +192,49 @@ function BisectForm({ tabKey, good: firstGood, bad: firstBad }: { tabKey: string
   );
 }
 
+/** `git reset HEAD~N`: aqui só se escolhe quantos; o que fazer com o conteúdo fica na confirmação. */
+function GoBackForm({ tabKey }: { tabKey: string }): JSX.Element {
+  const { commits, status } = useStore((s) => s.gitPanels[tabKey]!.snapshot)!;
+  const busy = useStore((s) => !!s.gitPanels[tabKey]!.running);
+  const [typed, setTyped] = useState('1');
+  const parents = useMemo(() => firstParents(commits, status.head), [commits, status.head]);
+  const count = Number(typed);
+  const target = parents[count - 1];
+  return (
+    <form
+      className="git-form"
+      data-testid="git-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!target || busy) return;
+        close(tabKey);
+        askReset(tabKey, target, count);
+      }}
+      onKeyDown={(e) => e.key === 'Escape' && close(tabKey)}
+    >
+      <label>
+        Voltar {status.branch} em <input type="number" autoFocus min={1} max={parents.length} value={typed} aria-label="Quantos commits voltar" onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value)} /> {count === 1 ? 'commit' : 'commits'}
+      </label>
+      {target && (
+        <span>
+          até {shortHash(target.hash)} {target.subject}
+        </span>
+      )}
+      <button className="primary" disabled={!target || busy}>
+        Continuar…
+      </button>
+      <button type="button" onClick={() => close(tabKey)}>
+        Cancelar
+      </button>
+      {typed && !target && (
+        <span className="field-error" role="alert">
+          Escolha de 1 a {parents.length}. Para ir mais longe, use o botão direito no commit.
+        </span>
+      )}
+    </form>
+  );
+}
+
 export function GitFormBar({ tabKey, form }: { tabKey: string; form: GitForm }): JSX.Element {
   // Outro formulário começa do zero.
   const key = JSON.stringify(form);
@@ -206,6 +251,8 @@ export function GitFormBar({ tabKey, form }: { tabKey: string; form: GitForm }):
       return <RenameRemoteForm key={key} tabKey={tabKey} from={form.from} />;
     case 'stash':
       return <StashForm key={key} tabKey={tabKey} />;
+    case 'goBack':
+      return <GoBackForm key={key} tabKey={tabKey} />;
     case 'worktree':
       return <WorktreeForm key={key} tabKey={tabKey} branch={form.branch} />;
     case 'bisect':

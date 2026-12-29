@@ -5,12 +5,20 @@ Permite resolver conflitos do Git trecho por trecho dentro do app, vendo os dois
 ## ADDED Requirements
 
 ### Requirement: Abrir um arquivo em conflito
-O painel Git SHALL oferecer **Resolver** em cada arquivo de texto em conflito, em merge, rebase, cópia, reversão, stash e release parcial. O editor SHALL mostrar os dois lados e o resultado, com cada lado identificado pela branch ou pelo commit de onde vem. Para arquivos que não podem ser abertos (binário, submódulo, link simbólico, excluído de um lado, acima do limite, com fins de linha ou codificações misturados, convertido por filtro), SHALL dizer o motivo e manter as ações atuais.
+O painel Git SHALL oferecer **Resolver** em cada arquivo de texto em conflito, em merge, rebase, cópia, reversão, stash e release parcial. O editor SHALL abrir numa aba própria, uma por arquivo, e mostrar os dois lados e o resultado, com cada lado identificado pela branch ou pelo commit de onde vem. Para arquivos que não podem ser abertos (binário, submódulo, link simbólico, excluído de um lado, acima do limite, com fins de linha ou codificações misturados, convertido por filtro), SHALL dizer o motivo e manter as ações atuais.
 
 #### Scenario: Conflito em um merge
 - **GIVEN** um merge de `pix` em `main` com conflito em `Total.cs`
 - **WHEN** o usuário escolhe Resolver
 - **THEN** aparecem o texto de `main`, o texto de `pix` e o resultado, e o arquivo não muda
+
+#### Scenario: Aba própria
+- **WHEN** o usuário escolhe Resolver, volta à aba do Git e escolhe Resolver no mesmo arquivo
+- **THEN** a aba que já estava aberta é mostrada, sem abrir outra
+
+#### Scenario: Fim do trabalho no arquivo
+- **WHEN** o usuário conclui o arquivo ou fecha a aba dele
+- **THEN** o painel Git de onde ele veio volta a ser mostrado
 
 #### Scenario: Lados de um rebase
 - **GIVEN** um rebase da branch `feat` sobre `main` com conflito
@@ -81,9 +89,9 @@ Se o arquivo na pasta já não for o que o Git deixou, o editor SHALL perguntar 
 ### Requirement: Sair sem concluir
 Fechar o editor, o painel ou o app com escolhas feitas SHALL manter o trabalho para quando o arquivo for reaberto. Se ele não puder ser guardado, SHALL avisar quais arquivos serão perdidos antes de fechar. Um rascunho de um conflito que mudou MUST NOT ser aplicado, e SHALL poder ser copiado. Sair MUST NOT mudar o arquivo.
 
-#### Scenario: Voltar ao grafo
+#### Scenario: Voltar ao Git
 - **GIVEN** duas escolhas feitas
-- **WHEN** o usuário volta ao grafo e abre o mesmo arquivo de novo
+- **WHEN** o usuário volta ao Git e abre o mesmo arquivo de novo
 - **THEN** as duas escolhas continuam lá
 
 #### Scenario: Fechar o app

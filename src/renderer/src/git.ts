@@ -112,7 +112,9 @@ export function disposeGit(key: string): void {
 }
 
 function isVisible(key: string): boolean {
-  const { groups, activeKey } = useStore.getState();
+  const { groups, activeKey, tabs } = useStore.getState();
+  // Um conflito aberto numa aba mostra o estado do painel de onde veio.
+  if (tabs.some((t) => t.key === activeKey && t.merge?.panel === key)) return true;
   const group = groupOf(groups, key);
   return !!group && !!activeKey && containsPane(group.root, activeKey);
 }

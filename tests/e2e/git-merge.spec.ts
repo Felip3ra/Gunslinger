@@ -67,6 +67,10 @@ test('merge: os dois lados, os tipos de escolha, desfazer, editar e concluir', a
   const before = text();
   const page = await openPanel();
   await resolver(page).click();
+  // Aba própria, com a largura toda, ao lado da aba do Git.
+  await expect(page.getByTestId('tab')).toHaveCount(2);
+  await expect(page.getByTestId('tab').nth(1)).toContainText('Conflito: Total.cs');
+  await expect(page.getByTestId('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(left(page)).toHaveText('Faltam 4 conflitos');
   await expect(page.getByTestId('merge-ours')).toContainText('Arredonda(Frete)');
   await expect(page.getByTestId('merge-theirs')).toContainText('Pix ? 0 : Frete');
@@ -105,8 +109,15 @@ test('merge: os dois lados, os tipos de escolha, desfazer, editar e concluir', a
   await expect(left(page)).toHaveText('Nenhum conflito pendente');
   expect(text()).toBe(before);
 
-  // Voltar ao grafo e abrir de novo mantém tudo.
-  await button(page, 'Grafo').click();
+  // Ir à aba do Git e pedir de novo volta para a mesma aba.
+  await page.getByTestId('tab').first().click();
+  await resolver(page).click();
+  await expect(page.getByTestId('tab')).toHaveCount(2);
+  await expect(left(page)).toBeVisible();
+  // Fechar a aba e abrir de novo mantém tudo.
+  await button(page, 'Voltar ao Git').click();
+  await expect(page.getByTestId('tab')).toHaveCount(1);
+  await expect(page.getByTestId('git-graph')).toBeVisible();
   await resolver(page).click();
   await expect(left(page)).toHaveText('Nenhum conflito pendente');
   expect(text()).toBe(before);
@@ -139,6 +150,9 @@ test('rebase com os lados certos, rolagem conjunta e painel estreito', async () 
   await expect.poll(async () => Math.abs((await top('merge-theirs')) - at)).toBeLessThan(40);
   await expect.poll(async () => Math.abs((await top('merge-result')) - at)).toBeLessThan(40);
 
+  // Estreito: a aba do conflito dividida com um terminal.
+  await page.keyboard.press('Alt+Shift+=');
+  await expect(page.locator('.terminal-group.active .terminal-pane')).toHaveCount(2);
   await resize(1100, 700);
   await expect(page.getByTestId('merge-theirs')).toBeHidden();
   await page.locator('.merge-switch').getByRole('button', { name: /^pix/ }).click();
@@ -174,10 +188,13 @@ test('mudança por fora: não sobrescreve, mantém o resultado e continua do arq
   await expect(left(page)).toHaveText('Faltam 3 conflitos');
   await expect(result(page)).toContainText('resolvido fora');
 
-  // Fechar o painel guarda o que foi feito, sem perguntar.
+  // Fechar o painel Git fecha o conflito junto e guarda o que foi feito, sem perguntar.
   await button(page, 'Aceitar pix').click();
+  await page.getByTestId('tab').first().click();
+  await page.getByTestId('git-graph').focus();
   await page.keyboard.press('Control+w');
   await expect(page.getByTestId('merge-editor')).toHaveCount(0);
+  await expect(page.getByTestId('tab')).toHaveCount(1);
   await page.getByTestId('status-git').click();
   await resolver(page).click();
   await expect(left(page)).toHaveText('Faltam 2 conflitos');
@@ -238,6 +255,10 @@ test('rascunho depois de fechar o app, texto de antes, cores e refazer', async (
     await page.waitForTimeout(600);
     await page.keyboard.press('Control+w');
     await expect(page.getByTestId('merge-editor')).toHaveCount(0);
+    // O foco voltou ao Git: fecha também o painel.
+    await expect(page.getByTestId('git-graph')).toBeFocused();
+    await page.keyboard.press('Control+w');
+    await expect(page.getByTestId('git-pane')).toHaveCount(0);
     git('merge', '--abort');
     conflicted('merge', '-q', 'pix');
     writeFileSync(join(repo, 'Total.cs'), text().replace('linha 1;', 'linha um;'));

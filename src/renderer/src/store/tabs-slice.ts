@@ -8,8 +8,10 @@ export interface Tab {
   /** Identificador estável no renderer (a sessão muda ao reiniciar). */
   key: string;
   sessionId: string | null;
-  /** 'ssh': shell remoto (sem perfil de shell, pasta local nem integração). 'sftp' e 'git': painéis sem sessão nem terminal. */
-  kind: 'local' | 'ssh' | 'sftp' | 'git';
+  /** 'ssh': shell remoto (sem perfil de shell, pasta local nem integração). 'sftp', 'git' e 'merge' (um arquivo em conflito): painéis sem sessão nem terminal. */
+  kind: 'local' | 'ssh' | 'sftp' | 'git' | 'merge';
+  /** Aba 'merge': o painel Git de onde veio e o arquivo, relativo à raiz do repositório. */
+  merge?: { panel: string; path: string };
   /** Perfil de shell; vazio em abas SSH. */
   profileId: string;
   /** Destino da aba SSH (host cadastrado ou conexão rápida). */
