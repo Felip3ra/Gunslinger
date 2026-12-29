@@ -4,6 +4,7 @@ import type { GitAction } from '@shared/git/actions';
 import { ignoreLine, type IgnoreRule } from '@shared/git/ignore';
 import type { GitChangeType, GitFile, GitFileGroup } from '@shared/git/types';
 import { discardFiles, loadDiff, runGit } from '../../git';
+import { editFile } from '../../git-history';
 import { useStore } from '../../store';
 import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
@@ -112,6 +113,7 @@ export function ChangedFiles({ tabKey }: { tabKey: string }): JSX.Element {
       const next = ordered[Math.max(0, Math.min(ordered.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
       if (next) select(next, { shiftKey: e.shiftKey, ctrlKey: false, metaKey: false });
     } else if (e.key === 'a' && (e.ctrlKey || e.metaKey)) setSelection(ordered.map(idOf));
+    else if (e.key === 'Enter' && at >= 0) editFile(tabKey, ordered[at]!.path);
     else if (busy || picked.length === 0) return;
     else if (e.key === ' ') run(picked.every((f) => f.group === 'staged') ? unstageAction(picked) : stageAction(picked));
     else if (e.key === 'Delete') discard(picked);
@@ -204,6 +206,7 @@ export function ChangedFiles({ tabKey }: { tabKey: string }): JSX.Element {
               }}
               onDragEnd={() => setOver(null)}
               onClick={(e) => select(file, e)}
+              onDoubleClick={(e) => e.target instanceof Element && !e.target.closest('button') && editFile(tabKey, file.path)}
               onContextMenu={(e) => {
                 if (file.group !== 'untracked' || busy) return;
                 e.preventDefault();

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { InvokeChannel, SendChannel } from './ipc-contract';
+import { FILE_MAX_BYTES } from './files';
 import { pullBranchSchema, pullIdSchema, pullRemoteSchema, pullRequestSchema, pullTitleSchema, runIdSchema } from './pulls/schemas';
 import { releaseDraftSchema, releaseRequestSchema, releasePullSchema, releaseSeenSchema } from './release/schemas';
 import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema, gitSourceSchema, mergeDraftSchema } from './git/schemas';
@@ -104,6 +105,16 @@ export const invokeSchemas = {
   'pulls:list': z.object({ panelId: id, remote: pullRemoteSchema.nullable() }),
   'pulls:checks': z.object({ panelId: id, remote: pullRemoteSchema, id: pullIdSchema }),
   'pulls:create': z.object({ panelId: id, request: pullRequestSchema }),
+  'repos:recent': z.undefined(),
+  'repos:status': z.object({ path: filePath }),
+  'repos:forget': z.object({ path: filePath }),
+  'files:pick': z.undefined(),
+  'files:open': z.object({ path: filePath }),
+  'files:close': z.object({ id }),
+  'files:dirty': z.object({ id, dirty: z.boolean() }),
+  'files:changed': z.object({ id }),
+  // Folga sobre o limite de abertura: o arquivo pode crescer enquanto é editado.
+  'files:save': z.object({ id, text: z.string().max(FILE_MAX_BYTES * 2), overwrite: z.boolean(), toUtf8: z.boolean() }),
   'runs:list': z.object({ panelId: id, remote: pullRemoteSchema.nullable(), branch: pullBranchSchema.nullable() }),
   'runs:jobs': z.object({ panelId: id, remote: pullRemoteSchema, id: runIdSchema }),
   'runs:log': z.object({ panelId: id, remote: pullRemoteSchema, job: runIdSchema }),

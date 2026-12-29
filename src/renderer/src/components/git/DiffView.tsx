@@ -6,6 +6,7 @@ import type { DiffHunk, DiffLine } from '@shared/git/types';
 import { formatBytes } from '@shared/tunnels';
 import type { GitAction } from '@shared/git/actions';
 import { confirmAction, loadDiff, runGit, setDiffOptions } from '../../git';
+import { editFile } from '../../git-history';
 import { useStore } from '../../store';
 import { ActionButton } from './ActionButton';
 import { useVirtualRows } from './use-virtual';
@@ -274,6 +275,9 @@ export function DiffView({ tabKey }: { tabKey: string }): JSX.Element {
     <section className="git-diff" aria-label={`Diff de ${file.path}`}>
       <header title={file.path}>
         <span className="git-path">{file.path}</span>
+        <button className="small" title="Abrir o arquivo da pasta, para ler ou editar" data-testid="git-open-file" onClick={() => editFile(tabKey, file.path)}>
+          Abrir
+        </button>
         {(file.kind !== 'local' || file.group !== 'untracked') &&
           (['file', 'blame'] as const).map((kind) => (
             <button key={kind} className="small" title={kind === 'file' ? 'Commits que mudaram este arquivo' : 'Quem escreveu cada linha'} onClick={() => useStore.getState().updateGit(tabKey, { wide: false, view: { kind, path: file.path, hash: file.kind === 'commit' ? file.hash : file.kind === 'compare' ? file.to : null } })}>

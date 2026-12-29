@@ -1,3 +1,5 @@
+import type { RecentRepo, RecentRepoStatus } from './repos';
+import type { FileOpenResult, FileSaveRequest, FileSaveResult } from './files';
 import type { ReleaseCheck, ReleaseDraft, ReleaseMerge, ReleasePageResult, ReleasePullRequest, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
 import type {
   ConfigSnapshot,
@@ -146,6 +148,15 @@ export interface InvokeMap {
   'pulls:checks': { req: { panelId: string; remote: string; id: number }; res: PullChecksResult };
   'pulls:create': { req: { panelId: string; request: PullRequest }; res: PullCreated };
   /** Execuções do GitHub Actions; `branch` null: de todas. */
+  'repos:recent': { req: void; res: RecentRepo[] };
+  'repos:status': { req: { path: string }; res: RecentRepoStatus };
+  'repos:forget': { req: { path: string }; res: RecentRepo[] };
+  'files:pick': { req: void; res: string | null };
+  'files:open': { req: { path: string }; res: FileOpenResult };
+  'files:close': { req: { id: string }; res: void };
+  'files:dirty': { req: { id: string; dirty: boolean }; res: void };
+  'files:changed': { req: { id: string }; res: boolean };
+  'files:save': { req: FileSaveRequest; res: FileSaveResult };
   'runs:list': { req: { panelId: string; remote: string | null; branch: string | null }; res: RunsView };
   'runs:jobs': { req: { panelId: string; remote: string; id: number }; res: RunJobsResult };
   'runs:log': { req: { panelId: string; remote: string; job: number }; res: RunLogResult };

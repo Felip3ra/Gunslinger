@@ -119,6 +119,7 @@ export interface GitServiceDeps {
   onChanged: (panelId: string) => void;
   /** Intervalo da busca automática; 0 desliga. */
   autoFetchMinutes?: () => number;
+  onOpen?: (root: string) => void;
   onFetched?: (panelId: string, result: AutoFetchResult) => void;
 }
 
@@ -149,6 +150,7 @@ export class GitService {
     const unwatch = this.deps.watcher.subscribe(location, () => this.deps.onChanged(panelId));
     this.panels.set(panelId, { repo, unwatch, running: null });
     void this.autoFetch();
+    this.deps.onOpen?.(location.toplevel);
     return { ok: true, panelId, root: location.toplevel, name: basename(location.toplevel) || location.toplevel, wslDistro: WSL_UNC.exec(location.toplevel)?.[1] ?? null };
   }
 

@@ -267,7 +267,7 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
         <button className="small merge-base-toggle" aria-pressed={showBase} title="Mostrar também como o texto era antes dos dois lados" onClick={() => setShowBase(!showBase)}>
           Mostrar antes
         </button>
-        <button className="small" title="Abrir o arquivo da pasta no editor configurado" onClick={() => editFile(tabKey, path)}>
+        <button className="small" title="Abrir o arquivo da pasta no editor configurado" onClick={() => editFile(tabKey, path, true)}>
           Editar fora
         </button>
         <button className={next ? 'small' : 'primary small'} disabled={pending > 0 || saving || running} title={pending > 0 ? remaining(pending) : 'Gravar o arquivo e marcar como resolvido'} data-testid="merge-finish" onClick={() => void finish()}>

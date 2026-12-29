@@ -5,6 +5,8 @@ import { groupOf, hostOf, useStore, type Tab, type TabGroup } from '../store';
 import { closeTab, connectSsh, restartTab } from '../tabs';
 import { BroadcastBadge } from './BroadcastBadge';
 import { PaneButtons } from './PaneButtons';
+import { FilePane } from './file/FilePane';
+import { HomePane } from './HomePane';
 import { GitPanel } from './git/GitPanel';
 import { MergePane } from './git/MergePane';
 import { SftpPanel } from './SftpPanel';
@@ -172,7 +174,7 @@ function LayoutView({ node, group, path, tabs, activeKey, multi }: { node: Layou
   if (node.type === 'pane') {
     const tab = tabs.find((t) => t.key === node.key);
     if (!tab) return null;
-    const Pane = tab.kind === 'sftp' ? SftpPanel : tab.kind === 'git' ? GitPanel : tab.kind === 'merge' ? MergePane : TerminalPane;
+    const Pane = tab.kind === 'sftp' ? SftpPanel : tab.kind === 'git' ? GitPanel : tab.kind === 'merge' ? MergePane : tab.kind === 'file' ? FilePane : tab.kind === 'home' ? HomePane : TerminalPane;
     return <Pane tab={tab} active={tab.key === activeKey} highlight={multi && tab.key === activeKey} />;
   }
   return (

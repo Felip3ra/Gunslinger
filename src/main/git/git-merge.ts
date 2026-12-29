@@ -8,37 +8,14 @@ import type { ToolBytesResult } from '../tools/run-tool';
 import type { MergeDrafts } from './merge-drafts';
 import type { MergeMemory } from './merge-memory';
 import type { GitRunner, RepoLocation } from './git-runner';
+import { BOM, toLegacy, utf8 } from '../files/encoding';
 
 const TIMEOUT_MS = 60_000;
 const REGULAR = /^100(?:644|755)$/;
 const STAGES = { 1: 'base', 2: 'ours', 3: 'theirs' } as const;
-const BOM = '\uFEFF';
 
 /** Motivo para não abrir (ou não gravar), escrito para a pessoa. */
 class Refusal extends Error {}
-
-/** Cada byte de Windows-1252 e o caractere dele, nos dois sentidos. */
-const legacy = new TextDecoder('windows-1252').decode(Uint8Array.from({ length: 256 }, (_, i) => i));
-const legacyBytes = new Map([...legacy].map((c, i) => [c, i]));
-
-function toLegacy(text: string): Buffer | null {
-  const bytes = Buffer.alloc(text.length);
-  let i = 0;
-  for (const c of text) {
-    const byte = legacyBytes.get(c);
-    if (byte === undefined) return null;
-    bytes[i++] = byte;
-  }
-  return bytes;
-}
-
-function utf8(bytes: Buffer): string | null {
-  try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-  } catch {
-    return null;
-  }
-}
 
 /** Uma codificação para todas as versões: misturadas, uma delas apareceria com letras trocadas. */
 function decodeAll(all: Buffer[]): { texts: string[]; encoding: MergeFormat['encoding'] } {

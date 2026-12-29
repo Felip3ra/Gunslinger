@@ -1,8 +1,8 @@
-import { ChevronDown, Columns2, FolderSync, GitBranch, GitMerge, Plus, Radio, Server, Settings, Shield, X } from 'lucide-react';
+import { ChevronDown, Columns2, FileText, FolderSync, GitBranch, GitMerge, House, Plus, Radio, Server, Settings, Shield, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EMPTY, useStore } from '../store';
 import { panesOf } from '../layout/layout';
-import { closeGroup, displayPane, openTab, profileName } from '../tabs';
+import { closeGroup, displayPane, openHome, openTab, profileName } from '../tabs';
 import { canElevate, openElevated } from '../elevation';
 import { menuAt, type MenuAt } from './ContextMenu';
 import { TabMenu } from './TabMenu';
@@ -42,6 +42,8 @@ const KINDS = {
   sftp: { title: 'SFTP', icon: <FolderSync /> },
   git: { title: 'Git', icon: <GitBranch /> },
   merge: { title: 'Conflito', icon: <GitMerge /> },
+  file: { title: 'Arquivo', icon: <FileText /> },
+  home: { title: 'Tela inicial', icon: <House /> },
 };
 
 export function TabBar(): JSX.Element {
@@ -64,6 +66,9 @@ export function TabBar(): JSX.Element {
 
   return (
     <div className="tabbar">
+      <button className="newtab-button" aria-label="Repositórios recentes" title="Repositórios recentes" data-testid="open-home" onClick={openHome}>
+        <House />
+      </button>
       <div
         className="tabs"
         role="tablist"

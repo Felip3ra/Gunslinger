@@ -79,6 +79,7 @@ describe('mensagens', () => {
   });
   it('pergunta ao sair com conflitos resolvidos e não concluídos', () => {
     expect(quitQuestion(0, { tunnels: 0, connections: 0 }, undefined, 0, ['a.cs', 'b.cs'])?.detail).toBe('Conflitos resolvidos e ainda não concluídos serão perdidos: a.cs, b.cs.');
+    expect(quitQuestion(0, { tunnels: 0, connections: 0 }, undefined, 0, [], ['a.json'])?.detail).toBe('Alterações não salvas serão perdidas: a.json.');
   });
   it('bytes', () => expect([formatBytes(12), formatBytes(1536), formatBytes(5 * 1024 ** 2)]).toEqual(['12 B', '1,5 KB', '5 MB']));
 });
