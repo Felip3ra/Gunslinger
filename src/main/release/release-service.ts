@@ -6,7 +6,7 @@ import { checksText, titleProblem } from '@shared/pulls/draft';
 import { copiedFrom } from '@shared/release/history';
 import { selectionOf, selectionProblem } from '@shared/release/selection';
 import { isFinal, planSteps, pullSteps, releaseArgs, releaseBranch } from '@shared/release/steps';
-import type { ReleaseCheck, ReleaseCommit, ReleaseDraft, ReleaseMerge, ReleasePullRequest, ReleaseRequest, ReleaseResult, ReleaseRun, ReleaseRunView, ReleaseSeen, ReleaseStep, ReleaseViewResult } from '@shared/release/types';
+import type { ReleaseCheck, ReleaseCommit, ReleaseDraft, ReleaseMerge, ReleasePageResult, ReleasePullRequest, ReleaseRequest, ReleaseResult, ReleaseRun, ReleaseRunView, ReleaseSeen, ReleaseStep, ReleaseViewResult } from '@shared/release/types';
 import { tagFor, versionProblem } from '@shared/release/version';
 import { fromGitPath, toGitPath, type GitRunner, type GitRunOptions, type RepoLocation } from '../git/git-runner';
 import { occupied } from '../git/git-setup';
@@ -24,12 +24,13 @@ const NETWORK_TIMEOUT_MS = 15 * 60_000;
 const TAGS_TIMEOUT_MS = 15_000;
 const CHANGED = 'O repositório mudou depois da conferência. Nada foi feito; confira de novo.';
 const OUTPUT_LINES = 20;
+const NOT_SENT: ReleasePageResult = { ok: false, problem: 'error', message: 'Envie a tag antes de publicar a release.', command: null };
 
 export interface ReleaseServiceDeps {
   git: GitRunner;
   store: ReleaseStore;
   dialogs: Pick<DialogPort, 'saveFile'>;
-  pulls: Pick<PullService, 'open' | 'view' | 'unavailable'>;
+  pulls: Pick<PullService, 'open' | 'view' | 'unavailable' | 'releasePage' | 'publishRelease'>;
   /** Espera as operações do painel Git neste repositório e segura as próximas. */
   exclusive: <T>(repoKey: string, job: () => Promise<T>) => Promise<T>;
   onProgress: (root: string, run: ReleaseRunView) => void;
@@ -717,6 +718,24 @@ export class ReleaseService {
     } catch (err) {
       return { ok: false, changed: false, message: err instanceof Error ? err.message : String(err) };
     }
+  }
+
+  /** A release pronta e enviada deste repositório; só a tag dela pode ser publicada. */
+  private async sent(cwd: string): Promise<{ root: string; run: ReleaseRun; remote: string } | null> {
+    const { location, entry } = await this.open(cwd);
+    const run = entry?.run;
+    return run?.remote && run.steps.every(isDone) && run.steps.some((s) => s.kind === 'push' && s.state === 'done') ? { root: location.toplevel, run, remote: run.remote } : null;
+  }
+
+  async page(cwd: string): Promise<ReleasePageResult> {
+    const sent = await this.sent(cwd);
+    return sent ? this.deps.pulls.releasePage(sent.root, sent.remote, sent.run.tag) : NOT_SENT;
+  }
+
+  /** Cria a página da versão no GitHub, com as notas da release. */
+  async publish(cwd: string, options: { title: string; draft: boolean; prerelease: boolean }): Promise<ReleasePageResult> {
+    const sent = await this.sent(cwd);
+    return sent ? this.deps.pulls.publishRelease(sent.root, sent.remote, { ...options, tag: sent.run.tag, body: sent.run.notes }) : NOT_SENT;
   }
 
   /** Salva as notas onde a pessoa escolher; false se ela desistiu. */

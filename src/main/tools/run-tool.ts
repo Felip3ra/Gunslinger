@@ -8,6 +8,8 @@ export interface ToolRunResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
+  /** A saída passou do limite e o programa foi encerrado; `stdout` tem o começo. */
+  truncated?: boolean;
 }
 
 export interface RunToolOptions {
@@ -23,7 +25,7 @@ export interface RunToolOptions {
   onStderr?: (text: string) => void;
 }
 
-export type ToolBytesResult = Omit<ToolRunResult, 'stdout'> & { stdout: Buffer; cancelled: boolean; /** A saída passou do limite e o programa foi encerrado; `stdout` tem o começo. */ truncated?: boolean };
+export type ToolBytesResult = Omit<ToolRunResult, 'stdout'> & { stdout: Buffer; cancelled: boolean };
 
 const MAX_OUTPUT = 16 * 1024 * 1024;
 
@@ -32,8 +34,8 @@ const MAX_OUTPUT = 16 * 1024 * 1024;
  * Nunca lança: ferramenta ausente vira { found: false }.
  */
 export async function runTool(platform: PlatformAdapter, name: string, args: string[], options: RunToolOptions): Promise<ToolRunResult> {
-  const { found, exitCode, stdout, stderr, timedOut } = await runToolBytes(platform, name, args, options);
-  return { found, exitCode, stdout: stdout.toString('utf8'), stderr, timedOut };
+  const { found, exitCode, stdout, stderr, timedOut, truncated } = await runToolBytes(platform, name, args, options);
+  return { found, exitCode, stdout: stdout.toString('utf8'), stderr, timedOut, ...(truncated ? { truncated } : {}) };
 }
 
 /** Como `runTool`, com a saída em bytes: conteúdo de arquivos pode não ser UTF-8. */

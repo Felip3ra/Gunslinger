@@ -1,4 +1,5 @@
 import type { GitSource } from '../git/actions';
+import type { HostFailure } from '../pulls/types';
 
 export interface ReleaseCommit {
   hash: string;
@@ -225,6 +226,9 @@ export interface ReleaseCheck {
   path: string;
   seen: ReleaseSeen;
 }
+
+/** Página da versão em Releases, no GitHub; null se ainda não existe. */
+export type ReleasePageResult = { ok: true; page: { url: string; draft: boolean } | null } | HostFailure;
 
 /** `changed`: o repositório mudou depois da conferência, e nada foi feito. */
 export type ReleaseResult = { ok: true } | { ok: false; changed: boolean; message: string };

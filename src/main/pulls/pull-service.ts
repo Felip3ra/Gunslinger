@@ -2,13 +2,15 @@ import { homedir } from 'node:os';
 import { titleProblem } from '@shared/pulls/draft';
 import { parseRemote, repoLabel } from '@shared/pulls/remote';
 import type { HostRepo, Pull, PullChecksResult, PullCreated, PullRequest, PullsView } from '@shared/pulls/types';
+import type { RunJobsResult, RunLogResult, RunRerunResult, RunsView } from '@shared/pulls/runs';
+import type { ReleasePageResult } from '@shared/release/types';
 import type { Env } from '../env/env-utils';
 import type { GitRunner } from '../git/git-runner';
 import type { PlatformAdapter } from '../platform';
 import { runTool } from '../tools/run-tool';
 import { azureHost } from './azure';
 import { githubHost } from './github';
-import { HostError, type HostTool, type PullHost } from './host';
+import { HostError, type HostTool, type PullHost, type NewRelease, type ReleaseHost, type RunHost } from './host';
 
 const TIMEOUT_MS = 60_000;
 const UNKNOWN = 'O app reconhece remotos do GitHub e do Azure DevOps.';
@@ -59,15 +61,19 @@ export class PullService {
   /** `remote` null: `upstream`, de quem trabalha num fork, `origin` ou o primeiro reconhecido. */
   list(root: string, remote: string | null): Promise<PullsView> {
     return this.answer(async () => {
-      const all = await this.remotes(root);
-      if (all.size === 0) throw new HostError('noRemote', 'Este repositório ainda não tem um remoto.');
-      const known = [...all].flatMap(([name, repo]) => (repo ? [name] : []));
-      const chosen = remote && all.has(remote) ? remote : ['upstream', 'origin'].find((n) => known.includes(n)) ?? known[0];
-      if (!chosen) throw new HostError('unknownHost', `O remoto deste repositório não é do GitHub nem do Azure DevOps. ${UNKNOWN}`);
-      const repo = await this.repo(root, chosen);
+      const { repo, chosen, known } = await this.choose(root, remote);
       const [pulls, base] = await Promise.all([this.hostOf(repo).list(repo), this.base(root, chosen)]);
       return { ok: true as const, host: repo.host, label: repoLabel(repo), remote: chosen, remotes: known, base, pulls };
     });
+  }
+
+  private async choose(root: string, remote: string | null): Promise<{ repo: HostRepo; chosen: string; known: string[] }> {
+    const all = await this.remotes(root);
+    if (all.size === 0) throw new HostError('noRemote', 'Este repositório ainda não tem um remoto.');
+    const known = [...all].flatMap(([name, repo]) => (repo ? [name] : []));
+    const chosen = remote && all.has(remote) ? remote : ['upstream', 'origin'].find((n) => known.includes(n)) ?? known[0];
+    if (!chosen) throw new HostError('unknownHost', `O remoto deste repositório não é do GitHub nem do Azure DevOps. ${UNKNOWN}`);
+    return { repo: await this.repo(root, chosen), chosen, known };
   }
 
   private async base(root: string, remote: string): Promise<string | null> {
@@ -111,6 +117,65 @@ export class PullService {
     const repo = await this.repo(root, remote);
     const pull = await this.hostOf(repo).view(repo, id);
     return pull.checks || pull.state !== 'open' ? pull : { ...pull, checks: await this.hostOf(repo).checks(repo, id).catch(() => null) };
+  }
+
+  private runsOf(repo: HostRepo): RunHost {
+    const { runs } = this.hostOf(repo);
+    if (!runs) throw new HostError('unknownHost', 'Por enquanto, o painel só acompanha os testes do GitHub. No Azure DevOps, eles aparecem em cada pull request.');
+    return runs;
+  }
+
+  runs(root: string, remote: string | null, branch: string | null): Promise<RunsView> {
+    return this.answer(async () => {
+      const { repo, chosen, known } = await this.choose(root, remote);
+      return { ok: true as const, label: repoLabel(repo), remote: chosen, remotes: known, runs: await this.runsOf(repo).list(repo, branch) };
+    });
+  }
+
+  jobs(root: string, remote: string, id: number): Promise<RunJobsResult> {
+    return this.answer(async () => {
+      const repo = await this.repo(root, remote);
+      return { ok: true as const, jobs: await this.runsOf(repo).jobs(repo, id) };
+    });
+  }
+
+  log(root: string, remote: string, job: number): Promise<RunLogResult> {
+    return this.answer(async () => {
+      const repo = await this.repo(root, remote);
+      return { ok: true as const, steps: await this.runsOf(repo).log(repo, job) };
+    });
+  }
+
+  rerun(root: string, remote: string, id: number, failed: boolean): Promise<RunRerunResult> {
+    return this.answer(async () => {
+      const repo = await this.repo(root, remote);
+      await this.runsOf(repo).rerun(repo, id, failed);
+      return { ok: true as const };
+    });
+  }
+
+  private releasesOf(repo: HostRepo): ReleaseHost {
+    const { releases } = this.hostOf(repo);
+    if (!releases) throw new HostError('unknownHost', 'Só o GitHub tem uma página para as versões.');
+    return releases;
+  }
+
+  /** Página da versão desta tag no serviço. */
+  releasePage(root: string, remote: string, tag: string): Promise<ReleasePageResult> {
+    return this.answer(async () => {
+      const repo = await this.repo(root, remote);
+      return { ok: true as const, page: await this.releasesOf(repo).find(repo, tag) };
+    });
+  }
+
+  publishRelease(root: string, remote: string, release: NewRelease): Promise<ReleasePageResult> {
+    return this.answer(async () => {
+      const problem = titleProblem(release.title);
+      if (problem) throw new HostError('error', problem);
+      const repo = await this.repo(root, remote);
+      const { url } = await this.releasesOf(repo).create(repo, release);
+      return { ok: true as const, page: { url, draft: release.draft } };
+    });
   }
 
   /** Por que não daria para abrir um pull request neste remoto agora, ou null. */

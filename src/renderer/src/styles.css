@@ -3083,6 +3083,25 @@ button.icon:focus-visible {
   gap: 6px;
   padding: 2px 0;
 }
+/* O log abre embaixo da linha, com a largura toda. */
+.run-jobs li {
+  flex-wrap: wrap;
+}
+.run-jobs li > div {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.run-log {
+  max-height: 45vh;
+  margin: 4px 0 8px;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .pull-check {
   display: inline-flex;
   color: var(--text-muted);

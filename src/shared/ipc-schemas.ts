@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { InvokeChannel, SendChannel } from './ipc-contract';
-import { pullIdSchema, pullRemoteSchema, pullRequestSchema } from './pulls/schemas';
+import { pullBranchSchema, pullIdSchema, pullRemoteSchema, pullRequestSchema, pullTitleSchema, runIdSchema } from './pulls/schemas';
 import { releaseDraftSchema, releaseRequestSchema, releasePullSchema, releaseSeenSchema } from './release/schemas';
 import { gitActionSchema, gitCloneSchema, gitDiffTargetSchema, gitHashSchema, gitPathSchema, gitQuerySchema, gitSourceSchema, mergeDraftSchema } from './git/schemas';
 import { environmentProfileSchema } from './env-profiles';
@@ -104,6 +104,10 @@ export const invokeSchemas = {
   'pulls:list': z.object({ panelId: id, remote: pullRemoteSchema.nullable() }),
   'pulls:checks': z.object({ panelId: id, remote: pullRemoteSchema, id: pullIdSchema }),
   'pulls:create': z.object({ panelId: id, request: pullRequestSchema }),
+  'runs:list': z.object({ panelId: id, remote: pullRemoteSchema.nullable(), branch: pullBranchSchema.nullable() }),
+  'runs:jobs': z.object({ panelId: id, remote: pullRemoteSchema, id: runIdSchema }),
+  'runs:log': z.object({ panelId: id, remote: pullRemoteSchema, job: runIdSchema }),
+  'runs:rerun': z.object({ panelId: id, remote: pullRemoteSchema, id: runIdSchema, failed: z.boolean() }),
   'git:preview': z.object({ panelId: id, action: gitActionSchema }),
   'git:insertable': z.object({ panelId: id, action: gitActionSchema, shell: z.enum(shellTypes) }),
   'git:run': z.object({ panelId: id, action: gitActionSchema }),
@@ -131,6 +135,8 @@ export const invokeSchemas = {
   'release:stop': z.object({ cwd: filePath }),
   'release:cancel': z.object({ cwd: filePath, seen: z.object({ head: gitHashSchema, dirty: z.number().int().min(0) }).nullable(), merge: z.object({ head: gitHashSchema, undo: z.enum(['abort', 'reset', 'kept', 'none']) }).nullable() }),
   'release:finish': z.object({ cwd: filePath, removeFolder: z.boolean() }),
+  'release:page': z.object({ cwd: filePath }),
+  'release:publish': z.object({ cwd: filePath, title: pullTitleSchema, draft: z.boolean(), prerelease: z.boolean() }),
   'release:saveNotes': z.object({ cwd: filePath, version: z.string().regex(/^[0-9A-Za-z.-]{1,100}$/), text: z.string().max(200_000) }),
   'complete:paths': z.object({ cwd: filePath, prefix: z.string().max(4096) }),
   'complete:gitBranches': z.object({ cwd: filePath }),

@@ -47,7 +47,7 @@ export interface GitChoiceOption {
   };
 }
 /** O que aparece no lugar do grafo. */
-export type GitView = GitInquiryView | GitCompareView | GitPullsView;
+export type GitView = GitInquiryView | GitCompareView | GitPullsView | { kind: 'runs' };
 /** `create`: a branch de um pull request novo. */
 export interface GitPullsView {
   kind: 'pulls';

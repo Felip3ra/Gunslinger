@@ -9,4 +9,6 @@ export const pullBodySchema = z.string().max(200_000).refine((t) => !t.includes(
 export const pullBranchSchema = branch;
 export const pullRemoteSchema = remote;
 export const pullIdSchema = z.number().int().min(1).max(2_000_000_000);
+/** O GitHub Actions já passou dos 32 bits. */
+export const runIdSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 export const pullRequestSchema: z.ZodType<PullRequest> = z.object({ remote, sourceRemote: remote, source: branch, target: branch, title: pullTitleSchema, body: pullBodySchema, draft: z.boolean() });
