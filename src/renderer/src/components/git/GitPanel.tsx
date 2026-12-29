@@ -1,10 +1,10 @@
-import { ArrowDownToLine, ArrowUpFromLine, Check, CloudAlert, Ellipsis, CloudDownload, GitBranch, PanelLeft, RefreshCw, ScrollText, Search, SquareTerminal, Undo2, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, CloudAlert, Ellipsis, CloudDownload, GitBranch, PanelLeft, RefreshCw, ScrollText, Search, SquareTerminal, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { GitAction } from '@shared/git/actions';
 import { firstParents } from '@shared/git/ancestors';
 import { LOCAL_ROW } from '@shared/git/graph';
 import { MIN_GIT_VERSION } from '@shared/git/types';
-import { cancelGit, connectGit, copyText, insertCommand, isNetwork, openCommandLine, pull, pushAction, refreshGit, runGit, setScope, shortHash } from '../../git';
+import { cancelGit, connectGit, insertCommand, isNetwork, openCommandLine, pull, pushAction, refreshGit, runGit, setScope, shortHash } from '../../git';
 import { push, stashAndRetry, undoLast, UNDO_NAMES } from '../../git-history';
 import { askClone, initRepo } from '../../git-repos';
 import { openRelease } from '../../release';
@@ -15,6 +15,7 @@ import { ContextMenu, menuAt, type MenuAt } from '../ContextMenu';
 import { ActionButton } from './ActionButton';
 import { BisectBar } from './BisectBar';
 import { BranchList } from './BranchList';
+import { CommandLog } from './CommandLog';
 import { CommitGraph } from './CommitGraph';
 import { Pulls } from './Pulls';
 import { Compare, compareSides } from './Compare';
@@ -81,6 +82,7 @@ const NAMES: Record<GitAction['type'], string> = {
   bisectMark: 'Marcar commit',
   bisectReset: 'Encerrar o bisect',
   clean: 'Limpar arquivos',
+  typed: 'Comando digitado',
 };
 
 function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Element {
@@ -140,8 +142,8 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
       <button title="Investigar: pesquisar no histórico (git log) e ver o reflog" aria-label="Investigar" aria-pressed={!!panel.view && panel.view.kind !== 'compare' && panel.view.kind !== 'pulls'} data-testid="git-inquire" onClick={() => update({ view: panel.view ? null : { kind: 'search' } })}>
         <Search /> <span className="label">Investigar</span>
       </button>
-      <button title="Registro: comandos que o painel executou" aria-label="Registro" aria-pressed={panel.logOpen} data-testid="git-log-toggle" onClick={() => update({ logOpen: !panel.logOpen })}>
-        <ScrollText /> <span className="label">Registro</span>
+      <button title="Comandos: digitar um comando do Git e ver o que o painel já executou" aria-label="Comandos" aria-pressed={panel.logOpen} data-testid="git-log-toggle" onClick={() => update({ logOpen: !panel.logOpen })}>
+        <ScrollText /> <span className="label">Comandos</span>
       </button>
       <button title="Linha de comando: terminal na raiz do repositório, para qualquer comando do Git" aria-label="Linha de comando" data-testid="git-command-line" onClick={() => void openCommandLine(tabKey)}>
         <SquareTerminal /> <span className="label">Linha de comando</span>
@@ -233,31 +235,6 @@ function Failure({ tabKey, failure }: { tabKey: string; failure: NonNullable<Pan
   );
 }
 
-function CommandLog({ panel }: { panel: Panel }): JSX.Element {
-  return (
-    <section className="git-log" aria-label="Registro de comandos" data-testid="git-log">
-      {panel.log.length === 0 && <p className="git-empty">Nada executado por este painel ainda.</p>}
-      {panel.log.map((e) => (
-        <details key={e.id}>
-          <summary>
-            {e.ok ? <Check className="inline-icon git-ok" role="img" aria-label="Deu certo" /> : <X className="inline-icon field-error" role="img" aria-label="Falhou" />} <time>{time.format(e.at)}</time> <code>{e.command}</code>
-            <button
-              className="small"
-              onClick={(ev) => {
-                ev.preventDefault();
-                copyText(e.command);
-              }}
-            >
-              Copiar
-            </button>
-          </summary>
-          <pre>{e.output || (e.ok ? 'Concluído, sem mensagens.' : 'Sem mensagens.')}</pre>
-        </details>
-      ))}
-    </section>
-  );
-}
-
 function Problem({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Element {
   const { problem, message } = panel.problem!;
   const unsafe = message.includes('safe.directory');
@@ -328,7 +305,7 @@ export function GitPanel({ tab, active, highlight }: { tab: Tab; active: boolean
               <DiffView tabKey={tab.key} />
             </div>
           </div>
-          {panel.logOpen && <CommandLog panel={panel} />}
+          {panel.logOpen && <CommandLog tabKey={tab.key} panel={panel} />}
         </>
       )}
     </div>

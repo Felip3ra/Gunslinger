@@ -139,3 +139,34 @@ test('buscar commits na Nova release e marcar só os achados', async () => {
   await expect(commits).toHaveCount(4);
   await expect(page.getByTestId('release-left')).toContainText('Pix');
 });
+
+test('digitar um comando do Git no painel: resultado, aviso e recusa', async () => {
+  commit('dois', { 'b.txt': '1\n' });
+  const page = await openPanel();
+  await page.getByTestId('git-log-toggle').click();
+  const field = page.getByTestId('git-typed');
+  await expect(field).toBeFocused();
+  await field.fill('reset --mixed HEAD~1');
+  await field.press('Enter');
+  await expect(page.getByTestId('git-commit').filter({ hasText: 'dois' })).toHaveCount(0);
+  await expect(page.getByTestId('git-log')).toContainText('git reset --mixed HEAD~1');
+  expect(git('status', '--porcelain')).toBe('?? b.txt');
+  await field.fill('status --short');
+  await field.press('Enter');
+  await expect(page.getByTestId('git-log').locator('pre').first()).toHaveText('?? b.txt');
+  await shot(page, 'comando');
+
+  await field.fill('clean -fd');
+  await field.press('Enter');
+  await expect(page.getByRole('dialog')).toContainText('apagados de vez');
+  await shot(page, 'comando-aviso');
+  await button(page, 'Cancelar').click();
+  expect(git('status', '--porcelain')).toBe('?? b.txt');
+
+  await field.fill('rebase -i HEAD~1');
+  await field.press('Enter');
+  await expect(page.getByTestId('git-log').getByRole('alert')).toContainText('Use o terminal');
+  await page.getByRole('button', { name: 'Levar para o terminal' }).click();
+  await expect(page.getByTestId('active-terminal')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __gunslingerDebug: { bufferText(): string } }).__gunslingerDebug.bufferText())).toContain('git rebase -i HEAD~1');
+});

@@ -8,6 +8,8 @@ import { LOCAL_ROW } from '@shared/git/graph';
 export interface GitLogEntry extends GitRunResult {
   id: number;
   at: number;
+  /** O que a pessoa digitou, se não veio de um botão. */
+  typed?: string;
 }
 
 /** Formulário aberto no topo do painel. */

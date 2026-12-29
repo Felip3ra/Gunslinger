@@ -2229,6 +2229,29 @@ button.danger {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+.git-typed {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  background: var(--terminal-bg);
+}
+.git-typed input {
+  flex: 1;
+  min-width: 0;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+}
+.git-typed-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  color: var(--warning, #d29922);
+}
 .git-log summary {
   font-size: 12px;
   overflow-wrap: anywhere;

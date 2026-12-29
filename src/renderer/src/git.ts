@@ -1,7 +1,8 @@
 import { splitRemoteBranch, type GitAction, type GitPreview } from '@shared/git/actions';
 import { LOCAL_ROW } from '@shared/git/graph';
+import { parseTyped } from '@shared/git/typed';
 import type { GitDiffTarget, GitFile, GitRef, GitRunResult } from '@shared/git/types';
-import type { UiState } from '@shared/model';
+import type { ShellType, UiState } from '@shared/model';
 import { api } from './api';
 import { containsPane, sharePane } from './layout/layout';
 import { askDialog, confirmDialog, groupOf, profileOf, useStore } from './store';
@@ -21,7 +22,7 @@ const keyOfPanel = (panelId: string): string | undefined => Object.entries(useSt
 let logId = 0;
 
 /** Operações que esperam outra máquina e podem demorar. */
-export const isNetwork = (action: GitAction): boolean => ['fetch', 'pull', 'push', 'pushForce', 'pushTag', 'deleteRemoteBranch', 'updateSubmodules'].includes(action.type);
+export const isNetwork = (action: GitAction): boolean => (action.type === 'typed' ? ((t) => t.ok && t.command.kind === 'network')(parseTyped(action.text)) : ['fetch', 'pull', 'push', 'pushForce', 'pushTag', 'deleteRemoteBranch', 'updateSubmodules'].includes(action.type));
 
 export const shortHash = (hash: string): string => hash.slice(0, 8);
 
@@ -222,10 +223,11 @@ export async function runGit(key: string, action: GitAction): Promise<GitRunResu
     .catch((err): GitRunResult => ({ ok: false, command: '', output: errorText(err), failure: 'git', exitCode: null }));
   const now = panelOf(key);
   if (!now) return result;
-  const entry = { ...result, id: ++logId, at: Date.now() };
+  const entry = { ...result, id: ++logId, at: Date.now(), ...(action.type === 'typed' ? { typed: action.text } : {}) };
   const conflict = result.failure === 'conflict';
   // Numa operação interrompida, a faixa de conflitos já diz tudo; o stash não deixa essa marca.
-  const quiet = result.ok || result.failure === 'cancelled' || (conflict && action.type !== 'stashPop' && action.type !== 'stashApply');
+  // O resultado de um comando digitado aparece logo abaixo do campo.
+  const quiet = result.ok || (action.type === 'typed' && result.command !== '') || result.failure === 'cancelled' || (conflict && action.type !== 'stashPop' && action.type !== 'stashApply');
   if (conflict) update(key, { selected: LOCAL_ROW, details: null, file: null, diff: null });
   update(key, { running: null, failure: quiet ? null : { action, result }, log: result.command ? [entry, ...now.log].slice(0, LOG_MAX) : now.log });
   await refreshGit(key);
@@ -461,8 +463,34 @@ export async function openCommandLine(key: string): Promise<string | null> {
   return terminalKey;
 }
 
+/** Executa o que foi digitado no painel, confirmando antes se algo se perde; null se a pessoa desistiu. */
+export async function runTyped(key: string, text: string): Promise<'done' | { message: string; terminal: boolean } | null> {
+  const panelId = panelOf(key)?.panelId;
+  if (!panelId) return null;
+  const typed = parseTyped(text);
+  if (!typed.ok) return { message: typed.problem, terminal: typed.terminal };
+  const { risk, command } = await api.invoke('git:preview', { panelId, action: { type: 'typed', text, confirmed: false } }).catch((err): GitPreview => ({ risk: errorText(err), command: null, permanent: false }));
+  if (risk) {
+    const choice = await askDialog({
+      title: 'Este comando pode apagar algo',
+      message: risk,
+      ...(command ? { detail: command } : {}),
+      buttons: [
+        { label: 'Cancelar', value: 'cancel', focus: true },
+        { label: 'Executar assim mesmo', value: 'ok', danger: true },
+      ],
+    });
+    if (choice !== 'ok') return null;
+  }
+  return (await runGit(key, { type: 'typed', text, confirmed: !!risk })) ? 'done' : null;
+}
+
 /** Escreve o comando no prompt, sem executar: quem tecla Enter é a pessoa. */
-export async function insertCommand(key: string, action: GitAction): Promise<void> {
+export const insertCommand = (key: string, action: GitAction): Promise<void> => writeInTerminal(key, (panelId, shell) => api.invoke('git:insertable', { panelId, action, shell }));
+/** Leva ao prompt o que a pessoa digitou, como está. */
+export const typeInTerminal = (key: string, text: string): Promise<void> => writeInTerminal(key, async () => (/^git(\s|$)/.test(text) ? text : `git ${text}`));
+
+async function writeInTerminal(key: string, line: (panelId: string, shell: ShellType) => Promise<string | null>): Promise<void> {
   const panel = panelOf(key);
   if (!panel?.panelId) return;
   const terminalKey = await openCommandLine(key);
@@ -471,7 +499,7 @@ export async function insertCommand(key: string, action: GitAction): Promise<voi
   const profile = tab && profileOf(s, tab.profileId);
   if (!tab || !profile) return;
   if (tab.commandRunning) return s.pushNotice('info', 'A linha de comando está ocupada com outro comando.');
-  const text = await api.invoke('git:insertable', { panelId: panel.panelId, action, shell: profile.shellType });
+  const text = await line(panel.panelId, profile.shellType);
   if (text === null) return s.pushNotice('info', 'Este comando não cabe numa linha com segurança neste shell. Use o botão do painel.');
   await terminals.waitForPrompt(tab.key, profile.shellIntegration);
   terminals.localOnly(() => terminals.paste(tab.key, text));
