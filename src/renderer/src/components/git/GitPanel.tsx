@@ -23,7 +23,7 @@ import { DiffView } from './DiffView';
 import { GitFormBar } from './GitForms';
 import { Inquiry } from './Inquiry';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
-import { PaneClose } from '../PaneClose';
+import { PaneButtons } from '../PaneButtons';
 import { CommandLabel } from './CommandLabel';
 
 /** Depois disso, uma operação de rede pode estar esperando uma senha que o painel não pede. */
@@ -158,7 +158,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
       >
         <Ellipsis /> <span className="text">Mais</span>
       </button>
-      <PaneClose tabKey={tabKey} name="o painel Git" />
+      <PaneButtons tabKey={tabKey} name="o painel Git" />
       {more && (
         <ContextMenu at={more} onClose={() => setMore(null)} testId="git-more-menu">
           {item('Pull requests…', () => update({ view: { kind: 'pulls', create: null } }), status.remotes.length === 0)}

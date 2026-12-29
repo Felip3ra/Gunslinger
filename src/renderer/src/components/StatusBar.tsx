@@ -72,6 +72,7 @@ function GitStatusBar({ tab }: { tab: Tab }): JSX.Element {
 export function StatusBar(): JSX.Element {
   const tab = useStore(activeTab);
   const envGeneration = useStore((s) => s.envGeneration);
+  const gitInTab = useStore((s) => s.config?.settings.git.openIn === 'tab');
   const status = useStore((s) => (tab?.sessionId ? s.statuses[tab.sessionId] : undefined));
   const projects = useStore((s) => s.config?.projects.projects);
   const project = tab?.projectId ? projects?.find((p) => p.id === tab.projectId) : undefined;
@@ -108,7 +109,7 @@ export function StatusBar(): JSX.Element {
         </span>
       )}
       {status?.git && (
-        <button className="status-item link" data-testid="status-git" title="Abrir o painel Git ao lado (Ctrl+clique: em uma aba nova)" onClick={(e) => void openGitForActive(e.ctrlKey || e.metaKey)}>
+        <button className="status-item link" data-testid="status-git" title={gitInTab ? 'Abrir o painel Git em uma aba (Ctrl+clique: ao lado do terminal)' : 'Abrir o painel Git ao lado (Ctrl+clique: em uma aba)'} onClick={(e) => void openGitForActive(e.ctrlKey || e.metaKey ? 'other' : undefined)}>
           <GitBranch /> {status.git.branch ?? status.git.detachedSha}
           {status.git.dirty && <span className="dirty-dot" title="Alterações locais" />}
         </button>

@@ -4,7 +4,7 @@ import { stageText } from '../ssh';
 import { groupOf, hostOf, useStore, type Tab, type TabGroup } from '../store';
 import { closeTab, connectSsh, restartTab } from '../tabs';
 import { BroadcastBadge } from './BroadcastBadge';
-import { PaneClose } from './PaneClose';
+import { PaneButtons } from './PaneButtons';
 import { GitPanel } from './git/GitPanel';
 import { MergePane } from './git/MergePane';
 import { SftpPanel } from './SftpPanel';
@@ -140,7 +140,7 @@ function TerminalPane({ tab, active, highlight }: { tab: Tab; active: boolean; h
       {active && <Suggestions tabKey={tab.key} />}
       {broadcast?.on && <BroadcastBadge tabKey={tab.key} excluded={excluded} />}
       <TabOverlay tab={tab} />
-      <PaneClose tabKey={tab.key} name="este terminal" floating />
+      <PaneButtons tabKey={tab.key} name="este terminal" floating />
     </div>
   );
 }
@@ -195,7 +195,7 @@ export function TerminalArea(): JSX.Element {
       {groups.map((group) => {
         const visible = !!activeKey && tabs.some((t) => t.key === activeKey) && containsPane(group.root, activeKey);
         return (
-          <div key={group.id} className={`terminal-group ${visible ? 'active' : ''}`}>
+          <div key={group.id} className={`terminal-group ${visible ? 'active' : ''} ${group.zoomed ? 'zoomed' : ''}`}>
             <LayoutView node={group.root} group={group} path={[]} tabs={tabs} activeKey={activeKey} multi={group.root.type === 'split'} />
           </div>
         );

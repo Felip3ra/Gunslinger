@@ -7,11 +7,12 @@ import { sameLineChanged, type MergeConflict, type MergeDraft, type MergePart, t
 import type { GitSides } from '@shared/git/types';
 import { copyText } from '../../git';
 import { editFile } from '../../git-history';
-import { closeMerge, dropMerge, keepMerge, mergeSession, readMerge, saveMerge, type MergeSession } from '../../git-merge';
+import { closeMerge, dropMerge, keepMerge, mergeSession, nextConflictFile, readMerge, saveMerge, type MergeSession } from '../../git-merge';
 import { chooseSpec, createMergeState, mapScroll, mergeRanges, nextConflict, pendingOf, solutionsOf, type MergeChoice, type MergeRange } from '../../merge/merge-state';
 import { languageOf } from '../../merge/languages';
 import { choiceLabel, markCurrent, resultExtensions, setChoices, setLanguage, sideState, type MergeNames, type Side } from '../../merge/merge-view';
 import { confirmDialog, useStore } from '../../store';
+import { openMergeTab } from '../../tabs';
 
 type Read = Extract<MergeReadResult, { ok: true }>;
 const conflictsOf = (parts: readonly MergePart[]): MergeConflict[] => parts.filter((p) => typeof p !== 'string');
@@ -150,6 +151,7 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
   const sides = useStore((s) => s.gitPanels[tabKey]!.snapshot!.sides);
   const inConflict = useStore((s) => s.gitPanels[tabKey]!.snapshot!.status.files.some((f) => f.path === path && f.group === 'conflict'));
   const running = useStore((s) => !!s.gitPanels[tabKey]!.running);
+  const next = useStore((s) => nextConflictFile(s.gitPanels[tabKey]!.snapshot!.status.files, path));
   // Os nomes de quando o editor abriu: uma operação que termina por fora não os troca no meio.
   const [names] = useState<MergeNames>(() => namesOf(sides));
   const conflicts = useMemo(() => conflictsOf(session.parts), [session]);
@@ -225,9 +227,11 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
     editor.current?.goTo(next >= 0 ? next : list[0]!.i, true);
   };
   const text = (): string => editor.current?.views.result.state.doc.toString() ?? '';
-  const finish = async (): Promise<void> => {
+  const finish = async (then?: string): Promise<void> => {
     setSaving(true);
-    setProblem(await saveMerge(tabKey, path, session, text(), editor.current ? solutionsOf(editor.current.views.result.state, conflicts) : []));
+    const failed = await saveMerge(tabKey, path, session, text(), editor.current ? solutionsOf(editor.current.views.result.state, conflicts) : []);
+    setProblem(failed.problem);
+    if (failed.saved && then) openMergeTab(tabKey, then);
     setSaving(false);
   };
   /** "pix (1a2b3c4d mensagem)" sem o commit, que já está no título do lado. */
@@ -266,9 +270,14 @@ function Body({ tabKey, path, session, stale, reload }: { tabKey: string; path: 
         <button className="small" title="Abrir o arquivo da pasta no editor configurado" onClick={() => editFile(tabKey, path)}>
           Editar fora
         </button>
-        <button className="primary small" disabled={pending > 0 || saving || running} title={pending > 0 ? remaining(pending) : 'Gravar o arquivo e marcar como resolvido'} data-testid="merge-finish" onClick={() => void finish()}>
+        <button className={next ? 'small' : 'primary small'} disabled={pending > 0 || saving || running} title={pending > 0 ? remaining(pending) : 'Gravar o arquivo e marcar como resolvido'} data-testid="merge-finish" onClick={() => void finish()}>
           Concluir
         </button>
+        {next && (
+          <button className="primary small" disabled={pending > 0 || saving || running} title={pending > 0 ? remaining(pending) : `Gravar este arquivo e abrir ${next}`} data-testid="merge-finish-next" onClick={() => void finish(next)}>
+            Concluir e ir ao próximo
+          </button>
+        )}
       </header>
       {(problem || !inConflict) && !saving && (
         <div className="git-notice error" role="alert" data-testid="merge-problem">

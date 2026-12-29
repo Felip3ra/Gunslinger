@@ -1,6 +1,8 @@
 import { GitMerge, TriangleAlert } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { GitSource } from '@shared/git/actions';
-import { choose, relatedCommits, toggleMerge } from '@shared/release/selection';
+import { choose, relatedCommits, toggleMerge, unitsOf } from '@shared/release/selection';
+import { searchCommits } from '@shared/release/search';
 import type { ReleaseCommit, ReleaseDraft, ReleaseView } from '@shared/release/types';
 import { shortHash } from '../../git';
 import { bringFrom, changeDraft, releaseFrom, startFrom, type Assembly } from '../../release';
@@ -120,8 +122,14 @@ function Source({ view }: { view: ReleaseView }): JSX.Element | null {
 
 export function CommitsPage({ view, draft, assembly: { selection } }: PageProps): JSX.Element {
   const { included, left, partial } = selection;
+  const [query, setQuery] = useState('');
+  const shown = useMemo(() => searchCommits(view.commits, query), [view.commits, query]);
+  const searching = query.trim() !== '';
+  // Buscando, os botões valem só para o que aparece na lista.
+  const units = unitsOf(shown, draft.opened).map((c) => c.hash);
+  const marked = units.filter((h) => draft.selected.includes(h)).length;
   const related = relatedCommits(view.commits, draft.opened, draft.selected);
-  const all = (on: boolean): void => changeDraft(choose(draft, view.commits, [...included, ...left].map((c) => c.hash), on));
+  const all = (on: boolean): void => changeDraft(choose(draft, view.commits, units, on));
   const joins = view.source && included.some((c) => c.incoming);
   return (
     <>
@@ -145,15 +153,21 @@ export function CommitsPage({ view, draft, assembly: { selection } }: PageProps)
       <div className="release-columns">
         <div>
           <div className="release-tools">
-            <button className="small" disabled={left.length === 0} onClick={() => all(true)}>
-              Marcar todos
+            <input type="search" value={query} placeholder="Buscar por mensagem, autor, arquivo ou hash" aria-label="Buscar commits" data-testid="release-search" onChange={(e) => setQuery(e.target.value)} />
+            <button className="small" disabled={marked === units.length} onClick={() => all(true)}>
+              {searching ? 'Marcar os achados' : 'Marcar todos'}
             </button>
-            <button className="small" disabled={included.length === 0} onClick={() => all(false)}>
-              Desmarcar todos
+            <button className="small" disabled={marked === 0} onClick={() => all(false)}>
+              {searching ? 'Desmarcar os achados' : 'Desmarcar todos'}
             </button>
           </div>
+          {searching && (
+            <small role="status" data-testid="release-found">
+              {shown.length === 0 ? 'Nenhum commit com esse texto.' : `Mostrando ${shown.length} de ${view.commits.length}. Os outros continuam marcados ou desmarcados como estavam.`}
+            </small>
+          )}
           <ul className="release-commits" aria-label="Commits ainda não lançados, do mais novo ao mais antigo">
-            {[...view.commits].reverse().map((c) => (
+            {[...shown].reverse().map((c) => (
               <Row key={c.hash} commit={c} draft={draft} view={view} />
             ))}
           </ul>

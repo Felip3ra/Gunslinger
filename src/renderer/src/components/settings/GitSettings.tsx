@@ -5,11 +5,19 @@ import { update } from './update';
 const MINUTES = [5, 10, 15, 30, 60];
 
 export function GitSettings(): JSX.Element {
-  const { autoFetchMinutes, commitTemplates } = useStore((s) => s.config!.settings.git);
+  const { openIn, autoFetchMinutes, commitTemplates } = useStore((s) => s.config!.settings.git);
   const save = (templates: typeof commitTemplates): void => void update(['git', 'commitTemplates'], templates);
   const change = (at: number, patch: Partial<(typeof commitTemplates)[number]>): void => save(commitTemplates.map((t, i) => (i === at ? { ...t, ...patch } : t)));
   return (
     <>
+      <label className="field">
+        <span>Abrir o painel Git</span>
+        <select value={openIn} data-testid="git-open-in" onChange={(e) => void update(['git', 'openIn'], e.target.value)}>
+          <option value="split">Ao lado do terminal</option>
+          <option value="tab">Em uma aba só dele</option>
+        </select>
+        <small>Vale para o atalho e para a branch na barra de status. Com Ctrl+clique na branch, ele abre do outro jeito.</small>
+      </label>
       <label className="field">
         <span>Buscar commits novos no remoto (git fetch) enquanto um painel Git estiver aberto</span>
         <select value={autoFetchMinutes} data-testid="git-auto-fetch" onChange={(e) => void update(['git', 'autoFetchMinutes'], Number(e.target.value))}>

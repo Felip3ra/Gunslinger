@@ -316,6 +316,15 @@ export function cyclePane(delta: 1 | -1): void {
   if (group && activeKey) activate(nextPane(group.root, activeKey, delta));
 }
 
+/** Mostra só o painel (o ativo, sem `key`) na aba inteira, ou volta a mostrar todos. */
+export function toggleZoom(key = useStore.getState().activeKey): void {
+  const s = useStore.getState();
+  const group = groupOf(s.groups, key);
+  if (!group || !key || group.root.type !== 'split') return;
+  s.activate(key);
+  s.setZoomed(group.id, !group.zoomed);
+}
+
 /** Divide o painel ativo; o novo herda perfil, pasta e projeto. */
 export async function splitActive(direction: SplitDirection): Promise<void> {
   const s = useStore.getState();
@@ -624,17 +633,23 @@ export async function closeMergeTab(panel: string, path: string): Promise<void> 
   if (tab) await closeTab(tab.key);
 }
 
-/** Painel Git da pasta da aba ativa. Se já houver um desse repositório ao lado, vai para ele. */
-export async function openGitForActive(newTab = false): Promise<void> {
+/**
+ * Painel Git da pasta da aba ativa, onde a configuração manda ou em `where` (`other`: no outro lugar).
+ * Se já houver um desse repositório ali, vai para ele.
+ */
+export async function openGitForActive(where?: 'split' | 'tab' | 'other'): Promise<void> {
   const s = useStore.getState();
   const tab = s.tabs.find((t) => t.key === s.activeKey);
   if (tab?.kind !== 'local') return s.pushNotice('info', 'O painel Git abre a partir de um terminal local.');
   if (!tab.cwd) return s.pushNotice('info', 'A pasta desta aba não é conhecida, então não dá para achar o repositório.');
   const group = groupOf(s.groups, tab.key);
   const normal = (path: string): string => `${path.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase()}/`;
-  const open = group && panesOf(group.root).find((key) => s.gitPanels[key]?.panelId && normal(tab.cwd!) === normal(s.gitPanels[key]!.root));
-  if (open && !newTab) return s.activate(open);
-  await openGitTab(tab.cwd, newTab ? {} : { splitFrom: { target: tab.key, direction: 'row' } });
+  const usual = s.config?.settings.git.openIn ?? 'split';
+  const place = where === 'other' ? (usual === 'tab' ? 'split' : 'tab') : (where ?? usual);
+  const nearby = place === 'tab' ? s.groups.filter((g) => g.root.type === 'pane') : group ? [group] : [];
+  const open = nearby.flatMap((g) => panesOf(g.root)).find((key) => s.gitPanels[key]?.panelId && normal(tab.cwd!) === normal(s.gitPanels[key]!.root));
+  if (open) return s.activate(open);
+  await openGitTab(tab.cwd, place === 'tab' ? {} : { splitFrom: { target: tab.key, direction: 'row' } });
 }
 
 /** Conecta (ou reconecta) a aba SSH: sempre uma sessão nova, no mesmo painel. */

@@ -131,6 +131,7 @@ export const actionIds = [
   'tunnels.open',
   'sftp.open',
   'pane.broadcastToggle',
+  'pane.zoom',
   'git.openPanel',
   'release.new',
 ] as const;
@@ -170,6 +171,7 @@ export const defaultKeybindings: Record<ActionId, string | null> = {
   'tunnels.open': null,
   'sftp.open': null,
   'pane.broadcastToggle': 'Ctrl+Shift+I',
+  'pane.zoom': 'Alt+Shift+Enter',
   'git.openPanel': 'Ctrl+Shift+G',
   'release.new': null,
 };
@@ -214,6 +216,8 @@ export const settingsSchema = z.object({
   /** Procura, baixa e instala atualizações sozinho (só no app instalado). */
   updates: z.object({ auto: z.boolean() }),
   git: z.object({
+    /** Onde o painel abre a partir de um terminal: ao lado dele ou numa aba própria. */
+    openIn: z.enum(['split', 'tab']),
     /** Busca automática no remoto com um painel aberto; 0 desliga. */
     autoFetchMinutes: z.number().int().min(0).max(1440),
     commitTemplates: z.array(z.object({ name: z.string().min(1).max(80), text: z.string().max(5000) })).max(50),
@@ -259,7 +263,7 @@ export const defaultSettings: Settings = {
   },
   session: { restore: true },
   updates: { auto: true },
-  git: { autoFetchMinutes: 0, commitTemplates: [] },
+  git: { openIn: 'split', autoFetchMinutes: 0, commitTemplates: [] },
   logHighlight: defaultLogHighlight,
   environments: [],
   plugins: { disabled: [] },

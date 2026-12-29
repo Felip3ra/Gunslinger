@@ -4,7 +4,7 @@ import { toggleBroadcast } from './broadcast';
 import { eventToAccelerator } from './keyboard';
 import { activeTab, hasModalOpen, useStore, type Tab } from './store';
 import { openRelease } from './release';
-import { closeTab, cyclePane, cycleTab, openGitForActive, openSftpForActive, openTab, splitActive } from './tabs';
+import { closeTab, cyclePane, cycleTab, openGitForActive, openSftpForActive, openTab, splitActive, toggleZoom } from './tabs';
 import { autocomplete } from './terminal/autocomplete';
 import { terminals } from './terminal/terminal-registry';
 import { newHost } from './store/hosts-slice';
@@ -115,6 +115,7 @@ export const actions: Record<ActionId, Action> = {
   'pane.focusNext': { id: 'pane.focusNext', title: 'Próximo painel', run: () => cyclePane(1) },
   'pane.focusPrev': { id: 'pane.focusPrev', title: 'Painel anterior', run: () => cyclePane(-1) },
   'pane.broadcastToggle': { id: 'pane.broadcastToggle', title: 'Transmitir para todos os painéis (liga/desliga)', run: () => toggleBroadcast() },
+  'pane.zoom': { id: 'pane.zoom', title: 'Ampliar o painel ativo (liga/desliga)', run: () => toggleZoom() },
   'git.openPanel': { id: 'git.openPanel', title: 'Painel Git do repositório atual', run: () => void openGitForActive() },
   'release.new': { id: 'release.new', title: 'Nova release do repositório atual', run: () => void openRelease() },
   'workspace.save': {
