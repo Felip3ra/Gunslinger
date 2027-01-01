@@ -6,6 +6,8 @@ import type { SftpEditChange } from '@shared/sftp';
 import type { FileStat } from './side-fs';
 
 const DEBOUNCE_MS = 500;
+/** No macOS, a observação leva um instante para começar: o que foi gravado antes disso não avisa. */
+const FIRST_CHECK_MS = 2000;
 
 interface Edit {
   id: string;
@@ -68,10 +70,12 @@ export class RemoteEditService {
     const edit: Edit = { id, panelId, hostName, remotePath, name, dir, file, base: remote, sentHash: hash, askedHash: hash, watcher: null, timer: null };
     this.edits.set(id, edit);
     // A pasta, e não o arquivo: muitos editores gravam num temporário e renomeiam.
-    edit.watcher = watch(dir, () => {
+    const check = (delay: number): void => {
       if (edit.timer) clearTimeout(edit.timer);
-      edit.timer = setTimeout(() => void this.changed(edit).catch(() => undefined), DEBOUNCE_MS);
-    });
+      edit.timer = setTimeout(() => void this.changed(edit).catch(() => undefined), delay);
+    };
+    edit.watcher = watch(dir, () => check(DEBOUNCE_MS));
+    check(FIRST_CHECK_MS);
     edit.watcher.on('error', () => undefined);
     return this.deps.openEditor(file);
   }
