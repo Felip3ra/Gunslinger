@@ -29,6 +29,8 @@ export interface StatusDeps {
   projects: () => ProjectsFile;
   git: GitStatusProvider;
   watcher: RepoWatcher;
+  /** Um terminal entrou na pasta de um repositório. */
+  onRepo?: (root: string) => void;
 }
 
 /**
@@ -87,7 +89,10 @@ export class StatusService {
       const location = await this.deps.git.locate(cwd);
       const key = location ? location.key : null;
       if (entry.repoKey && entry.repoKey !== key) this.detachRepo(entry.repoKey, sessionId);
-      if (key && location && entry.repoKey !== key) this.attachRepo(key, location, sessionId);
+      if (key && location && entry.repoKey !== key) {
+        this.attachRepo(key, location, sessionId);
+        this.deps.onRepo?.(location.toplevel);
+      }
       entry.repoKey = key;
     }
     const project = entry.info.projectId ? this.deps.projects().projects.find((p) => p.id === entry.info.projectId) : undefined;

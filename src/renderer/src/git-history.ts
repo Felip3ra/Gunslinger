@@ -6,7 +6,7 @@ import { api } from './api';
 import { confirmAction, conflictText, listNames, errorText, pull, pushAction, runGit, selectRow, shortHash } from './git';
 import { askDialog, confirmDialog, useStore } from './store';
 import type { GitChoiceOption } from './store/git-slice';
-import { openFileLink } from './terminal/file-links';
+import { openExternally, openFileLink } from './terminal/file-links';
 
 const snapshotOf = (key: string) => useStore.getState().gitPanels[key]?.snapshot ?? null;
 export const PUSHED = 'Commits que já estão no remoto serão trocados por outros. Depois será preciso forçar o push, o que afeta quem já os baixou.';
@@ -257,9 +257,10 @@ export async function redoConflict(key: string, path: string): Promise<void> {
   });
 }
 
-export function editFile(key: string, path: string): void {
+/** Arquivo do repositório, na versão da pasta. `external`: sempre no editor configurado. */
+export function editFile(key: string, path: string, external = false): void {
   const root = useStore.getState().gitPanels[key]?.root;
-  if (root) void openFileLink(`${root}${root.includes('\\') ? `\\${path.replace(/\//g, '\\')}` : `/${path}`}`);
+  if (root) void (external ? openExternally : openFileLink)(`${root}${root.includes('\\') ? `\\${path.replace(/\//g, '\\')}` : `/${path}`}`);
 }
 
 export async function abortOp(key: string): Promise<void> {

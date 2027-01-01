@@ -131,7 +131,10 @@ export const actionIds = [
   'tunnels.open',
   'sftp.open',
   'pane.broadcastToggle',
+  'pane.zoom',
   'git.openPanel',
+  'file.open',
+  'home.open',
   'release.new',
 ] as const;
 export type ActionId = (typeof actionIds)[number];
@@ -170,7 +173,10 @@ export const defaultKeybindings: Record<ActionId, string | null> = {
   'tunnels.open': null,
   'sftp.open': null,
   'pane.broadcastToggle': 'Ctrl+Shift+I',
+  'pane.zoom': 'Alt+Shift+Enter',
   'git.openPanel': 'Ctrl+Shift+G',
+  'file.open': null,
+  'home.open': null,
   'release.new': null,
 };
 
@@ -190,6 +196,8 @@ export const settingsSchema = z.object({
     palette: z.array(hexColor).max(PALETTE_MAX),
   }),
   editor: z.object({
+    /** Onde abrem os arquivos do painel Git e dos caminhos no terminal: numa aba do app ou no editor configurado. */
+    openIn: z.enum(['app', 'external']).default('app'),
     command: z.string().min(1),
     args: z.array(z.string()),
   }),
@@ -210,10 +218,13 @@ export const settingsSchema = z.object({
     autocomplete: autocompleteSchema,
   }),
   /** Reabre as abas e painéis da última sessão ao iniciar. */
-  session: z.object({ restore: z.boolean() }),
+  /** Ao iniciar: reabrir a última sessão; sem ela, a tela inicial (`home`) ou um terminal. */
+  session: z.object({ restore: z.boolean(), home: z.boolean().default(true) }),
   /** Procura, baixa e instala atualizações sozinho (só no app instalado). */
   updates: z.object({ auto: z.boolean() }),
   git: z.object({
+    /** Onde o painel abre a partir de um terminal: ao lado dele ou numa aba própria. */
+    openIn: z.enum(['split', 'tab']),
     /** Busca automática no remoto com um painel aberto; 0 desliga. */
     autoFetchMinutes: z.number().int().min(0).max(1440),
     commitTemplates: z.array(z.object({ name: z.string().min(1).max(80), text: z.string().max(5000) })).max(50),
@@ -243,7 +254,7 @@ export const defaultSettings: Settings = {
     uiDefaults: UI_DEFAULTS,
     palette: DEFAULT_PALETTE,
   },
-  editor: { command: 'code', args: ['-g', '{file}:{line}:{column}'] },
+  editor: { openIn: 'app', command: 'code', args: ['-g', '{file}:{line}:{column}'] },
   notifications: { longCommand: { enabled: true, thresholdSeconds: 10 } },
   keybindings: { ...defaultKeybindings },
   terminal: {
@@ -257,9 +268,9 @@ export const defaultSettings: Settings = {
       sources: { history: true, saved: true, project: true, specs: true, git: true, paths: true },
     },
   },
-  session: { restore: true },
+  session: { restore: true, home: true },
   updates: { auto: true },
-  git: { autoFetchMinutes: 0, commitTemplates: [] },
+  git: { openIn: 'split', autoFetchMinutes: 0, commitTemplates: [] },
   logHighlight: defaultLogHighlight,
   environments: [],
   plugins: { disabled: [] },

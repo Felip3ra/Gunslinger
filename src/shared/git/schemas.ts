@@ -3,6 +3,7 @@ import type { GitAction } from './actions';
 import type { GitQuery } from './inquiry';
 import type { CloneRequest } from './repos';
 import type { MergeDraft } from './merge';
+import { MAX_TYPED } from './typed';
 import type { GitDiffTarget } from './types';
 
 /** Relativo à raiz: sem byte nulo, sem sair da pasta e sem ser absoluto. O main ainda confere com o status. */
@@ -77,6 +78,7 @@ export const gitActionSchema: z.ZodType<GitAction> = z.discriminatedUnion('type'
   z.object({ type: z.literal('bisectMark'), as: z.enum(['good', 'bad', 'skip']), hash: gitHashSchema }),
   z.object({ type: z.literal('bisectReset') }),
   z.object({ type: z.literal('clean'), paths }),
+  z.object({ type: z.literal('typed'), text: z.string().min(1).max(MAX_TYPED), confirmed: z.boolean() }),
 ]);
 
 export const gitQuerySchema: z.ZodType<GitQuery> = z.discriminatedUnion('kind', [

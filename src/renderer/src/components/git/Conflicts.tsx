@@ -104,7 +104,7 @@ export function Conflicts({ tabKey }: { tabKey: string }): JSX.Element | null {
             )}
             {side(file, 'ours')}
             {side(file, 'theirs')}
-            <button className="small" title="Abrir no editor configurado" onClick={() => editFile(tabKey, file.path)}>
+            <button className="small" title="Abrir o arquivo com as marcas de conflito" onClick={() => editFile(tabKey, file.path)}>
               Editar
             </button>
             <ActionButton tabKey={tabKey} className="small" disabled={busy} title="Já editei: marcar como resolvido" ariaLabel={`Marcar como resolvido: ${file.path}`} action={() => ({ type: 'markResolved', paths: [file.path] })} onRun={() => void markResolved(tabKey, file.path)}>

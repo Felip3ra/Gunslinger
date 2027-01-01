@@ -22,7 +22,7 @@ export function installQuitFlow(win: BrowserWindow, services: AppServices): Quit
     inProgress = true;
     try {
       const busy = await services.pty.busyCount();
-      const question = quitQuestion(busy, services.tunnels.activeSummary(), await services.sftp.busy(), services.git.busyCount(), services.git.unsavedMerges());
+      const question = quitQuestion(busy, services.tunnels.activeSummary(), await services.sftp.busy(), services.git.busyCount(), services.git.unsavedMerges(), services.files.unsaved());
       if (question) {
         const response = await services.dialogs.ask({
           title: 'Gunslinger',

@@ -2,15 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { launchApp } from './helpers';
-
-type Debug = { bufferText(): string; dims(): { cols: number; rows: number; viewportY: number } };
-const debug = <T,>(page: Page, fn: (d: Debug) => T): Promise<T> =>
-  page.evaluate((src) => {
-    const d = (globalThis as unknown as { __gunslingerDebug: Debug }).__gunslingerDebug;
-    return (new Function('d', `return (${src})(d)`) as (d: Debug) => T)(d);
-  }, fn.toString());
-const bufferText = (page: Page): Promise<string> => debug(page, (d) => d.bufferText());
+import { bufferText, ctrlClickText, launchApp } from './helpers';
 
 function userData(settings: Record<string, unknown> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'gunslinger-e2e-'));
@@ -22,22 +14,6 @@ async function type(page: Page, command: string): Promise<void> {
   await page.locator('[data-testid="active-terminal"] .xterm-helper-textarea').focus();
   await page.keyboard.type(command);
   await page.keyboard.press('Enter');
-}
-
-/** Ctrl+clique no texto `needle` da última linha da saída que o contém. */
-async function ctrlClickText(page: Page, needle: string, lineFilter: (l: string) => boolean): Promise<void> {
-  const lines = (await bufferText(page)).split('\n');
-  const index = lines.map((l, i) => [l, i] as const).filter(([l]) => lineFilter(l)).pop()![1];
-  const col = lines[index]!.indexOf(needle);
-  const dims = await debug(page, (d) => d.dims());
-  const box = (await page.locator('[data-testid="active-terminal"] .xterm-screen').boundingBox())!;
-  const x = box.x + ((col + 1.5) * box.width) / dims.cols;
-  const y = box.y + ((index - dims.viewportY + 0.5) * box.height) / dims.rows;
-  await page.mouse.move(x, y);
-  await page.waitForTimeout(300);
-  await page.keyboard.down('Control');
-  await page.mouse.click(x, y);
-  await page.keyboard.up('Control');
 }
 
 test('URLs: Ctrl+clique abre localhost; esquemas não-http são recusados', async () => {
@@ -70,7 +46,7 @@ test('caminho com (linha,coluna) abre no editor configurado, relativo à pasta d
   const capture = join(project, 'editor-args.txt');
   const fakeEditor = join(project, 'fake-editor.js');
   writeFileSync(fakeEditor, `require('fs').writeFileSync(${JSON.stringify(capture)}, process.argv.slice(2).join('|'))`);
-  const { page, close } = await launchApp({ userData: userData({ editor: { command: 'node', args: [fakeEditor, '{file}:{line}:{column}'] } }) });
+  const { page, close } = await launchApp({ userData: userData({ editor: { openIn: 'external', command: 'node', args: [fakeEditor, '{file}:{line}:{column}'] } }) });
   try {
     await type(page, `cd /d "${project}"`);
     await expect(page.getByTestId('status-cwd')).toHaveText(project);

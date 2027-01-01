@@ -19,6 +19,14 @@ export function TerminalSettings(): JSX.Element {
           ))}
         </select>
       </label>
+      <label className="field">
+        <span>Abrir arquivos</span>
+        <select value={s.editor.openIn} data-testid="editor-open-in" onChange={(e) => void update(['editor', 'openIn'], e.target.value)}>
+          <option value="app">Em uma aba do Gunslinger</option>
+          <option value="external">No meu editor</option>
+        </select>
+        <small>Vale para caminhos no terminal (Ctrl+clique) e para o painel Git. Na aba do arquivo, um botão abre o seu editor.</small>
+      </label>
       <div className="field-row">
         <label className="field">
           <span>Editor (comando)</span>
@@ -56,9 +64,20 @@ export function TerminalSettings(): JSX.Element {
         <input type="checkbox" checked={s.terminal.copyOnCtrlCWithSelection} onChange={(e) => void update(['terminal', 'copyOnCtrlCWithSelection'], e.target.checked)} />
         Ctrl+C copia quando há texto selecionado (sem seleção, interrompe)
       </label>
-      <label className="checkline">
-        <input type="checkbox" checked={s.session.restore} onChange={(e) => void update(['session', 'restore'], e.target.checked)} />
-        Reabrir as abas e painéis da última sessão ao iniciar
+      <label className="field">
+        <span>Ao iniciar</span>
+        <select
+          value={s.session.restore ? 'restore' : s.session.home ? 'home' : 'terminal'}
+          data-testid="session-start"
+          onChange={(e) => {
+            const start = e.target.value;
+            void update(['session', 'restore'], start === 'restore').then(() => (start === 'restore' ? undefined : update(['session', 'home'], start === 'home')));
+          }}
+        >
+          <option value="restore">Reabrir as abas e painéis da última sessão</option>
+          <option value="home">Mostrar os repositórios recentes</option>
+          <option value="terminal">Abrir um terminal</option>
+        </select>
       </label>
       <div className="field-row">
         <label className="checkline">

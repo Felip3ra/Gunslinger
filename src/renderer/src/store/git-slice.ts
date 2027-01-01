@@ -8,6 +8,8 @@ import { LOCAL_ROW } from '@shared/git/graph';
 export interface GitLogEntry extends GitRunResult {
   id: number;
   at: number;
+  /** O que a pessoa digitou, se não veio de um botão. */
+  typed?: string;
 }
 
 /** Formulário aberto no topo do painel. */
@@ -45,7 +47,7 @@ export interface GitChoiceOption {
   };
 }
 /** O que aparece no lugar do grafo. */
-export type GitView = GitInquiryView | GitCompareView | GitPullsView;
+export type GitView = GitInquiryView | GitCompareView | GitPullsView | { kind: 'runs' };
 /** `create`: a branch de um pull request novo. */
 export interface GitPullsView {
   kind: 'pulls';

@@ -1,4 +1,6 @@
-import type { ReleaseCheck, ReleaseDraft, ReleaseMerge, ReleasePullRequest, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
+import type { RecentRepo, RecentRepoStatus } from './repos';
+import type { FileOpenResult, FileSaveRequest, FileSaveResult } from './files';
+import type { ReleaseCheck, ReleaseDraft, ReleaseMerge, ReleasePageResult, ReleasePullRequest, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseSeen, ReleaseViewResult } from './release/types';
 import type {
   ConfigSnapshot,
   CustomProfile,
@@ -34,6 +36,7 @@ import type { MergeDraft, MergeReadResult, MergeSaveRequest, MergeSaveResult } f
 import type { CleanList, CloneRequest, GitSetupResult } from './git/repos';
 import type { GitRange } from './git/rewrite';
 import type { GitAuthor } from './git/message';
+import type { RunJobsResult, RunLogResult, RunRerunResult, RunsView } from './pulls/runs';
 import type { PullChecksResult, PullCreated, PullRequest, PullsView } from './pulls/types';
 import type { AutoFetchResult, GitCommitDetails, GitCompare, GitDiff, GitDiffTarget, GitOpenResult, GitRemote, GitRunResult, GitSnapshot } from './git/types';
 import type { PathEntry } from './autocomplete/suggest';
@@ -144,6 +147,20 @@ export interface InvokeMap {
   'pulls:list': { req: { panelId: string; remote: string | null }; res: PullsView };
   'pulls:checks': { req: { panelId: string; remote: string; id: number }; res: PullChecksResult };
   'pulls:create': { req: { panelId: string; request: PullRequest }; res: PullCreated };
+  /** Execuções do GitHub Actions; `branch` null: de todas. */
+  'repos:recent': { req: void; res: RecentRepo[] };
+  'repos:status': { req: { path: string }; res: RecentRepoStatus };
+  'repos:forget': { req: { path: string }; res: RecentRepo[] };
+  'files:pick': { req: void; res: string | null };
+  'files:open': { req: { path: string }; res: FileOpenResult };
+  'files:close': { req: { id: string }; res: void };
+  'files:dirty': { req: { id: string; dirty: boolean }; res: void };
+  'files:changed': { req: { id: string }; res: boolean };
+  'files:save': { req: FileSaveRequest; res: FileSaveResult };
+  'runs:list': { req: { panelId: string; remote: string | null; branch: string | null }; res: RunsView };
+  'runs:jobs': { req: { panelId: string; remote: string; id: number }; res: RunJobsResult };
+  'runs:log': { req: { panelId: string; remote: string; job: number }; res: RunLogResult };
+  'runs:rerun': { req: { panelId: string; remote: string; id: number; failed: boolean }; res: RunRerunResult };
   /** O comando que `git:run` executaria e o que se perde com ele, para a confirmação. */
   'git:preview': { req: { panelId: string; action: GitAction }; res: GitPreview };
   /** Linha para escrever (sem executar) no prompt; null se não cabe numa linha com segurança. */
@@ -174,6 +191,9 @@ export interface InvokeMap {
   'release:stop': { req: { cwd: string }; res: void };
   'release:cancel': { req: { cwd: string; seen: { head: string; dirty: number } | null; merge: ReleaseMerge | null }; res: ReleaseResult };
   'release:finish': { req: { cwd: string; removeFolder: boolean }; res: ReleaseResult };
+  /** Página da versão no GitHub, da release pronta e enviada deste repositório. */
+  'release:page': { req: { cwd: string }; res: ReleasePageResult };
+  'release:publish': { req: { cwd: string; title: string; draft: boolean; prerelease: boolean }; res: ReleasePageResult };
   'release:saveNotes': { req: { cwd: string; version: string; text: string }; res: boolean };
   'complete:paths': { req: { cwd: string; prefix: string }; res: PathEntry[] };
   /** Branches locais do repositório da pasta; vazio se o git demorar ou a pasta não for um repositório. */

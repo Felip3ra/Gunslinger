@@ -8,6 +8,8 @@ export interface ToolRunResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
+  /** A saída passou do limite e o programa foi encerrado; `stdout` tem o começo. */
+  truncated?: boolean;
 }
 
 export interface RunToolOptions {
@@ -25,13 +27,15 @@ export interface RunToolOptions {
 
 export type ToolBytesResult = Omit<ToolRunResult, 'stdout'> & { stdout: Buffer; cancelled: boolean };
 
+const MAX_OUTPUT = 16 * 1024 * 1024;
+
 /**
  * Executa uma ferramenta externa (git, node, dotnet...) sem shell, com o ambiente informado e timeout.
  * Nunca lança: ferramenta ausente vira { found: false }.
  */
 export async function runTool(platform: PlatformAdapter, name: string, args: string[], options: RunToolOptions): Promise<ToolRunResult> {
-  const { found, exitCode, stdout, stderr, timedOut } = await runToolBytes(platform, name, args, options);
-  return { found, exitCode, stdout: stdout.toString('utf8'), stderr, timedOut };
+  const { found, exitCode, stdout, stderr, timedOut, truncated } = await runToolBytes(platform, name, args, options);
+  return { found, exitCode, stdout: stdout.toString('utf8'), stderr, timedOut, ...(truncated ? { truncated } : {}) };
 }
 
 /** Como `runTool`, com a saída em bytes: conteúdo de arquivos pode não ser UTF-8. */
@@ -53,6 +57,8 @@ export async function runToolBytes(platform: PlatformAdapter, name: string, args
   return new Promise((resolve) => {
     let timedOut = false;
     let cancelled = false;
+    let truncated = false;
+    let received = 0;
     const child = execFile(
       spec.file,
       spec.args,
@@ -61,14 +67,15 @@ export async function runToolBytes(platform: PlatformAdapter, name: string, args
         env,
         windowsHide: true,
         windowsVerbatimArguments: spec.windowsVerbatimArguments ?? false,
-        maxBuffer: 16 * 1024 * 1024,
+        // Folga: quem encerra ao passar do limite é o `data` abaixo, com a árvore toda.
+        maxBuffer: MAX_OUTPUT * 2,
         encoding: 'buffer',
       },
       (err, stdout, stderr) => {
         clearTimeout(timer);
         options.signal?.removeEventListener('abort', cancel);
         const code = err ? (typeof err.code === 'number' ? err.code : null) : 0;
-        resolve({ found: true, exitCode: timedOut || cancelled ? null : code, stdout, stderr: stderr.toString('utf8'), timedOut, cancelled });
+        resolve({ found: true, exitCode: timedOut || cancelled || truncated ? null : code, stdout, stderr: stderr.toString('utf8'), timedOut, cancelled, ...(truncated ? { truncated } : {}) });
       },
     );
     // Scripts .cmd rodam dentro de um cmd.exe, e o git chama hooks e o ssh: é preciso encerrar a árvore.
@@ -79,6 +86,13 @@ export async function runToolBytes(platform: PlatformAdapter, name: string, args
       child.stdout?.destroy();
       child.stderr?.destroy();
     };
+    child.stdout?.on('data', (chunk: Buffer) => {
+      received += chunk.length;
+      if (truncated || received <= MAX_OUTPUT) return;
+      truncated = true;
+      child.stdout?.pause();
+      void stop();
+    });
     const cancel = (): void => {
       cancelled = true;
       void stop();

@@ -2,6 +2,7 @@ import type { ILink, ILinkProvider, Terminal } from '@xterm/xterm';
 import { findFileCandidates, resolveCandidatePath } from '@shared/file-links';
 import { api } from '../api';
 import { askDialog, useStore } from '../store';
+import { openFileTab } from '../tabs';
 
 const CACHE_TTL_MS = 30_000;
 const existsCache = new Map<string, { exists: boolean; at: number }>();
@@ -20,7 +21,13 @@ async function existing(paths: string[]): Promise<Set<string>> {
   return new Set(paths.filter((p) => existsCache.get(p.toLowerCase())?.exists));
 }
 
+/** Abre no lugar escolhido nas configurações: numa aba do app ou no editor da pessoa. */
 export async function openFileLink(file: string, line?: number, column?: number): Promise<void> {
+  if (useStore.getState().config?.settings.editor.openIn === 'external') await openExternally(file, line, column);
+  else openFileTab(file, line, column);
+}
+
+export async function openExternally(file: string, line?: number, column?: number): Promise<void> {
   const result = await api.invoke('editor:open', { file, ...(line ? { line } : {}), ...(column ? { column } : {}) });
   if (result.ok) return;
   const choice = await askDialog({

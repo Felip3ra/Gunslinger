@@ -1,6 +1,7 @@
 import { api } from './api';
 import { useStore } from './store';
-import { openTab } from './tabs';
+import { loadRecentRepos } from './home';
+import { openHome, openTab } from './tabs';
 import { captureOpenTabs, openWorkspace } from './workspaces';
 
 const SAVE_DELAY_MS = 500;
@@ -22,7 +23,7 @@ export function wireSessionSaving(): void {
   });
 }
 
-/** Reabre a última sessão (abas, painéis e pastas, sem comandos) ou abre uma aba nova. */
+/** Reabre a última sessão (abas, painéis e pastas, sem comandos) ou abre a tela inicial, se houver repositórios recentes, ou um terminal. */
 export async function restoreSessionOrOpenTab(): Promise<void> {
   const { ui, config } = useStore.getState();
   const last = ui?.lastSession ?? [];
@@ -30,5 +31,6 @@ export async function restoreSessionOrOpenTab(): Promise<void> {
     await openWorkspace({ id: 'last-session', name: 'Última sessão', tabs: last });
     if (useStore.getState().tabs.length > 0) return;
   }
+  if (config?.settings.session.home && (await loadRecentRepos()).length > 0) return openHome();
   await openTab();
 }

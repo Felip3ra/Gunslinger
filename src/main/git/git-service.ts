@@ -11,6 +11,7 @@ import { hunkPatch, splitPatch } from '@shared/git/patch';
 import { bisectCulprit, parseSubmodules, parseWorktrees, type CleanList, type GitBisect, type GitSubmodule, type GitWorktree } from '@shared/git/repos';
 import { REWRITE_DIR, rewriteTodo } from '@shared/git/rewrite';
 import { parseNameStatus, parseStatus } from '@shared/git/status';
+import { FILE_RISK, parseTyped } from '@shared/git/typed';
 import { MIN_GIT_VERSION } from '@shared/git/types';
 import type { AutoFetchResult, GitCommitDetails, GitDiff, GitDiffTarget, GitFailure, GitFile, GitFileGroup, GitOpenResult, GitRemote, GitRepoStatus, GitRunResult, GitSnapshot, GitStash, GitUndo } from '@shared/git/types';
 import type { ShellType } from '@shared/model';
@@ -32,6 +33,8 @@ const MAX_AUTHORS = 50;
 const MAX_RESOLVED = 100;
 /** Rede: servidores lentos. Commit: hooks podem rodar testes. */
 const TIMEOUTS: Record<GitPlan['kind'], number> = { local: 60_000, network: 5 * 60_000, commit: 15 * 60_000 };
+/** Saída de um comando digitado que cabe no painel. */
+const MAX_TYPED_OUTPUT = 200_000;
 /** Commits listados numa confirmação. */
 const LISTED = 20;
 /** Linhas que o Git escreve num arquivo com conflito. */
@@ -52,6 +55,10 @@ function undoOf(action: GitAction, ongoing: GitRepoStatus['ongoing']): Pick<GitU
     case 'cherryPick':
     case 'pull':
       return { of: action.type, mode: 'keep' };
+    case 'typed': {
+      const typed = parseTyped(action.text);
+      return typed.ok ? typed.command.undo : null;
+    }
     case 'rewrite':
       return { of: 'rebase', mode: 'keep' };
     case 'amend':
@@ -112,6 +119,7 @@ export interface GitServiceDeps {
   onChanged: (panelId: string) => void;
   /** Intervalo da busca automática; 0 desliga. */
   autoFetchMinutes?: () => number;
+  onOpen?: (root: string) => void;
   onFetched?: (panelId: string, result: AutoFetchResult) => void;
 }
 
@@ -142,6 +150,7 @@ export class GitService {
     const unwatch = this.deps.watcher.subscribe(location, () => this.deps.onChanged(panelId));
     this.panels.set(panelId, { repo, unwatch, running: null });
     void this.autoFetch();
+    this.deps.onOpen?.(location.toplevel);
     return { ok: true, panelId, root: location.toplevel, name: basename(location.toplevel) || location.toplevel, wslDistro: WSL_UNC.exec(location.toplevel)?.[1] ?? null };
   }
 
@@ -511,8 +520,20 @@ export class GitService {
       preview.worktree = loss;
       preview.command = formatCommand((await this.planFor(repo, { ...action, state: loss.state }, null)).display);
     }
+    if (action.type === 'typed') {
+      const risk = await this.typedRisk(repo, action.text);
+      if (risk) preview.risk = risk;
+    }
     if (action.type === 'markResolved') preview.markers = await this.withMarkers(repo, action.paths);
     return preview;
+  }
+
+  private async typedRisk(repo: Repo, text: string): Promise<string | null> {
+    const typed = parseTyped(text);
+    if (!typed.ok) return null;
+    const { risk, maybeFile } = typed.command;
+    if (risk || !maybeFile) return risk;
+    return (await this.read(repo, ['ls-files', '--error-unmatch', '--', maybeFile])).exitCode === 0 ? FILE_RISK : null;
   }
 
   /** Quando um dos lados só avança, não há o que conflitar. */
@@ -637,14 +658,17 @@ export class GitService {
     if (action.type === 'bisectStart' && r.exitCode !== 0 && repo.state.bisecting()) await this.deps.git.run(repo.location.toplevel, ['bisect', 'reset'], { write: true });
     // Só restam commits pulados: o Git sai com 2, mas a marca foi feita.
     if (action.type === 'bisectMark' && r.exitCode === 2 && (await this.bisect(repo))?.unclear) r = { ...r, exitCode: 0 };
-    const output = maskCredentials([r.stdout.toString('utf8'), r.stderr].map((t) => t.trim()).filter(Boolean).join('\n'));
+    const stdout = action.type === 'typed' ? r.stdout.subarray(0, MAX_TYPED_OUTPUT * 4) : r.stdout;
+    const output = maskCredentials([stdout.toString('utf8'), r.stderr].map((t) => t.trim()).filter(Boolean).join('\n'));
     if (r.exitCode === 0) {
       if (undo && start) {
         const after = await this.status(repo);
         if (!after.ongoing && after.branch === start.branch && after.head && after.head !== start.head) repo.undo = { ...undo, branch: start.branch, head: after.head, to: start.head };
       }
-      return { ok: true, command, output, exitCode: 0 };
+      return { ok: true, command, output: this.cut(output), exitCode: 0 };
     }
+
+    if (action.type === 'typed' && r.truncated) return { ok: true, command, output: this.cut(output), exitCode: 0 };
 
     const lock = join(repo.location.gitDir, 'index.lock');
     const interrupted = r.cancelled || r.timedOut;
@@ -654,6 +678,10 @@ export class GitService {
       return { ok: false, command, output: [reason + left, output].filter(Boolean).join('\n'), failure: r.cancelled ? 'cancelled' : 'timeout', exitCode: null };
     }
     return { ok: false, command, output: output || this.message(r, 'O Git falhou sem explicar o motivo.'), failure: await this.failureOf(repo, action, lock, output, status), exitCode: r.exitCode };
+  }
+
+  private cut(output: string): string {
+    return output.length > MAX_TYPED_OUTPUT ? `${output.slice(0, MAX_TYPED_OUTPUT)}\n… cortado aqui. Para ver tudo, use a linha de comando.` : output;
   }
 
   private async ignore(repo: Repo, { path, rule }: Extract<GitAction, { type: 'ignore' }>): Promise<GitRunResult> {
@@ -744,6 +772,11 @@ export class GitService {
   private async validate(repo: Repo, action: GitAction, status: GitRepoStatus): Promise<GitRunResult | null> {
     if (NOT_IN_BISECT.has(action.type) && repo.state.bisecting()) return this.refused('invalid', 'Encerre o bisect em andamento antes.');
     switch (action.type) {
+      case 'typed': {
+        const typed = parseTyped(action.text);
+        if (!typed.ok) return this.refused('invalid', typed.problem);
+        return !action.confirmed && (await this.typedRisk(repo, action.text)) ? this.refused('invalid', 'Este comando pode apagar algo e precisa ser confirmado.') : null;
+      }
       case 'stage':
       case 'unstage':
       case 'discard':

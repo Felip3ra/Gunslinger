@@ -49,7 +49,7 @@ function SshStatusBar({ tab }: { tab: Tab }): JSX.Element {
   );
 }
 
-/** Painel Git: o repositório e a branch dele, que não dependem da pasta de nenhum terminal. */
+/** Painel Git, conflito e arquivo: a pasta e, no Git, a branch, que não dependem de nenhum terminal. */
 function GitStatusBar({ tab }: { tab: Tab }): JSX.Element {
   const status = useStore((s) => s.gitPanels[tab.merge?.panel ?? tab.key]?.snapshot?.status);
   return (
@@ -72,6 +72,7 @@ function GitStatusBar({ tab }: { tab: Tab }): JSX.Element {
 export function StatusBar(): JSX.Element {
   const tab = useStore(activeTab);
   const envGeneration = useStore((s) => s.envGeneration);
+  const gitInTab = useStore((s) => s.config?.settings.git.openIn === 'tab');
   const status = useStore((s) => (tab?.sessionId ? s.statuses[tab.sessionId] : undefined));
   const projects = useStore((s) => s.config?.projects.projects);
   const project = tab?.projectId ? projects?.find((p) => p.id === tab.projectId) : undefined;
@@ -81,7 +82,7 @@ export function StatusBar(): JSX.Element {
   // fnm por sessão: a versão informada pelo shell vale mais que a do ambiente do app.
   const nodeVersion = tab?.nodeVersion ?? status?.node?.version ?? null;
 
-  if (tab?.kind === 'git' || tab?.kind === 'merge') return <GitStatusBar tab={tab} />;
+  if (tab?.kind === 'git' || tab?.kind === 'merge' || tab?.kind === 'file' || tab?.kind === 'home') return <GitStatusBar tab={tab} />;
   if (tab && tab.kind !== 'local') return <SshStatusBar tab={tab} />;
 
   return (
@@ -108,7 +109,7 @@ export function StatusBar(): JSX.Element {
         </span>
       )}
       {status?.git && (
-        <button className="status-item link" data-testid="status-git" title="Abrir o painel Git ao lado (Ctrl+clique: em uma aba nova)" onClick={(e) => void openGitForActive(e.ctrlKey || e.metaKey)}>
+        <button className="status-item link" data-testid="status-git" title={gitInTab ? 'Abrir o painel Git em uma aba (Ctrl+clique: ao lado do terminal)' : 'Abrir o painel Git ao lado (Ctrl+clique: em uma aba)'} onClick={(e) => void openGitForActive(e.ctrlKey || e.metaKey ? 'other' : undefined)}>
           <GitBranch /> {status.git.branch ?? status.git.detachedSha}
           {status.git.dirty && <span className="dirty-dot" title="Alterações locais" />}
         </button>

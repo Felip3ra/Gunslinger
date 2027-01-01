@@ -26,10 +26,32 @@ const calls = (): { args: string[]; input: string }[] => (existsSync(join(base, 
 /** `gh` falso: guarda as chamadas e responde com o que está em `pulls.json`. */
 const GH = `const fs = require('fs'), path = require('path');
 const at = (n) => path.join(__dirname, n), args = process.argv.slice(2);
-const input = args.includes('--body-file') ? fs.readFileSync(0, 'utf8') : '';
+const input = args.includes('--body-file') || args.includes('--notes-file') ? fs.readFileSync(0, 'utf8') : '';
 fs.appendFileSync(at('calls'), JSON.stringify({ args, input }) + '\\n');
 if (fs.existsSync(at('logged-out'))) { console.error('To get started with GitHub CLI, please run:  gh auth login'); process.exit(4); }
 const pulls = JSON.parse(fs.readFileSync(at('pulls.json'), 'utf8')), flag = (n) => args[args.indexOf(n) + 1];
+if (args[0] === 'run') {
+  const again = fs.existsSync(at('again'));
+  const job = (databaseId, name, conclusion, step) => ({ databaseId, name, status: 'completed', conclusion, url: 'https://github.com/ana/loja/actions/runs/1/job/' + databaseId, steps: [{ name: step, status: 'completed', conclusion }] });
+  if (args[1] === 'list') console.log(JSON.stringify([
+    { databaseId: 52612095448, displayTitle: 'Corrige o arredondamento', workflowName: 'CI', headBranch: 'fix/total', event: 'push', status: again ? 'in_progress' : 'completed', conclusion: again ? '' : 'failure', createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:03:20Z', attempt: again ? 2 : 1, url: 'https://github.com/ana/loja/actions/runs/52612095448' },
+    { databaseId: 5, displayTitle: 'inicial', workflowName: 'CI', headBranch: 'main', event: 'push', status: 'completed', conclusion: 'success', createdAt: '2026-12-01T09:00:00Z', updatedAt: '2026-12-01T09:02:00Z', attempt: 1, url: 'https://github.com/ana/loja/actions/runs/5' },
+  ].filter((r) => !args.includes('--branch') || r.headBranch === flag('--branch'))));
+  if (args.includes('--log-failed')) console.log(['##[group]Run npm test', 'total.test.ts: esperava 10, veio 9.99', '##[error]Process completed with exit code 1.'].map((l) => 'linux\\tRun npm test\\t2026-12-01T10:03:00.0000000Z ' + l).join('\\n'));
+  else if (args[1] === 'view') console.log(JSON.stringify({ jobs: [job(101, 'windows', 'success', 'Run npm test'), job(102, 'linux', 'failure', 'Run npm test')] }));
+  if (args[1] === 'rerun') fs.writeFileSync(at('again'), '');
+  process.exit(0);
+}
+if (args[0] === 'release') {
+  if (args[1] === 'view') {
+    if (!fs.existsSync(at('published'))) { console.error('release not found'); process.exit(1); }
+    console.log(JSON.stringify({ url: 'https://github.com/ana/loja/releases/tag/' + args[2], isDraft: false }));
+  } else {
+    fs.writeFileSync(at('published'), '');
+    console.log('https://github.com/ana/loja/releases/tag/' + args[2]);
+  }
+  process.exit(0);
+}
 if (args[1] === 'list') console.log(JSON.stringify(args.includes('--head') ? pulls.filter((p) => p.headRefName === flag('--head') && p.baseRefName === flag('--base')) : pulls));
 if (args[1] === 'view') console.log(JSON.stringify(pulls.find((p) => p.number === Number(args[2]))));
 if (args[1] === 'create') {
@@ -129,6 +151,50 @@ test('sem login, diz o que rodar', async () => {
   rmSync(join(base, 'logged-out'));
   await page.getByTestId('git-pulls').getByRole('button', { name: 'Ler de novo' }).click();
   await expect(page.getByTestId('pull')).toHaveCount(1);
+});
+
+test('testes do GitHub: ver o que falhou e rodar de novo', async () => {
+  const page = await openPanel();
+  await more(page, 'Testes do GitHub…');
+  const panel = page.getByTestId('git-runs');
+  const runs = page.getByTestId('run');
+  await expect(panel.getByText('Testes de ana/loja')).toBeVisible();
+  await expect(runs).toHaveCount(2);
+  await panel.getByRole('checkbox', { name: 'Só main' }).check();
+  await expect(runs).toHaveCount(1);
+  await panel.getByRole('checkbox', { name: 'Só main' }).uncheck();
+  await expect(runs).toHaveCount(2);
+  await runs.first().getByRole('button', { name: /Corrige o arredondamento/ }).click();
+  await expect(page.getByTestId('run-job')).toHaveCount(2);
+  await page.getByTestId('run-job').filter({ hasText: 'linux' }).getByRole('button', { name: 'Ver o que falhou' }).click();
+  await expect(page.getByTestId('run-log')).toContainText('esperava 10, veio 9.99');
+  await expect(page.getByTestId('run-log')).not.toContainText('##[');
+  await shot(page, 'testes-github');
+  await page.getByTestId('run-again').click();
+  await expect(runs.first()).toContainText('tentativa 2');
+  expect(calls().find((c) => c.args[1] === 'rerun')!.args).toEqual(['run', 'rerun', '52612095448', '--failed', '--repo', 'github.com/ana/loja']);
+});
+
+test('depois da tag enviada, publica a release no GitHub com as notas', async () => {
+  commit('fix: frete', 'frete.txt', 'ok\n');
+  const page = await openPanel();
+  await more(page, 'Nova release…');
+  await expect(page.getByTestId('release-from')).toBeVisible();
+  for (const next of ['Versão', 'Notas', 'Conferir']) await page.getByRole('navigation', { name: 'Partes da release' }).getByRole('button', { name: next }).click();
+  await page.getByRole('radio', { name: /Criar a tag/ }).check();
+  await page.getByTestId('release-remote').selectOption('origin');
+  await page.getByTestId('release-start-button').click();
+  await expect(page.getByTestId('release-finished')).toContainText('enviada para origin', { timeout: 30_000 });
+  // Nada é publicado sem o clique.
+  await expect(page.getByTestId('release-publish-page')).toBeVisible();
+  expect(calls().some((c) => c.args[0] === 'release' && c.args[1] === 'create')).toBe(false);
+  await page.getByTestId('release-publish-page').getByLabel('Título').fill('Loja 1.4.1');
+  await shot(page, 'publicar-github');
+  await page.getByTestId('release-publish-button').click();
+  await expect(page.getByTestId('release-page')).toContainText('A release v1.4.1 está publicada no GitHub.');
+  const made = calls().find((c) => c.args[1] === 'create')!;
+  expect(made.args).toEqual(['release', 'create', 'v1.4.1', '--verify-tag', '--title', 'Loja 1.4.1', '--notes-file', '-', '--repo', 'github.com/ana/loja']);
+  expect(made.input).toContain('Frete');
 });
 
 test('a release vai por pull request e espera o merge', async () => {

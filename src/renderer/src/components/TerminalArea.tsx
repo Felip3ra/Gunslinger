@@ -4,7 +4,9 @@ import { stageText } from '../ssh';
 import { groupOf, hostOf, useStore, type Tab, type TabGroup } from '../store';
 import { closeTab, connectSsh, restartTab } from '../tabs';
 import { BroadcastBadge } from './BroadcastBadge';
-import { PaneClose } from './PaneClose';
+import { PaneButtons } from './PaneButtons';
+import { FilePane } from './file/FilePane';
+import { HomePane } from './HomePane';
 import { GitPanel } from './git/GitPanel';
 import { MergePane } from './git/MergePane';
 import { SftpPanel } from './SftpPanel';
@@ -140,7 +142,7 @@ function TerminalPane({ tab, active, highlight }: { tab: Tab; active: boolean; h
       {active && <Suggestions tabKey={tab.key} />}
       {broadcast?.on && <BroadcastBadge tabKey={tab.key} excluded={excluded} />}
       <TabOverlay tab={tab} />
-      <PaneClose tabKey={tab.key} name="este terminal" floating />
+      <PaneButtons tabKey={tab.key} name="este terminal" floating />
     </div>
   );
 }
@@ -172,7 +174,7 @@ function LayoutView({ node, group, path, tabs, activeKey, multi }: { node: Layou
   if (node.type === 'pane') {
     const tab = tabs.find((t) => t.key === node.key);
     if (!tab) return null;
-    const Pane = tab.kind === 'sftp' ? SftpPanel : tab.kind === 'git' ? GitPanel : tab.kind === 'merge' ? MergePane : TerminalPane;
+    const Pane = tab.kind === 'sftp' ? SftpPanel : tab.kind === 'git' ? GitPanel : tab.kind === 'merge' ? MergePane : tab.kind === 'file' ? FilePane : tab.kind === 'home' ? HomePane : TerminalPane;
     return <Pane tab={tab} active={tab.key === activeKey} highlight={multi && tab.key === activeKey} />;
   }
   return (
@@ -195,7 +197,7 @@ export function TerminalArea(): JSX.Element {
       {groups.map((group) => {
         const visible = !!activeKey && tabs.some((t) => t.key === activeKey) && containsPane(group.root, activeKey);
         return (
-          <div key={group.id} className={`terminal-group ${visible ? 'active' : ''}`}>
+          <div key={group.id} className={`terminal-group ${visible ? 'active' : ''} ${group.zoomed ? 'zoomed' : ''}`}>
             <LayoutView node={group.root} group={group} path={[]} tabs={tabs} activeKey={activeKey} multi={group.root.type === 'split'} />
           </div>
         );

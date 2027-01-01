@@ -1,13 +1,5 @@
+import { date, link, list, obj, text, type Json } from './json';
 import type { CheckState, HostRepo, Pull, PullCheck } from './types';
-
-/** Leitura do JSON do `gh` e do `az`: campos ausentes ou novos não derrubam a lista. */
-type Json = Record<string, unknown>;
-const obj = (value: unknown): Json => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {});
-const list = (value: unknown): Json[] => (Array.isArray(value) ? value.map(obj) : []);
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-/** Só endereços da web: eles viram links. */
-const link = (value: unknown): string | null => (/^https?:\/\//.test(text(value)) ? text(value) : null);
-const date = (value: unknown): number => Date.parse(text(value)) || 0;
 
 function githubCheck(c: Json): PullCheck {
   const conclusion = text(c.conclusion || c.state).toUpperCase();

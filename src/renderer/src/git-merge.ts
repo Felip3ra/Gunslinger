@@ -1,6 +1,7 @@
 import type { EditorState } from '@codemirror/state';
 import type { MergeSolution } from '@shared/git/assist';
 import { hasMarkers, type MergeDraft, type MergePart, type MergeReadResult } from '@shared/git/merge';
+import type { GitFile } from '@shared/git/types';
 import { LOCAL_ROW } from '@shared/git/graph';
 import { api } from './api';
 import { errorText, logCommand, refreshGit } from './git';
@@ -92,25 +93,40 @@ export async function readMerge(key: string, path: string): Promise<MergeReadRes
   return api.invoke('git:mergeRead', { panelId, path }).catch((err): MergeReadResult => ({ ok: false, message: errorText(err) }));
 }
 
-/** Grava e volta à lista de conflitos. Devolve o motivo se não deu certo; null também quando a pessoa desiste. */
-export async function saveMerge(key: string, path: string, { read }: MergeSession, text: string, solutions: MergeSolution[]): Promise<{ stale: boolean; message: string } | null> {
+/** O arquivo em conflito depois de `path` que também abre no editor, dando a volta na lista. */
+export function nextConflictFile(files: readonly GitFile[], path: string): string | null {
+  const open = files.filter((f) => f.group === 'conflict' && (f.path === path || (f.sides?.ours && f.sides.theirs))).map((f) => f.path);
+  const at = open.indexOf(path);
+  const next = open[(at + 1) % open.length];
+  return at >= 0 && next !== path ? next! : null;
+}
+
+export interface MergeSaved {
+  saved: boolean;
+  /** null também quando a pessoa desiste. */
+  problem: { stale: boolean; message: string } | null;
+}
+const GAVE_UP: MergeSaved = { saved: false, problem: null };
+
+/** Grava e volta à lista de conflitos. */
+export async function saveMerge(key: string, path: string, { read }: MergeSession, text: string, solutions: MergeSolution[]): Promise<MergeSaved> {
   const panelId = useStore.getState().gitPanels[key]?.panelId;
-  if (!panelId) return null;
-  if (hasMarkers(text, read.sources, read.markerSize) && !(await confirmDialog('Ainda há marcadores de conflito', 'O resultado tem linhas como <<<<<<< ou >>>>>>>. Concluir assim mesmo?', 'Concluir assim mesmo'))) return null;
+  if (!panelId) return GAVE_UP;
+  if (hasMarkers(text, read.sources, read.markerSize) && !(await confirmDialog('Ainda há marcadores de conflito', 'O resultado tem linhas como <<<<<<< ou >>>>>>>. Concluir assim mesmo?', 'Concluir assim mesmo'))) return GAVE_UP;
   const request = { panelId, path, id: read.id, text, format: read.format, solutions: solutions.filter((s) => !hasMarkers(s.text, read.sources, read.markerSize) && [s.ours, s.base, s.theirs, s.text].every((t) => t.length <= REMEMBER_MAX)).slice(0, 1000) };
   try {
     let r = await api.invoke('git:mergeSave', request);
     if (!r.ok && r.reason === 'encoding') {
-      if (!(await confirmDialog('Mudar a codificação do arquivo', `${r.message} Gravar o arquivo inteiro em UTF-8?`, 'Gravar em UTF-8'))) return null;
+      if (!(await confirmDialog('Mudar a codificação do arquivo', `${r.message} Gravar o arquivo inteiro em UTF-8?`, 'Gravar em UTF-8'))) return GAVE_UP;
       r = await api.invoke('git:mergeSave', { ...request, format: { ...read.format, encoding: 'utf-8' } });
     }
-    if (!r.ok) return { stale: r.reason === 'stale', message: r.message };
+    if (!r.ok) return { saved: false, problem: { stale: r.reason === 'stale', message: r.message } };
     logCommand(key, { ok: true, command: r.command, output: `${path} gravado com o resultado do editor de conflitos.`, exitCode: 0 });
     await dropMerge(key, path);
     await closeMerge(key, path);
     await refreshGit(key);
-    return null;
+    return { saved: true, problem: null };
   } catch (err) {
-    return { stale: false, message: errorText(err) };
+    return { saved: false, problem: { stale: false, message: errorText(err) } };
   }
 }

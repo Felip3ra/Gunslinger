@@ -100,7 +100,7 @@ function useItems(): PaletteItem[] {
       detail: '',
       shortcut: null,
       disabled: unavailableReason('git.openPanel', tab?.kind),
-      run: () => void openGitForActive(true),
+      run: () => void openGitForActive('tab'),
     });
     items.push({
       id: 'action:git-clone',

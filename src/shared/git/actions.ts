@@ -1,6 +1,7 @@
 import type { ShellType } from '../model';
 import type { IgnoreRule } from './ignore';
 import { SEQUENCE_EDITOR, type RewriteGroup } from './rewrite';
+import { parseTyped } from './typed';
 import type { GitCommit, GitOngoing, GitUndo } from './types';
 
 /** Branch usada numa junção. */
@@ -70,7 +71,9 @@ export type GitAction =
   | { type: 'bisectMark'; as: 'good' | 'bad' | 'skip'; hash: string }
   | { type: 'bisectReset' }
   /** Arquivos novos e ignorados. */
-  | { type: 'clean'; paths: string[] };
+  | { type: 'clean'; paths: string[] }
+  /** Digitado pela pessoa. `confirmed`: ela viu o que se perde. */
+  | { type: 'typed'; text: string; confirmed: boolean };
 
 export type GitHunkAction = Extract<GitAction, { diffId: string }>;
 export const isHunkAction = (action: GitAction): action is GitHunkAction => 'diffId' in action;
@@ -97,6 +100,8 @@ export interface GitPreview {
   insert?: string;
   /** Excluir branch ou tag: commits que não ficariam em nenhuma outra. */
   lost?: number;
+  /** Comando digitado: o que se perde. */
+  risk?: string;
   /** Commits que seriam refeitos ou deixariam a branch já estão em algum remoto. */
   pushed?: boolean;
   /** Merge e rebase: commits só da branch que muda e só da outra. */
@@ -299,6 +304,11 @@ export function planAction(action: GitAction, branch: string | null, stash = 'st
       return plain(['bisect', action.as, action.hash]);
     case 'bisectReset':
       return plain(['bisect', 'reset']);
+    case 'typed': {
+      const typed = parseTyped(action.text);
+      if (!typed.ok) throw new Error(typed.problem);
+      return plain(typed.command.args, typed.command.kind);
+    }
     case 'clean':
       // Só no WSL, que não tem Lixeira.
       return { args: ['--literal-pathspecs', 'clean', '-f', '-d', '-x', '-q', '--', ...action.paths], display: ['clean', '-f', '-d', '-x', '--', ...action.paths], kind: 'local' };
@@ -306,9 +316,11 @@ export function planAction(action: GitAction, branch: string | null, stash = 'st
 }
 
 /** Esconde usuário e senha de endereços (`https://user:token@servidor`). */
-export const maskCredentials = (text: string): string => text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@'"]+@/gi, '$1***@');
+// O limite no começo mantém o tempo linear num texto longo sem espaços.
+export const maskCredentials = (text: string): string => text.replace(/([a-z][a-z0-9+.-]{0,20}:\/\/)[^\s/@'"]+@/gi, '$1***@');
 
-const SAFE = /^[\w@%+=:,./-]+$/;
+/** `~` só é especial no começo (a pasta do usuário). */
+const SAFE = /^[\w@%+=:,./-][\w@%+=:,./~-]*$/;
 
 function quote(arg: string, shell: ShellType | null): string {
   if (SAFE.test(arg)) return arg;

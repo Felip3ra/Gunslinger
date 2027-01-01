@@ -12,5 +12,7 @@ export function registerReleaseHandlers(ipc: IpcRegistry, { release }: { release
   ipc.handle('release:stop', ({ cwd }) => release.stop(cwd));
   ipc.handle('release:cancel', ({ cwd, seen, merge }) => release.cancel(cwd, seen, merge));
   ipc.handle('release:finish', ({ cwd, removeFolder }) => release.finish(cwd, removeFolder));
+  ipc.handle('release:page', ({ cwd }) => release.page(cwd));
+  ipc.handle('release:publish', ({ cwd, ...options }) => release.publish(cwd, options));
   ipc.handle('release:saveNotes', ({ cwd, version, text }) => release.saveNotes(cwd, version, text));
 }

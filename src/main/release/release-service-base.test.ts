@@ -87,6 +87,21 @@ describe('branch escolhida para a release', () => {
     expect(await t.states()).toEqual(['branch:done', 'merge:done', 'version:done', 'tag:done']);
   });
 
+  it('a página no GitHub só depois de enviar a tag', async () => {
+    const page = { title: 'Loja 1.4.1', draft: true, prerelease: false };
+    await t.start(null, {}, develop, 'main');
+    expect((await t.service.publish(repo.dir, page)).ok).toBe(false);
+    expect(t.pulls.published).toEqual([]);
+  });
+
+  it('a página no GitHub leva a tag enviada e as notas', async () => {
+    const page = { title: 'Loja 1.4.1', draft: true, prerelease: false };
+    t.addRemote();
+    await t.start(null, { remote: 'origin' }, develop, 'main');
+    expect((await t.service.publish(repo.dir, page)).ok).toBe(true);
+    expect(t.pulls.published).toEqual([{ ...page, tag: 'v1.4.1', body: (await t.run()).notes }]);
+  });
+
   it('só a tag não precisa de pasta', async () => {
     const { check } = await t.start(null, { files: [] }, null, 'main');
     expect(check.path).toBe(repo.dir);

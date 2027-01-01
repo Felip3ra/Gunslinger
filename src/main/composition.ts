@@ -39,6 +39,10 @@ import { MergeMemory } from './git/merge-memory';
 import { GitService } from './git/git-service';
 import { GitSetup } from './git/git-setup';
 import { PullService } from './pulls/pull-service';
+import { registerRepoHandlers } from './ipc/handlers/repos';
+import { RecentRepos } from './session/recent-repos';
+import { registerFileHandlers } from './ipc/handlers/files';
+import { FileService } from './files/file-service';
 import { registerPullHandlers } from './ipc/handlers/pulls';
 import { registerGitHandlers } from './ipc/handlers/git';
 import { registerReleaseHandlers } from './ipc/handlers/release';
@@ -113,6 +117,7 @@ export interface AppServices {
   tunnels: Pick<TunnelService, 'activeSummary'>;
   sftp: Pick<SftpService, 'busy' | 'dispose'>;
   git: Pick<GitService, 'busyCount'> & Pick<GitMerge, 'unsavedMerges'>;
+  files: Pick<FileService, 'unsaved'>;
   /** Libera observadores e recursos antes de sair. */
   dispose(): void;
   /** Encerra os testes em execução (senão `dotnet test`/`npm test` ficariam órfãos). */
@@ -208,7 +213,8 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
     if (channel === 'status:changed') completion.invalidate();
     send(channel, payload);
   };
-  const status = new StatusService({ platform, env, send: sendStatus, projects: () => config.snapshot().projects, git, watcher: repoWatcher });
+  const recentRepos = new RecentRepos({ read: () => config.getState().recentRepos, write: (paths) => config.patchState({ recentRepos: paths }), git });
+  const status = new StatusService({ platform, env, send: sendStatus, projects: () => config.snapshot().projects, git, watcher: repoWatcher, onRepo: (root) => recentRepos.add(root) });
   pty.onSessionEvent((info, event) => status.onSessionEvent(info, event));
   const editor = new EditorService(platform, electronDesktop, () => env.current().env, () => config.snapshot().settings.editor);
   const notifier = new LongCommandNotifier(
@@ -339,7 +345,7 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
   });
   await sftp.start();
   registerSftpHandlers(ipc, { sftp });
-  const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onChanged: (panelId) => send('git:changed', { panelId }), autoFetchMinutes: () => config.snapshot().settings.git.autoFetchMinutes, onFetched: (panelId, result) => send('git:fetched', { panelId, result }) });
+  const gitPanels = new GitService({ git: gitRunner, watcher: repoWatcher, desktop: electronDesktop, onOpen: (root) => recentRepos.add(root), onChanged: (panelId) => send('git:changed', { panelId }), autoFetchMinutes: () => config.snapshot().settings.git.autoFetchMinutes, onFetched: (panelId, result) => send('git:fetched', { panelId, result }) });
   const autoFetch = setInterval(() => void gitPanels.autoFetch(), AUTO_FETCH_CHECK_MS);
   const gitSetup = new GitSetup(gitRunner, (line) => send('git:cloneProgress', { line }));
   const mergeDrafts = new MergeDrafts(join(config.dir, 'merge-drafts'));
@@ -349,6 +355,9 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
   const gitMerge = new GitMerge(gitRunner, (panelId) => gitPanels.location(panelId), (key, work) => gitPanels.exclusive(key, work), mergeDrafts, mergeMemory);
   registerGitHandlers(ipc, { git: gitPanels, merge: gitMerge, setup: gitSetup, inquiry: new GitInquiry(gitRunner, (panelId) => gitPanels.location(panelId)) });
   const pulls = new PullService(gitRunner, platform, () => env.current().env);
+  const files = new FileService();
+  registerRepoHandlers(ipc, { repos: recentRepos });
+  registerFileHandlers(ipc, { files, dialogs });
   registerPullHandlers(ipc, { pulls, rootOf: (panelId) => gitPanels.location(panelId).toplevel });
   const releases = new ReleaseService({
     git: gitRunner,
@@ -389,6 +398,7 @@ export async function compose(getWindow: () => BrowserWindow | null, log: LogSer
     tunnels,
     sftp,
     git: { busyCount: () => gitPanels.busyCount() + gitSetup.busyCount() + releases.busyCount(), unsavedMerges: () => gitMerge.unsavedMerges() },
+    files,
     cancelTests: () => runner.cancelAll(),
     attachWindow: (win, quitFn) => {
       quit = quitFn;

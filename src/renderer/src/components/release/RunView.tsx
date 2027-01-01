@@ -6,6 +6,7 @@ import { titleProblem } from '@shared/pulls/draft';
 import { copyText } from '../../git';
 import { openPage } from '../../pulls';
 import { useStore } from '../../store';
+import { Publish } from './Publish';
 import { PullFields } from './PullFields';
 import { cancelRelease, finishRelease, openFolderTerminal, resolveConflict, resumeRelease, saveNotes, sendAsPull, stopRelease } from '../../release';
 
@@ -21,6 +22,7 @@ const STATES: Record<ReleaseStepState, [JSX.Element, string]> = {
 
 export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): JSX.Element {
   const [remove, setRemove] = useState(true);
+  const cwd = useStore((s) => s.release!.cwd);
   const branches = useStore((s) => s.release?.view?.remoteBranches[run.remote ?? '']) ?? [];
   const [draft, setDraft] = useState<ReleasePullDraft | null>(null);
   const asPull = draft && pullOf(draft, { version: run.version, notes: run.notes, branches, branch: run.branch });
@@ -100,6 +102,7 @@ export function RunView({ run, busy }: { run: ReleaseRunView; busy: boolean }): 
           <p>
             <strong>{run.target === 'prepare' ? `A versão ${run.version} está pronta em ${run.branch}.` : `A tag ${run.tag} foi criada${pushed ? ` e enviada para ${run.remote}` : ', só neste computador'}.`}</strong>
           </p>
+          {pushed && <Publish cwd={cwd} run={run} />}
           {run.adjusted.length > 0 && (
             <p className="git-warning">
               <TriangleAlert className="inline-icon" /> O ajuste feito nos conflitos existe só em {run.branch}: {run.adjusted.map((a) => a.replace('Copiar ', '')).join(', ')}. Confira se a sua branch também precisa dele.

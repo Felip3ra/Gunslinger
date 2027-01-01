@@ -7,6 +7,7 @@ import type { SshTarget } from '@shared/ssh';
 import { askDialog, confirmDialog, groupOf, profileOf, useStore, type Tab, type TabGroup } from './store';
 import { confirmCloseSftp, connectSftp, disposeSftp } from './sftp';
 import { confirmCloseGit, connectGit, disposeGit } from './git';
+import { confirmCloseFile, disposeFile, loadFile } from './files';
 import { newGitPanel } from './store/git-slice';
 import { newSftpPanel } from './store/sftp-slice';
 import { terminals, type CommandEvent } from './terminal/terminal-registry';
@@ -196,6 +197,7 @@ function disposeTab(key: string): void {
   terminals.dispose(key);
   disposeSftp(key);
   disposeGit(key);
+  disposeFile(key);
   store.removeTab(key);
   store.removePaneFromGroups(key);
   const after = useStore.getState();
@@ -223,6 +225,7 @@ export async function closeTab(key: string): Promise<void> {
   if (!tab) return;
   if (tab.kind === 'sftp' && !(await confirmCloseSftp(key))) return;
   if (tab.kind === 'git' && !(await confirmCloseGit(key))) return;
+  if (tab.kind === 'file' && !(await confirmCloseFile(key))) return;
   if (tab.sessionId && tab.status === 'running') {
     const busy = await api.invoke('pty:isBusy', { sessionId: tab.sessionId }).catch(() => false);
     if (busy) {
@@ -265,7 +268,7 @@ export async function restartTab(key: string): Promise<void> {
   if (!tab) return;
   if (tab.kind === 'sftp') return connectSftp(key);
   if (tab.kind === 'git') return connectGit(key);
-  if (tab.kind === 'merge') return;
+  if (tab.kind === 'merge' || tab.kind === 'file' || tab.kind === 'home') return;
   if (tab.kind === 'ssh') {
     // "Reconectar"/"Tentar de novo": sessão nova para o mesmo destino.
     if (tab.sessionId) {
@@ -316,6 +319,15 @@ export function cyclePane(delta: 1 | -1): void {
   if (group && activeKey) activate(nextPane(group.root, activeKey, delta));
 }
 
+/** Mostra só o painel (o ativo, sem `key`) na aba inteira, ou volta a mostrar todos. */
+export function toggleZoom(key = useStore.getState().activeKey): void {
+  const s = useStore.getState();
+  const group = groupOf(s.groups, key);
+  if (!group || !key || group.root.type !== 'split') return;
+  s.activate(key);
+  s.setZoomed(group.id, !group.zoomed);
+}
+
 /** Divide o painel ativo; o novo herda perfil, pasta e projeto. */
 export async function splitActive(direction: SplitDirection): Promise<void> {
   const s = useStore.getState();
@@ -326,7 +338,7 @@ export async function splitActive(direction: SplitDirection): Promise<void> {
     await openSshTab(tab.sshTarget, { splitFrom: { target: tab.key, direction } });
     return;
   }
-  if (tab.kind === 'git' || tab.kind === 'merge') {
+  if (tab.kind === 'git' || tab.kind === 'merge' || tab.kind === 'file' || tab.kind === 'home') {
     await openTab({ ...(tab.cwd ? { cwd: tab.cwd } : {}), splitFrom: { target: tab.key, direction } });
     return;
   }
@@ -408,6 +420,8 @@ export function profileName(tab: Tab): string {
   if (tab.kind === 'sftp') return `SFTP: ${tab.sshLabel ?? 'servidor'}`;
   if (tab.kind === 'git') return `Git: ${useStore.getState().gitPanels[tab.key]?.name || (tab.cwd ?? '')}`;
   if (tab.merge) return `Conflito: ${tab.merge.path.split('/').at(-1)}`;
+  if (tab.kind === 'home') return 'Início';
+  if (tab.kind === 'file') return useStore.getState().openFiles[tab.key]?.path.split(/[\\/]/).at(-1) ?? 'Arquivo';
   return profileOf(useStore.getState(), tab.profileId)?.name ?? tab.profileId;
 }
 
@@ -618,23 +632,95 @@ export function openMergeTab(panel: string, path: string): void {
   store.addGroup(key, panel);
 }
 
+/** Arquivo do computador numa aba do app, ao lado da atual. Se já estiver aberto, vai para ele. */
+export function openFileTab(path: string, line?: number, column?: number): void {
+  const store = useStore.getState();
+  const goto = line ? { line, column: column ?? 1 } : null;
+  const same = (p: string): string => p.replace(/\\/g, '/').toLowerCase();
+  const open = Object.entries(store.openFiles).find(([, f]) => same(f.path) === same(path))?.[0];
+  if (open) {
+    if (goto) store.updateFile(open, { goto });
+    if (store.openFiles[open]!.problem) void loadFile(open);
+    return store.activate(open);
+  }
+  const key = `tab-${++tabCounter}`;
+  useStore.setState((s) => ({ openFiles: { ...s.openFiles, [key]: { path, id: null, format: null, problem: null, dirty: false, saving: false, outdated: false, failure: null, round: 0, goto } } }));
+  store.addTab({
+    key,
+    sessionId: null,
+    kind: 'file',
+    profileId: '',
+    sshTarget: null,
+    sshLabel: null,
+    projectId: null,
+    shellTitle: null,
+    cwd: path.replace(/[\\/][^\\/]*$/, '') || '/',
+    envGeneration: store.envGeneration,
+    status: 'running',
+    exitCode: null,
+    error: null,
+    commandRunning: false,
+    elevated: false,
+    envProfileId: null,
+    startedAt: Date.now(),
+    nodeVersion: null,
+  });
+  store.addGroup(key, store.activeKey ?? undefined);
+  void loadFile(key);
+}
+
+/** Tela inicial numa aba; só há uma. */
+export function openHome(): void {
+  const store = useStore.getState();
+  const open = store.tabs.find((t) => t.kind === 'home');
+  if (open) return store.activate(open.key);
+  const key = `tab-${++tabCounter}`;
+  store.addTab({
+    key,
+    sessionId: null,
+    kind: 'home',
+    profileId: '',
+    sshTarget: null,
+    sshLabel: null,
+    projectId: null,
+    shellTitle: null,
+    cwd: null,
+    envGeneration: store.envGeneration,
+    status: 'running',
+    exitCode: null,
+    error: null,
+    commandRunning: false,
+    elevated: false,
+    envProfileId: null,
+    startedAt: Date.now(),
+    nodeVersion: null,
+  });
+  store.addGroup(key);
+}
+
 /** Fecha a aba do conflito e volta ao painel Git. */
 export async function closeMergeTab(panel: string, path: string): Promise<void> {
   const tab = useStore.getState().tabs.find((t) => t.merge?.panel === panel && t.merge.path === path);
   if (tab) await closeTab(tab.key);
 }
 
-/** Painel Git da pasta da aba ativa. Se já houver um desse repositório ao lado, vai para ele. */
-export async function openGitForActive(newTab = false): Promise<void> {
+/**
+ * Painel Git da pasta da aba ativa, onde a configuração manda ou em `where` (`other`: no outro lugar).
+ * Se já houver um desse repositório ali, vai para ele.
+ */
+export async function openGitForActive(where?: 'split' | 'tab' | 'other'): Promise<void> {
   const s = useStore.getState();
   const tab = s.tabs.find((t) => t.key === s.activeKey);
   if (tab?.kind !== 'local') return s.pushNotice('info', 'O painel Git abre a partir de um terminal local.');
   if (!tab.cwd) return s.pushNotice('info', 'A pasta desta aba não é conhecida, então não dá para achar o repositório.');
   const group = groupOf(s.groups, tab.key);
   const normal = (path: string): string => `${path.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase()}/`;
-  const open = group && panesOf(group.root).find((key) => s.gitPanels[key]?.panelId && normal(tab.cwd!) === normal(s.gitPanels[key]!.root));
-  if (open && !newTab) return s.activate(open);
-  await openGitTab(tab.cwd, newTab ? {} : { splitFrom: { target: tab.key, direction: 'row' } });
+  const usual = s.config?.settings.git.openIn ?? 'split';
+  const place = where === 'other' ? (usual === 'tab' ? 'split' : 'tab') : (where ?? usual);
+  const nearby = place === 'tab' ? s.groups.filter((g) => g.root.type === 'pane') : group ? [group] : [];
+  const open = nearby.flatMap((g) => panesOf(g.root)).find((key) => s.gitPanels[key]?.panelId && normal(tab.cwd!) === normal(s.gitPanels[key]!.root));
+  if (open) return s.activate(open);
+  await openGitTab(tab.cwd, place === 'tab' ? {} : { splitFrom: { target: tab.key, direction: 'row' } });
 }
 
 /** Conecta (ou reconecta) a aba SSH: sempre uma sessão nova, no mesmo painel. */

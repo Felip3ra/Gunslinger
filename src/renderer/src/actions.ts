@@ -4,7 +4,7 @@ import { toggleBroadcast } from './broadcast';
 import { eventToAccelerator } from './keyboard';
 import { activeTab, hasModalOpen, useStore, type Tab } from './store';
 import { openRelease } from './release';
-import { closeTab, cyclePane, cycleTab, openGitForActive, openSftpForActive, openTab, splitActive } from './tabs';
+import { closeTab, cyclePane, cycleTab, openFileTab, openGitForActive, openHome, openSftpForActive, openTab, splitActive, toggleZoom } from './tabs';
 import { autocomplete } from './terminal/autocomplete';
 import { terminals } from './terminal/terminal-registry';
 import { newHost } from './store/hosts-slice';
@@ -115,6 +115,16 @@ export const actions: Record<ActionId, Action> = {
   'pane.focusNext': { id: 'pane.focusNext', title: 'Próximo painel', run: () => cyclePane(1) },
   'pane.focusPrev': { id: 'pane.focusPrev', title: 'Painel anterior', run: () => cyclePane(-1) },
   'pane.broadcastToggle': { id: 'pane.broadcastToggle', title: 'Transmitir para todos os painéis (liga/desliga)', run: () => toggleBroadcast() },
+  'pane.zoom': { id: 'pane.zoom', title: 'Ampliar o painel ativo (liga/desliga)', run: () => toggleZoom() },
+  'file.open': {
+    id: 'file.open',
+    title: 'Abrir arquivo…',
+    run: async () => {
+      const path = await api.invoke('files:pick');
+      if (path) openFileTab(path);
+    },
+  },
+  'home.open': { id: 'home.open', title: 'Repositórios recentes', run: () => openHome() },
   'git.openPanel': { id: 'git.openPanel', title: 'Painel Git do repositório atual', run: () => void openGitForActive() },
   'release.new': { id: 'release.new', title: 'Nova release do repositório atual', run: () => void openRelease() },
   'workspace.save': {
@@ -194,7 +204,7 @@ export function unavailableReason(id: ActionId, kind: Tab['kind'] | undefined, c
   if (id === 'pane.broadcastToggle' && !canBroadcast) return 'Divida a aba em dois ou mais terminais';
   if (id === 'git.openPanel' && kind !== 'local') return 'Só em terminais locais';
   if (id === 'release.new' && kind !== 'local' && kind !== 'git') return 'Só em terminais locais e no painel Git';
-  return id.startsWith('terminal.') && (kind === 'sftp' || kind === 'git' || kind === 'merge') ? 'Só em painéis de terminal' : null;
+  return id.startsWith('terminal.') && (kind === 'sftp' || kind === 'git' || kind === 'merge' || kind === 'file' || kind === 'home') ? 'Só em painéis de terminal' : null;
 }
 
 /** Ação associada ao atalho do evento, segundo os keybindings atuais. */

@@ -33,8 +33,17 @@ Requisitos de desenvolvimento: Node.js 22.12+, npm e, para recompilar `@vscode/w
 | Sugestões para o que está digitado | Ctrl+Space |
 | Transmitir a digitação para todos os painéis | Ctrl+Shift+I |
 | Painel Git do repositório atual | Ctrl+Shift+G |
+| Ampliar o painel ativo / voltar | Alt+Shift+Enter |
 
-Ctrl+W fecha o painel ativo (a aba fecha junto com o último painel); as divisórias entre painéis podem ser arrastadas. A seta ao lado do + abre uma aba com qualquer perfil. Ctrl+clique abre URLs no navegador e caminhos como `Program.cs(42,13)` ou `src/App.tsx:10:5` no editor.
+Ctrl+W fecha o painel ativo (a aba fecha junto com o último painel); as divisórias entre painéis podem ser arrastadas. A seta ao lado do + abre uma aba com qualquer perfil. Ctrl+clique abre URLs no navegador e caminhos como `Program.cs(42,13)` ou `src/App.tsx:10:5` numa aba do app, já na linha.
+
+## Repositórios recentes
+
+O botão da casa, à esquerda das abas, mostra os repositórios por onde você passou, com a branch e se há alterações sem commit. Um clique abre a pasta com terminal e painel Git. Em **Configurações > Terminal e editor** você escolhe se o app começa pela última sessão, por essa tela ou por um terminal.
+
+## Arquivos
+
+Arquivos de texto abrem numa aba, com cores, busca e substituição (Ctrl+F) e salvar (Ctrl+S): por um caminho no terminal, pelo painel Git (duplo clique no arquivo ou **Abrir** no diff) ou por **Abrir arquivo…** na paleta. Codificação e fim de linha são mantidos, e o app avisa se outro programa mudou o arquivo. **Abrir no seu editor** leva à mesma linha no VS Code ou no editor que você configurou; quem prefere sempre ele pode mudar em **Configurações > Terminal e editor**.
 
 > **Atenção, usuários de Bash/WSL:** Ctrl+W, Ctrl+T, Ctrl+P, Ctrl+F e Ctrl+B também são atalhos do readline (apagar palavra, trocar letras, histórico, mover o cursor). Por padrão o Gunslinger os usa para as ações acima. Para devolvê-los ao shell, troque-os em **Configurações → Atalhos** (por exemplo, Ctrl+Shift+W). A tela avisa quando uma combinação conflita com o readline.
 
@@ -44,7 +53,7 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 
 ## Painel Git
 
-**Ctrl+Shift+G**, ou um clique na branch da barra de status, abre o repositório ao lado do terminal (Ctrl+clique: numa aba nova). Precisa do Git 2.25 ou mais novo.
+**Ctrl+Shift+G**, ou um clique na branch da barra de status, abre o repositório ao lado do terminal ou numa aba própria, como você escolher em **Configurações > Git** (Ctrl+clique faz o contrário). Precisa do Git 2.25 ou mais novo.
 
 - **Grafo:** commits de todas as branches, com as alterações locais no topo. Um clique só mostra: mensagem, arquivos e diff. Duplo clique na etiqueta de uma branch troca para ela; o botão direito (ou Enter) cria uma branch ou tag naquele commit, leva a branch atual até ele, reverte ou copia para a branch atual. Ctrl+clique e Shift+clique marcam vários commits.
 - **Alterações locais:** prepare arquivos pelos botões, com Espaço ou arrastando entre os grupos, escreva a mensagem e faça o commit (Ctrl+Enter). Os hooks sempre rodam. Cada trecho do diff também pode ser preparado (**+ trecho**) ou descartado (seta de desfazer) sozinho. **Corrigir o último** refaz o último commit com outra mensagem ou com o que faltou, e avisa se ele já estiver no remoto. Descartar pede confirmação; arquivos novos vão para a Lixeira.
@@ -53,10 +62,11 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 - **Ajuda no commit:** tipo (`feat`, `fix`…), coautor e modelos de mensagem, que ficam em **Configurações > Git**. Um arquivo novo pode ir para o `.gitignore` sozinho, pela extensão ou pela pasta.
 - **Comparar branches:** em **Mais** ou no botão direito de uma branch. Mostra os arquivos diferentes e os commits que só existem de cada lado.
 - **Pull requests:** em **Mais**, lista os abertos do GitHub ou do Azure DevOps, com a revisão e os testes, e abre um novo (também pelo botão direito da branch). Usa o [GitHub CLI](https://cli.github.com) (`gh`) ou o [Azure CLI](https://learn.microsoft.com/cli/azure) (`az`, com a extensão `azure-devops`), já conectado à sua conta. Aprovar e juntar continuam na página do serviço.
+- **Testes do GitHub:** em **Mais**, mostra as execuções da branch, acompanha a que está rodando, abre o log do que falhou e roda de novo. Usa o `gh`.
 - **Branches, tags e remotos:** o primeiro botão da barra mostra a lista. O botão direito renomeia, exclui, cria e envia tags; em **Remotos** você adiciona, renomeia, muda o endereço ou remove. Antes de excluir, o painel diz quantos commits só existem ali.
 - **Nome dos comandos:** os menus e as confirmações mostram, ao lado de cada opção, o comando do Git que ela usa (`reset --mixed`, `rebase -i`, `cherry-pick`…).
 - **Juntar branches:** arraste a etiqueta de uma branch sobre outra (ou use **Juntar com…** no botão direito). Soltar só abre a confirmação, com merge e rebase, qual branch muda e o desenho do antes e depois. Se for dar conflito, ela já diz em quais arquivos, sem mexer em nada (Git 2.38 ou mais novo); o Pull com os dois lados diferentes e a Nova release também avisam.
-- **Conflitos:** o painel mostra a operação, os arquivos que faltam e de quem é cada lado, pelo nome da branch ou do commit. **Resolver** abre os dois lados e o resultado: em cada conflito, aceite um lado, o outro ou os dois, ignore ou edite à mão. F8 e Shift+F8 vão ao próximo e ao anterior, e o arquivo só muda em **Concluir**. **Mostrar antes** traz o texto original, e **Refazer…** devolve o conflito de um arquivo já resolvido enquanto a operação está aberta. O que você não concluiu fica guardado na pasta de dados do app (com o texto do arquivo) e volta quando você reabrir. Também dá para ficar com um lado inteiro, editar no seu editor ou marcar como resolvido; depois, **Continuar**, **Pular** ou **Abortar**.
+- **Conflitos:** o painel mostra a operação, os arquivos que faltam e de quem é cada lado, pelo nome da branch ou do commit. **Resolver** abre os dois lados e o resultado: em cada conflito, aceite um lado, o outro ou os dois, ignore ou edite à mão. F8 e Shift+F8 vão ao próximo e ao anterior, e o arquivo só muda em **Concluir**; havendo outro arquivo em conflito, dá para concluir e ir direto a ele. **Mostrar antes** traz o texto original, e **Refazer…** devolve o conflito de um arquivo já resolvido enquanto a operação está aberta. O que você não concluiu fica guardado na pasta de dados do app (com o texto do arquivo) e volta quando você reabrir. Também dá para ficar com um lado inteiro, editar no seu editor ou marcar como resolvido; depois, **Continuar**, **Pular** ou **Abortar**.
 - **Atalhos nos conflitos:** marque vários arquivos para ficar com o mesmo lado de uma vez (bom para arquivos gerados, como o `package-lock.json`). No editor, um botão resolve os conflitos em que um dos lados só mudou espaços, e outro repete o que você escolheu quando o mesmo conflito apareceu antes. Nada é aplicado sozinho: o resultado aparece para conferir, dá para desfazer, e o arquivo só muda em **Concluir**. As soluções ficam na pasta de dados do app, com o texto dos trechos, por até 90 dias.
 - **Reorganizar commits** (rebase interativo): botão direito num commit, **Reorganizar daqui até…**. Cada commit é um cartão: arraste para entre outros dois para mudar a ordem, ou sobre outro para juntar; mude a mensagem ou remova. O resultado aparece ao lado, e nada muda até confirmar. Com merges no meio, use a linha de comando.
 - **Investigar:** pesquisa por mensagem, autor, arquivo ou conteúdo em todas as branches, e o reflog, que mostra commits que saíram das branches e permite recuperá-los com uma branch nova. No diff de um arquivo, **Histórico** segue as renomeações e **Autoria** diz quem escreveu cada linha.
@@ -67,8 +77,8 @@ Enquanto você digita, o app sugere o resto da linha a partir do histórico, dos
 - **Desfazer:** volta a última operação que mudou o histórico (merge, rebase, reset, revert, cópia, correção ou pull), enquanto a branch não mudar de novo e o painel estiver aberto. Não passa por cima de alterações locais, e o que nunca foi commitado e já foi descartado não volta.
 - **Stashes:** **Guardar…** tira as alterações da pasta; elas aparecem no grafo e na lista de branches, onde o botão direito retira, aplica ou exclui.
 - **Remoto:** Pull e Push só acontecem quando você pede. A busca também, a não ser que você ligue a busca automática em **Configurações > Git**: ela só traz as novidades do remoto e avisa. Se as branches divergiram, o painel pergunta entre merge e rebase. Depois de reescrever commits já enviados, o Push oferece forçar: lista o que sai do remoto e não envia nada se alguém tiver enviado algo depois da última busca. Senhas ficam com o gerenciador de credenciais do Git; o painel não pede nem guarda.
+- **Comandos:** digite um comando do Git (`reset --mixed HEAD~1`) e veja a saída ali mesmo. Se ele puder apagar trabalho, o painel diz o que se perde e pergunta antes. O que precisa de editor ou de respostas vai para o terminal, escrito e sem executar.
 - **Linha de comando:** abre um terminal na raiz do repositório para qualquer outro comando do Git, e o grafo acompanha. O botão direito num botão do painel mostra o comando que ele executa e permite só escrevê-lo no prompt.
-- **Registro:** o que o painel executou, com a saída.
 
 Em pastas do WSL e, no Linux, para arquivos salvos por outros programas, ele se atualiza ao voltar para a janela, ao fim de um comando ao lado ou em **Atualizar**.
 
@@ -80,6 +90,8 @@ No painel Git, **Mais > Nova release…** (ou **Nova release do repositório atu
 2. **Versão:** sugerida pelos commits. Pode ser gravada em `package.json`, `package-lock.json`, `.csproj` e `Directory.Build.props`.
 3. **Notas:** arraste, reescreva ou tire itens. Os commits não mudam.
 4. **Conferir:** só preparar, criar a tag (com ou sem envio a um remoto) ou abrir um pull request. As etapas aparecem com os comandos antes de qualquer mudança.
+
+Em **Commits**, a busca acha por mensagem, autor ou hash, e um botão marca os achados. Depois que a tag é enviada ao GitHub, a janela oferece publicar a página da versão com as notas, se quiser como rascunho.
 
 **Branch da release:** começa na que está aberta e pode ser qualquer outra branch local. Escolher outra não troca a sua: se a release precisar mudar arquivos dela (o merge ou o número da versão), isso é feito em uma pasta ao lado da sua, que você remove ao concluir.
 

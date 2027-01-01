@@ -309,3 +309,53 @@ describe('GitService: branches e remoto', () => {
     expect(status.files).toEqual([{ path: 'a.txt', group: 'conflict', type: 'conflict', sides: { ours: true, theirs: true } }]);
   });
 });
+
+describe('GitService: comando digitado', () => {
+  const typed = (text: string, confirmed = false) => run({ type: 'typed', text, confirmed });
+  const risk = async (text: string) => (await service.preview(panelId, { type: 'typed', text, confirmed: false })).risk;
+  beforeEach(() => {
+    write('a.txt', '1\n');
+    commitAll(dir, 'um');
+    write('a.txt', '2\n');
+    commitAll(dir, 'dois');
+  });
+
+  it('executa, mostra a saída e oferece desfazer', async () => {
+    expect(await typed('log --format=%s')).toMatchObject({ ok: true, command: 'git log --format=%s', output: 'dois\num' });
+    const head = git(dir, 'rev-parse', 'HEAD').trim();
+    expect(await typed('git reset --mixed HEAD~1')).toMatchObject({ ok: true });
+    expect(git(dir, 'log', '--format=%s').trim()).toBe('um');
+    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('2\n');
+    expect((await snap()).undo).toMatchObject({ of: 'reset', mode: 'mixed', to: head });
+  });
+  it('não executa sem confirmação o que apaga algo', async () => {
+    write('a.txt', 'mexendo\n');
+    for (const text of ['reset --hard', 'checkout a.txt', 'checkout .', 'restore a.txt']) {
+      expect(await risk(text), text).toBeTruthy();
+      expect(await typed(text), text).toMatchObject({ ok: false, failure: 'invalid' });
+    }
+    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('mexendo\n');
+    expect(await typed('checkout a.txt', true)).toMatchObject({ ok: true });
+    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('2\n');
+  });
+  it('trocar de branch com checkout não pede confirmação', async () => {
+    git(dir, 'branch', 'pix');
+    expect(await risk('checkout pix')).toBeUndefined();
+    expect(await typed('checkout pix')).toMatchObject({ ok: true });
+  });
+  it('recusa o que é do terminal e devolve o erro do Git', async () => {
+    expect(await typed('rebase -i HEAD~1')).toMatchObject({ ok: false, failure: 'invalid' });
+    expect(await typed('status & echo oi')).toMatchObject({ ok: false, failure: 'invalid' });
+    expect(await typed('show nao-existe')).toMatchObject({ ok: false, failure: 'git', output: expect.stringContaining('nao-existe') });
+  });
+  it('corta uma saída grande demais', async () => {
+    write('grande.txt', 'x'.repeat(300_000));
+    commitAll(dir, 'grande');
+    const r = await typed('show HEAD:grande.txt');
+    expect(r).toMatchObject({ ok: true });
+    expect(r.output.length).toBeLessThan(201_000);
+    write('enorme.txt', 'x'.repeat(17 * 1024 * 1024));
+    commitAll(dir, 'enorme');
+    expect(await typed('show HEAD:enorme.txt')).toMatchObject({ ok: true, output: expect.stringContaining('cortado aqui') });
+  });
+});

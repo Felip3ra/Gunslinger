@@ -2,9 +2,10 @@ import { join } from 'node:path';
 import { expect } from 'vitest';
 import type { GitSource } from '@shared/git/actions';
 import { newDraft } from '@shared/release/selection';
-import type { ReleaseCheck, ReleaseCommit, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseView } from '@shared/release/types';
+import type { ReleaseCheck, ReleaseCommit, ReleasePageResult, ReleaseRequest, ReleaseResult, ReleaseRunView, ReleaseView } from '@shared/release/types';
 import type { Pull, PullRequest } from '@shared/pulls/types';
 import { TestRepo } from '../git/test-repo';
+import type { NewRelease } from '../pulls/host';
 import { ReleaseService } from './release-service';
 import { ReleaseStore } from './release-store';
 
@@ -24,6 +25,14 @@ export class FakePulls {
   }
   async unavailable(): Promise<string | null> {
     return this.down;
+  }
+  published: NewRelease[] = [];
+  async releasePage(): Promise<ReleasePageResult> {
+    return { ok: true, page: this.published[0] ? { url: 'https://github.com/ana/loja/releases/tag/x', draft: this.published[0].draft } : null };
+  }
+  async publishRelease(_root: string, _remote: string, release: NewRelease): Promise<ReleasePageResult> {
+    this.published.push(release);
+    return this.releasePage();
   }
 }
 

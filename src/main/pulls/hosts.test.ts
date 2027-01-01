@@ -70,3 +70,23 @@ describe('Azure DevOps', () => {
     expect(await problem('ERROR: TF401398: não pode')).toMatchObject({ problem: 'error', message: 'ERROR: TF401398: não pode' });
   });
 });
+
+describe('execuções e releases do GitHub', () => {
+  it('publica só uma tag que já está lá, com as notas pela entrada', async () => {
+    const { tool, calls } = fake({ stdout: 'https://github.com/ana/loja/releases/tag/v1.5.0-rc.1\n' });
+    const release = { tag: 'v1.5.0-rc.1', title: '1.5', body: '- 100% de "frete"', draft: true, prerelease: true };
+    expect(await githubHost(tool).releases!.create(github, release)).toEqual({ url: 'https://github.com/ana/loja/releases/tag/v1.5.0-rc.1' });
+    expect(calls[0]).toEqual({ args: ['release', 'create', 'v1.5.0-rc.1', '--verify-tag', '--title', '1.5', '--notes-file', '-', '--draft', '--prerelease', '--repo', 'github.com/ana/loja'], input: release.body });
+  });
+  it('sem release para a tag, e log que não existe mais', async () => {
+    expect(await githubHost(fake({ exitCode: 1, stderr: 'release not found' }).tool).releases!.find(github, 'v1')).toBeNull();
+    expect(await githubHost(fake({ stdout: '{"url":"https://github.com/ana/loja/releases/tag/v1","isDraft":true}' }).tool).releases!.find(github, 'v1')).toEqual({ url: 'https://github.com/ana/loja/releases/tag/v1', draft: true });
+    expect(await githubHost(fake({ exitCode: 1, stderr: 'log not found: 9' }).tool).runs!.log(github, 9).catch((e: unknown) => e)).toMatchObject({ message: expect.stringContaining('não tem o log') });
+  });
+  it('roda de novo tudo ou só o que falhou', async () => {
+    const { tool, calls } = fake({});
+    await githubHost(tool).runs!.rerun(github, 7, true);
+    await githubHost(tool).runs!.rerun(github, 7, false);
+    expect(calls.map((c) => c.args.slice(0, 4))).toEqual([['run', 'rerun', '7', '--failed'], ['run', 'rerun', '7', '--repo']]);
+  });
+});

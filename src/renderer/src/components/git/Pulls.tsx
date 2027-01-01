@@ -19,7 +19,7 @@ const CHECKS: Record<CheckState, [JSX.Element, string]> = {
 };
 const REVIEWS = { approved: 'aprovado', changes: 'mudanças pedidas', waiting: 'esperando revisão' };
 
-function CheckIcon({ state, title }: { state: CheckState; title?: string }): JSX.Element {
+export function CheckIcon({ state, title }: { state: CheckState; title?: string }): JSX.Element {
   const label = title ?? CHECKS[state][1];
   return (
     <span className={`pull-check ${state}`} role="img" aria-label={label} title={label}>
@@ -29,7 +29,7 @@ function CheckIcon({ state, title }: { state: CheckState; title?: string }): JSX
 }
 
 /** A ferramenta que falta, o login ou o erro do serviço, com o que rodar para resolver. */
-function Failure({ failure }: { failure: HostFailure | { ok: false; message: string } }): JSX.Element {
+export function Failure({ failure }: { failure: HostFailure | { ok: false; message: string } }): JSX.Element {
   const command = 'command' in failure ? failure.command : null;
   return (
     <div className="git-empty" role="alert" data-testid="pulls-failure">
