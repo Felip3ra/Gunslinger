@@ -539,6 +539,15 @@ test('prints do painel Git, da release e dos conflitos', async () => {
     await expect(page.getByTestId('diff-add').first()).toBeVisible();
     await shot(app, page, 'painel-git');
 
+    await page.getByTestId('git-open-file').click();
+    await expect(page.getByTestId('file-cursor')).toBeVisible();
+    await page.keyboard.press('Control+f');
+    await page.locator('.cm-search [name="search"]').pressSequentially('total');
+    await expect(page.locator('.cm-searchMatch').first()).toBeVisible();
+    await shot(app, page, 'arquivo');
+    await page.keyboard.press('Control+w');
+    await page.getByTestId('tab').filter({ hasText: 'Git' }).click();
+
     await page.getByTestId('git-commit').filter({ hasText: "Merge branch 'feature/cupons'" }).click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Levar main até aqui…' }).click();
     await expect(page.getByTestId('git-choice-text')).toContainText('1 commit deixa a branch');

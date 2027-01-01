@@ -38,11 +38,15 @@
   <li><strong>Guarde o arranjo.</strong> Divida a aba (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd>), deixe cada painel onde você quer e use <strong>Salvar abas como workspace</strong> na paleta. Amanhã, <strong>Abrir workspace</strong> recria tudo.</li>
 </ol>
 
+<h2 id="inicio">Repositórios recentes</h2>
+<p>O botão da casa, à esquerda das abas, lista os repositórios por onde você passou, com a branch e se há alterações sem commit. Um clique abre a pasta com terminal e <a href="#git">painel Git</a>. Dali também dá para abrir outra pasta ou clonar. Tirar um repositório da lista não mexe na pasta dele.</p>
+<p>O app continua começando pela última sessão. Para começar por essa tela, mude <strong>Ao iniciar</strong> em <strong>Configurações → Terminal e editor</strong>.</p>
+
 <h2 id="tela">A tela</h2>
 <table>
   <thead><tr><th>Área</th><th>O que tem</th></tr></thead>
   <tbody>
-    <tr><td>Barra de abas (topo)</td><td>Uma aba por terminal, <strong>+</strong> para nova aba, <strong><svg class="i" role="img" aria-label="Escolher perfil"><use href="#i-menu"/></svg></strong> para escolher o perfil e a engrenagem das configurações à direita.</td></tr>
+    <tr><td>Barra de abas (topo)</td><td>A casa dos <a href="#inicio">repositórios recentes</a>, uma aba por terminal, <strong>+</strong> para nova aba, <strong><svg class="i" role="img" aria-label="Escolher perfil"><use href="#i-menu"/></svg></strong> para escolher o perfil e a engrenagem das configurações à direita.</td></tr>
     <tr><td>Painel lateral (esquerda)</td><td>Filtro, o projeto aberto com seus comandos, a seção <strong>Hosts</strong> (SSH) e os comandos salvos, por categoria. <kbd>Ctrl</kbd>+<kbd>B</kbd> mostra e esconde; arraste a borda direita para mudar a largura.</td></tr>
     <tr><td>Terminal (centro)</td><td>Um ou mais painéis. O painel com foco tem a borda destacada.</td></tr>
     <tr><td>Barra de status (rodapé)</td><td>Shell, projeto, pasta atual, branch do Git e versões do Node e do .NET.</td></tr>
@@ -65,6 +69,7 @@
     <tr><td>Dividir à direita / abaixo</td><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd> / <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>-</kbd></td></tr>
     <tr><td>Próximo / anterior painel</td><td><kbd>Alt</kbd>+<kbd>→</kbd> / <kbd>Alt</kbd>+<kbd>←</kbd></td></tr>
     <tr><td>Painel Git do repositório atual</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td></tr>
+    <tr><td>Ampliar o painel ativo / voltar</td><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd></td></tr>
     <tr><td>Sugestões para o que está digitado</td><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td></tr>
     <tr><td>Digitar em todos os painéis da aba</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd></td></tr>
   </tbody>
@@ -86,6 +91,7 @@
 <ul>
   <li>O <strong>+</strong> abre uma aba com o perfil padrão; o menu <strong><svg class="i" role="img" aria-label="Escolher perfil"><use href="#i-menu"/></svg></strong> ao lado abre qualquer perfil detectado (PowerShell, PowerShell 7, CMD, Git Bash, distribuições do WSL) ou customizado.</li>
   <li>Divida a aba em painéis com os atalhos acima; arraste as divisórias para redimensionar. Ctrl+W fecha o painel ativo, e a aba fecha junto com o último. A aba mostra <strong><svg class="i" role="img" aria-label="Painéis"><use href="#i-paineis"/></svg>2</strong> quando tem dois painéis.</li>
+  <li><strong>Ampliar</strong> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>, ou o botão no canto do painel) mostra só um painel; os outros continuam rodando. O <strong>X</strong> ao lado fecha aquele painel.</li>
   <li>O botão do meio do mouse sobre a aba fecha a aba. Com muitas abas, elas encolhem e a roda do mouse percorre a barra.</li>
   <li>Um ponto amarelo na aba indica alterações não commitadas no repositório daquela pasta.</li>
   <li>Ao fechar o app com comandos rodando, ele pergunta antes e encerra a árvore de processos de cada aba (nada fica órfão).</li>
@@ -137,7 +143,7 @@
 <p>O app sugere o resto da linha a partir do histórico, dos comandos salvos, dos scripts do projeto, das branches do Git e das pastas. A sugestão aparece esmaecida: <kbd>→</kbd> aceita tudo e <kbd>Ctrl</kbd>+<kbd>→</kbd> aceita uma palavra. <kbd>Ctrl</kbd>+<kbd>Space</kbd> abre a lista; <kbd>Enter</kbd> nela só escreve o texto, sem executar. Em <strong>Configurações → Terminal e editor</strong> dá para desligar por shell e escolher as fontes.</p>
 
 <h2 id="git">Painel Git</h2>
-<p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>, ou um clique na branch da barra de status, abre o repositório ao lado do terminal (Ctrl+clique: numa aba nova). Precisa do Git 2.25 ou mais novo.</p>
+<p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>, ou um clique na branch da barra de status, abre o repositório ao lado do terminal ou numa aba própria, como você escolher em <strong>Configurações → Git</strong> (Ctrl+clique faz o contrário). Precisa do Git 2.25 ou mais novo.</p>
 <figure class="shot">
   <a href="img/painel-git.webp" target="_blank" rel="noopener" title="Abrir em tamanho real"><img src="img/painel-git.webp" width="1440" height="900" loading="lazy" alt="Painel Git com branches, grafo de commits e o diff do commit escolhido" /></a>
   <figcaption>Branches à esquerda, grafo no meio e, à direita, o commit escolhido com o diff.</figcaption>
@@ -147,6 +153,8 @@
   <li><strong>Grafo:</strong> um clique num commit mostra a mensagem, os arquivos e o diff. Duplo clique na etiqueta de uma branch troca para ela. O botão direito tem as demais ações.</li>
   <li><strong>Commit:</strong> prepare arquivos inteiros ou só um trecho do diff, escreva a mensagem e use <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. <strong>Corrigir o último</strong> refaz o último commit.</li>
   <li><strong>Remoto:</strong> <strong>Buscar</strong>, <strong>Pull</strong> e <strong>Push</strong> só acontecem quando você pede. Com o painel dividido, os botões da barra mostram só o ícone; passe o mouse para ver o nome.</li>
+  <li><strong>Linhas soltas:</strong> no diff, clique no número de uma linha (Shift+clique para várias) e prepare, desfaça ou descarte só elas. O diff pode ficar lado a lado e esconder as mudanças de espaço.</li>
+  <li><strong>Abrir</strong>, no diff, ou duplo clique num arquivo alterado abre o arquivo <a href="#arquivos">numa aba</a>.</li>
   <li><strong>Guardar…</strong> põe as alterações num stash, que aparece no grafo e na lista <svg class="i" role="img" aria-label="Branches"><use href="#i-branches"/></svg>.</li>
 </ul>
 <h3>Juntar e reorganizar</h3>
@@ -174,9 +182,17 @@
     <tr><td><code>stash</code></td><td><strong>Guardar…</strong></td></tr>
     <tr><td><code>commit --amend</code></td><td><strong>Corrigir o último</strong></td></tr>
     <tr><td><code>push</code> forçado</td><td>O <strong>Push</strong> oferece quando você reescreveu commits já enviados</td></tr>
+    <tr><td>Qualquer outro</td><td><strong>Comandos</strong>: digite, por exemplo, <code>reset --mixed HEAD~1</code>, e a saída aparece ali. Se ele puder apagar trabalho, o painel diz o que se perde e pergunta antes. O que precisa de editor ou de respostas vai para o terminal, escrito e sem executar.</td></tr>
     <tr><td><code>reflog</code>, <code>blame</code></td><td><strong>Investigar</strong> e, no diff, <strong>Autoria</strong></td></tr>
   </tbody>
 </table>
+<h3>Pull requests e testes do GitHub</h3>
+<ul>
+  <li><strong>Mais → Pull requests…</strong> lista os abertos do GitHub ou do Azure DevOps, com a revisão e os testes, e abre um novo. Aprovar e juntar continuam na página do serviço.</li>
+  <li><strong>Mais → Testes do GitHub…</strong> mostra as execuções da branch, acompanha a que está rodando, abre o log do que falhou e roda de novo.</li>
+  <li><strong>Comparar branches</strong>, em <strong>Mais</strong>, mostra os arquivos diferentes e os commits que só existem de cada lado.</li>
+</ul>
+<div class="note"><p>Precisa do <a href="https://cli.github.com" target="_blank" rel="noopener">GitHub CLI</a> (<code>gh</code>) ou do Azure CLI (<code>az</code>, com a extensão <code>azure-devops</code>) já conectado à sua conta. Os testes e a página da versão funcionam só no GitHub.</p></div>
 <h3>Investigar e cuidar do repositório</h3>
 <ul>
   <li><strong>Investigar</strong> pesquisa por mensagem, autor, arquivo ou conteúdo, e mostra o reflog, de onde dá para recuperar commits perdidos. No diff, <strong>Histórico</strong> e <strong>Autoria</strong> contam a história do arquivo.</li>
@@ -187,7 +203,7 @@
 <div class="note"><p>Tudo o que apaga ou reescreve pede confirmação e mostra o comando. O botão direito num botão do painel permite só escrever o comando no prompt, e <strong>Linha de comando</strong> abre um terminal no repositório para qualquer outro comando do Git. Senhas ficam com o gerenciador de credenciais do Git: o painel não pede nem guarda.</p></div>
 
 <h2 id="conflitos">Resolver conflitos</h2>
-<p>Quando um merge, rebase ou stash para num conflito, o painel Git lista os arquivos. <strong>Resolver</strong> abre os dois lados em cima e o resultado embaixo.</p>
+<p>Quando um merge, rebase ou stash para num conflito, o painel Git lista os arquivos. <strong>Resolver</strong> abre uma aba com os dois lados em cima e o resultado embaixo.</p>
 <figure class="shot">
   <a href="img/conflitos.webp" target="_blank" rel="noopener" title="Abrir em tamanho real"><img src="img/conflitos.webp" width="1440" height="900" loading="lazy" alt="Editor de conflitos com os dois lados, o texto de antes e o resultado editável" /></a>
   <figcaption>Os dois lados com o nome da branch, o texto de antes no meio e o resultado editável.</figcaption>
@@ -197,6 +213,9 @@
   <li><strong>Andar:</strong> <kbd>F8</kbd> vai ao próximo conflito e <kbd>Shift</kbd>+<kbd>F8</kbd> ao anterior. A barra mostra quantos faltam.</li>
   <li><strong>Mostrar antes</strong> traz o texto como era antes dos dois lados.</li>
   <li><strong>Concluir</strong> grava o arquivo e o marca como resolvido. Até lá ele não muda, e se outro programa mexer nele, o app avisa em vez de gravar por cima.</li>
+  <li><strong>Próximo arquivo:</strong> havendo outro em conflito, dá para concluir e ir direto a ele.</li>
+  <li><strong>Atalhos:</strong> um botão resolve os conflitos em que um lado só mudou espaços, e outro repete o que você escolheu quando o mesmo conflito apareceu antes. Na lista, marque vários arquivos para ficar com o mesmo lado. Nada é aplicado sem o seu clique.</li>
+  <li><strong>Antes de juntar:</strong> a confirmação do merge já diz quais arquivos vão dar conflito (Git 2.38 ou mais novo).</li>
   <li><strong>Refazer…</strong> devolve o conflito de um arquivo já resolvido, enquanto o merge ou o rebase estiver aberto. A solução atual é descartada.</li>
 </ul>
 <div class="note"><p>O que você não concluiu fica guardado e volta ao reabrir o app. O rascunho contém o texto do arquivo, sem criptografia, na pasta de dados do app; é apagado ao concluir ou depois de 30 dias.</p></div>
@@ -208,11 +227,12 @@
   <figcaption>Os commits da <code>main</code> e os da <code>develop</code> na mesma lista. O que você desmarcar fica para a próxima.</figcaption>
 </figure>
 <ol>
-  <li><strong>Commits:</strong> os que ainda não foram lançados vêm marcados. Desmarcar algum faz uma <strong>release parcial</strong>, com o código da última versão mais os commits marcados. O app avisa quando um commit marcado mexe nos mesmos arquivos de um que ficou de fora.</li>
+  <li><strong>Commits:</strong> os que ainda não foram lançados vêm marcados. Desmarcar algum faz uma <strong>release parcial</strong>, com o código da última versão mais os commits marcados. O app avisa quando um commit marcado mexe nos mesmos arquivos de um que ficou de fora. A busca acha por mensagem, autor ou hash, e um botão marca os achados.</li>
   <li><strong>Versão:</strong> sugerida pelos commits, e pode ser gravada em <code>package.json</code>, <code>.csproj</code> e <code>Directory.Build.props</code>.</li>
   <li><strong>Notas:</strong> arraste, reescreva ou tire itens. Os commits não mudam.</li>
-  <li><strong>Conferir:</strong> escolha só preparar ou criar a tag, com ou sem envio a um remoto. Os comandos aparecem antes de qualquer mudança.</li>
+  <li><strong>Conferir:</strong> escolha só preparar, criar a tag (com ou sem envio a um remoto) ou abrir um pull request. Os comandos aparecem antes de qualquer mudança.</li>
 </ol>
+<p>A release começa na branch aberta, e pode ser feita em qualquer outra branch local sem trocar a sua.</p>
 <h3>Lançar pela main o que está na develop</h3>
 <p>Escolha a branch em <strong>Trazer commits de</strong>. Na branch principal, o app avisa quando a <code>develop</code> (ou outra branch de integração conhecida) tem commits que faltam nela, e <strong>Incluir</strong> faz a escolha por você.</p>
 <ul>
@@ -223,7 +243,22 @@
 <div class="note"><p>Se você leva a <code>develop</code> para a <code>main</code> com squash, o Git perde a ligação entre as duas, e commits já lançados podem continuar na lista.</p></div>
 <h3>Release parcial</h3>
 <p>A release parcial é montada na branch <code>release/&lt;versão&gt;</code>, numa pasta ao lado da sua, e para antes da tag para você testar. <strong>Cancelar a release</strong> apaga só o que ela criou. Se você fechar o app, a montagem continua salva.</p>
-<div class="note"><p>A janela não publica no GitHub Releases nem no Azure DevOps e não abre pull request: ela vai até a tag e o envio.</p></div>
+<h3>Publicar no GitHub</h3>
+<p>Depois que a tag é enviada, a janela oferece criar a página da versão no GitHub com as notas, como rascunho se você quiser conferir antes. Isso só acontece com o seu clique. No Azure DevOps, a janela vai até a tag, o envio e o pull request.</p>
+
+<h2 id="arquivos">Abrir e editar arquivos</h2>
+<p>Arquivos de texto abrem numa aba: por <kbd>Ctrl</kbd>+clique num caminho do terminal, pelo painel Git ou por <strong>Abrir arquivo…</strong> na paleta.</p>
+<figure class="shot">
+  <a href="img/arquivo.webp" target="_blank" rel="noopener" title="Abrir em tamanho real"><img src="img/arquivo.webp" width="1440" height="900" loading="lazy" alt="Arquivo aberto numa aba, com cores e a busca" /></a>
+  <figcaption>Um arquivo aberto no app, com a busca.</figcaption>
+</figure>
+<ul>
+  <li><strong>Salvar:</strong> <kbd>Ctrl</kbd>+<kbd>S</kbd>. Codificação e fim de linha do arquivo são mantidos.</li>
+  <li><strong>Buscar e substituir:</strong> <kbd>Ctrl</kbd>+<kbd>F</kbd>.</li>
+  <li><strong>Mudança de fora:</strong> se outro programa mudar o arquivo, a aba mostra o texto novo ou, se você tiver algo não salvo, avisa e pergunta antes de substituir.</li>
+  <li><strong>Abrir no seu editor</strong> leva à mesma linha no VS Code ou no editor configurado.</li>
+</ul>
+<div class="note"><p>Arquivos binários, em UTF-16 ou com mais de 5 MB ficam para o seu editor. Os de um servidor (SFTP) também.</p></div>
 
 <h2 id="comandos">Comandos salvos</h2>
 <p>Comandos salvos ficam no painel lateral, agrupados por categoria, e valem para qualquer pasta. (Os comandos de um projeto são gerados sozinhos; veja <a href="#projetos">Projetos</a>.)</p>
@@ -530,10 +565,11 @@ Host banco
   <thead><tr><th>Opção</th><th>O que faz</th></tr></thead>
   <tbody>
     <tr><td>Perfil padrão</td><td>O shell do <strong>+</strong> e do <kbd>Ctrl</kbd>+<kbd>T</kbd>.</td></tr>
-    <tr><td>Editor e argumentos</td><td>O programa que abre os caminhos clicados na saída. O padrão é <code>code</code> com <code>-g</code> e <code>{file}:{line}:{column}</code>.</td></tr>
+    <tr><td>Abrir arquivos</td><td>Numa aba do Gunslinger ou sempre no seu editor. Vale para os caminhos do terminal e para o painel Git.</td></tr>
+    <tr><td>Editor e argumentos</td><td>O seu editor, usado por <strong>Abrir no seu editor</strong>. O padrão é <code>code</code> com <code>-g</code> e <code>{file}:{line}:{column}</code>.</td></tr>
     <tr><td>Notificar comandos demorados</td><td>Avisa pelo Windows quando um comando que levou mais que o tempo definido (10 s) termina com a janela fora de foco.</td></tr>
     <tr><td>Ctrl+C copia</td><td>Com texto selecionado, copia; sem seleção, interrompe o comando.</td></tr>
-    <tr><td>Reabrir a última sessão</td><td>Liga ou desliga a reabertura das abas ao iniciar.</td></tr>
+    <tr><td>Ao iniciar</td><td>Reabrir a última sessão, mostrar os repositórios recentes ou abrir um terminal.</td></tr>
     <tr><td>Guardar os comandos digitados</td><td>Liga o histórico de comandos; <strong>Limpar histórico</strong> apaga o que foi guardado.</td></tr>
     <tr><td>Processos ao fechar a aba</td><td>Perguntar, encerrar sempre ou manter rodando.</td></tr>
   </tbody>
@@ -569,7 +605,7 @@ Host banco
   ]
 }</code></pre>
 <p>A primeira regra pinta de azul códigos como <code>PEDIDO-4821</code>; a segunda pinta de vermelho “timeout” e “deadlock” em qualquer caixa. O <code>pattern</code> é uma expressão regular, e a barra invertida precisa ser dobrada dentro do JSON.</p>
-<p><kbd>Ctrl</kbd>+clique abre URLs no navegador e caminhos como <code>Program.cs(42,13)</code> ou <code>src/App.tsx:10:5</code> no editor configurado, já na linha.</p>
+<p><kbd>Ctrl</kbd>+clique abre URLs no navegador e caminhos como <code>Program.cs(42,13)</code> ou <code>src/App.tsx:10:5</code> <a href="#arquivos">numa aba</a>, já na linha.</p>
 
 <h2 id="cores">Cores</h2>
 <p>Em <strong>Configurações → Aparência</strong> ficam a fonte, o tamanho, o cursor e o histórico de linhas do terminal, as cores da interface (fundo, painéis, borda, texto, destaque, erro, aviso e sucesso) e as do terminal (fundo, texto, cursor, seleção e as 16 cores ANSI). <strong>Aplicar tema</strong> copia um conjunto pronto para as cores do terminal. Clicar numa cor abre o seletor:</p>
