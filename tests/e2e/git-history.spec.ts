@@ -43,6 +43,9 @@ const label = (page: Page, name: string) => page.getByTestId('git-ref').filter({
 const row = (page: Page, subject: string) => page.getByTestId('git-commit').filter({ hasText: subject });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const choice = (page: Page) => page.getByTestId('git-choice');
+const shot = async (page: Page, name: string): Promise<void> => {
+  if (process.env['GS_SHOTS']) await page.screenshot({ path: join(process.env['GS_SHOTS'], `${name}.png`) });
+};
 const conflict = (page: Page, name: string) => page.getByTestId('git-file-conflict').filter({ hasText: name });
 const menu = async (page: Page, subject: string, item: string): Promise<void> => {
   await row(page, subject).click({ button: 'right' });
@@ -175,6 +178,55 @@ test('stash: guardar, retirar, excluir o escolhido e troca de branch bloqueada',
   // Em lista: por um instante os dois stashes aparecem, e um localizador único desistiria ali.
   await expect(stash).toHaveText(['On feat: por fora']);
   expect(git(repo, 'stash', 'list', '--format=%gs')).toBe('On feat: por fora');
+});
+
+test('fechar o terminal ao lado e voltar commits (reset HEAD~N)', async () => {
+  commit('dois', 'b.txt', '2\n');
+  commit('tres', 'c.txt', '3\n');
+  const page = await openPanel();
+  const panes = page.locator('.terminal-group.active .terminal-pane');
+  await expect(panes).toHaveCount(2);
+  await shot(page, 'fechar-antes');
+
+  // O terminal some e o painel Git fica com a aba toda; sem divisão, não há o que fechar.
+  await button(page, 'Fechar este terminal').click();
+  await expect(panes).toHaveCount(1);
+  await expect(page.getByTestId('git-graph')).toBeVisible();
+  await expect(page.getByTestId('pane-close')).toHaveCount(0);
+
+  // O terminal embaixo, aberto pela linha de comando, sai do mesmo jeito e pode voltar.
+  await page.getByTestId('git-command-line').click();
+  await expect(panes).toHaveCount(2);
+  await button(page, 'Fechar este terminal').click();
+  await expect(panes).toHaveCount(1);
+
+  // No último commit: reset --mixed HEAD~1.
+  await menu(page, 'tres', 'Desfazer este commit…');
+  await expect(choice(page)).toContainText('Voltar main 1 commit');
+  await expect(choice(page).getByRole('radio', { name: 'Manter as mudanças nos arquivos reset --mixed' })).toBeChecked();
+  await shot(page, 'desfazer-commit');
+  await button(page, 'Levar a branch').click();
+  await expect(page.getByTestId('git-file-untracked')).toHaveCount(1);
+  expect(git(repo, 'log', '--format=%s')).toBe('dois\ninicial');
+  await page.getByTestId('git-undo').click();
+  await button(page, 'Desfazer').click();
+  await expect(row(page, 'tres')).toBeVisible();
+
+  // Pelo menu Mais: HEAD~N.
+  await page.getByTestId('git-more').click();
+  await page.getByTestId('git-more-menu').getByRole('menuitem', { name: /Voltar commits/ }).click();
+  const form = page.getByTestId('git-form');
+  await expect(form).toContainText('dois');
+  await form.getByLabel('Quantos commits voltar').fill('3');
+  await expect(form.getByRole('alert')).toContainText('Escolha de 1 a 2');
+  await form.getByLabel('Quantos commits voltar').fill('2');
+  await expect(form).toContainText('inicial');
+  await shot(page, 'voltar-commits');
+  await page.keyboard.press('Enter');
+  await expect(choice(page)).toContainText('Voltar main 2 commits');
+  await button(page, 'Levar a branch').click();
+  await expect(page.getByTestId('git-file-untracked')).toHaveCount(2);
+  expect(git(repo, 'log', '--format=%s')).toBe('inicial');
 });
 
 test('levar a branch, reverter vários, copiar e push forçado', async () => {

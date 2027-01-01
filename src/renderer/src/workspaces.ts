@@ -9,14 +9,15 @@ import { terminals } from './terminal/terminal-registry';
 
 /**
  * Abas e painéis abertos como layout de workspace (sem comandos iniciais). Painéis SSH vão pelo host;
- * conexões rápidas ficam de fora (não há host cadastrado para reabrir).
+ * conexões rápidas ficam de fora (não há host cadastrado para reabrir), e conflitos também (dependem
+ * do painel Git; o rascunho fica no disco).
  */
 export function captureOpenTabs(): Workspace['tabs'] {
   const { groups, tabs, sftpPanels } = useStore.getState();
-  const quick = new Set(tabs.filter((t) => (t.kind === 'ssh' || t.kind === 'sftp') && t.sshTarget?.kind !== 'host').map((t) => t.key));
+  const skipped = new Set(tabs.filter((t) => t.kind === 'merge' || ((t.kind === 'ssh' || t.kind === 'sftp') && t.sshTarget?.kind !== 'host')).map((t) => t.key));
   return groups.flatMap((g) => {
     let root: LayoutNode | null = g.root;
-    for (const key of quick) root = root ? removePane(root, key) : null;
+    for (const key of skipped) root = root ? removePane(root, key) : null;
     if (!root) return [];
     return [
       captureLayout(root as KeyTree, (key): WorkspacePane => {

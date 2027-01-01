@@ -1,6 +1,7 @@
 import { ArrowDownToLine, ArrowUpFromLine, Check, CloudAlert, Ellipsis, CloudDownload, GitBranch, PanelLeft, RefreshCw, ScrollText, Search, SquareTerminal, Undo2, X } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GitAction } from '@shared/git/actions';
+import { firstParents } from '@shared/git/ancestors';
 import { LOCAL_ROW } from '@shared/git/graph';
 import { MIN_GIT_VERSION } from '@shared/git/types';
 import { cancelGit, connectGit, copyText, insertCommand, isNetwork, openCommandLine, pull, pushAction, refreshGit, runGit, setScope, shortHash } from '../../git';
@@ -22,10 +23,8 @@ import { DiffView } from './DiffView';
 import { GitFormBar } from './GitForms';
 import { Inquiry } from './Inquiry';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
+import { PaneClose } from '../PaneClose';
 import { CommandLabel } from './CommandLabel';
-
-/** Traz o CodeMirror: só é carregado quando alguém abre um conflito. */
-const MergeEditor = lazy(() => import('./MergeEditor').then((m) => ({ default: m.MergeEditor })));
 
 /** Depois disso, uma operação de rede pode estar esperando uma senha que o painel não pede. */
 const HINT_AFTER_MS = 10_000;
@@ -138,7 +137,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
       <button className="icon" title="Atualizar: ler o repositório de novo" aria-label="Atualizar" onClick={() => void refreshGit(tabKey)}>
         <RefreshCw />
       </button>
-      <button title="Investigar: pesquisar no histórico (git log) e ver o reflog" aria-label="Investigar" aria-pressed={!!panel.view && panel.view.kind !== 'merge' && panel.view.kind !== 'compare' && panel.view.kind !== 'pulls'} data-testid="git-inquire" onClick={() => update({ view: panel.view ? null : { kind: 'search' } })}>
+      <button title="Investigar: pesquisar no histórico (git log) e ver o reflog" aria-label="Investigar" aria-pressed={!!panel.view && panel.view.kind !== 'compare' && panel.view.kind !== 'pulls'} data-testid="git-inquire" onClick={() => update({ view: panel.view ? null : { kind: 'search' } })}>
         <Search /> <span className="label">Investigar</span>
       </button>
       <button title="Registro: comandos que o painel executou" aria-label="Registro" aria-pressed={panel.logOpen} data-testid="git-log-toggle" onClick={() => update({ logOpen: !panel.logOpen })}>
@@ -148,7 +147,7 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
         <SquareTerminal /> <span className="label">Linha de comando</span>
       </button>
       <button
-        title="Mais: pull requests, nova release, limpar arquivos, worktree, bisect e clonar"
+        title="Mais: voltar commits (git reset), pull requests, nova release, limpar arquivos, worktree, bisect e clonar"
         aria-label="Mais"
         aria-haspopup="menu"
         data-testid="git-more"
@@ -159,10 +158,12 @@ function Toolbar({ tabKey, panel }: { tabKey: string; panel: Panel }): JSX.Eleme
       >
         <Ellipsis /> <span className="text">Mais</span>
       </button>
+      <PaneClose tabKey={tabKey} name="o painel Git" />
       {more && (
         <ContextMenu at={more} onClose={() => setMore(null)} testId="git-more-menu">
           {item('Pull requests…', () => update({ view: { kind: 'pulls', create: null } }), status.remotes.length === 0)}
           {item('Nova release…', () => void openRelease(panel.root), busy || !status.head)}
+          {item('Voltar commits…', () => update({ form: { kind: 'goBack' } }), busy || !!status.ongoing || !!panel.snapshot!.bisect || !status.branch || firstParents(panel.snapshot!.commits, status.head).length === 0, 'reset HEAD~N')}
           {item('Comparar branches…', () => update({ view: { kind: 'compare', ...compareSides(panel.snapshot!) } }), !status.head, 'diff')}
           {item('Limpar arquivos…', () => useStore.setState({ gitClean: { key: tabKey } }), busy)}
           {item('Nova worktree…', () => update({ form: { kind: 'worktree', branch: null } }), busy || !status.head, 'worktree add')}
@@ -319,20 +320,14 @@ export function GitPanel({ tab, active, highlight }: { tab: Tab; active: boolean
               Não foi possível atualizar: {panel.error}
             </div>
           )}
-          {panel.view?.kind === 'merge' ? (
-            <Suspense fallback={<p className="git-empty">Abrindo o editor…</p>}>
-              <MergeEditor key={panel.view.path} tabKey={tab.key} path={panel.view.path} />
-            </Suspense>
-          ) : (
-            <div className={`git-columns branches-${branches} ${panel.wide ? 'wide' : ''}`}>
-              <BranchList tabKey={tab.key} />
-              {panel.view?.kind === 'compare' ? <Compare tabKey={tab.key} view={panel.view} /> : panel.view?.kind === 'pulls' ? <Pulls tabKey={tab.key} view={panel.view} /> : panel.view ? <Inquiry tabKey={tab.key} view={panel.view} /> : <CommitGraph tabKey={tab.key} />}
-              <div className="git-right">
-                {panel.file?.kind !== 'compare' && <Details tabKey={tab.key} local={panel.selected === LOCAL_ROW} />}
-                <DiffView tabKey={tab.key} />
-              </div>
+          <div className={`git-columns branches-${branches} ${panel.wide ? 'wide' : ''}`}>
+            <BranchList tabKey={tab.key} />
+            {panel.view?.kind === 'compare' ? <Compare tabKey={tab.key} view={panel.view} /> : panel.view?.kind === 'pulls' ? <Pulls tabKey={tab.key} view={panel.view} /> : panel.view ? <Inquiry tabKey={tab.key} view={panel.view} /> : <CommitGraph tabKey={tab.key} />}
+            <div className="git-right">
+              {panel.file?.kind !== 'compare' && <Details tabKey={tab.key} local={panel.selected === LOCAL_ROW} />}
+              <DiffView tabKey={tab.key} />
             </div>
-          )}
+          </div>
           {panel.logOpen && <CommandLog panel={panel} />}
         </>
       )}

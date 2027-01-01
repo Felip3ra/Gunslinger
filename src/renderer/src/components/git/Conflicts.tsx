@@ -5,6 +5,7 @@ import type { GitFile } from '@shared/git/types';
 import { loadDiff, runGit } from '../../git';
 import { abortOp, editFile, markResolved, redoConflict, skipOp, takeSide, takeSides } from '../../git-history';
 import { useStore } from '../../store';
+import { openMergeTab } from '../../tabs';
 import { ActionButton } from './ActionButton';
 
 const TITLES = { merge: 'Merge em andamento', rebase: 'Rebase em andamento', cherryPick: 'Cópia de commits em andamento', revert: 'Reversão em andamento' } as const;
@@ -97,7 +98,7 @@ export function Conflicts({ tabKey }: { tabKey: string }): JSX.Element | null {
           </button>
           <div>
             {file.sides?.ours && file.sides.theirs && (
-              <button className="primary small" title="Escolher trecho por trecho, vendo os dois lados e o resultado" aria-label={`Resolver: ${file.path}`} onClick={() => useStore.getState().updateGit(tabKey, { view: { kind: 'merge', path: file.path } })}>
+              <button className="primary small" title="Abrir numa aba para escolher trecho por trecho, vendo os dois lados e o resultado" aria-label={`Resolver: ${file.path}`} onClick={() => openMergeTab(tabKey, file.path)}>
                 Resolver
               </button>
             )}

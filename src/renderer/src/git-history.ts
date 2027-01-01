@@ -61,8 +61,8 @@ export function askJoin(key: string, dragged: GitRef, target: GitRef): void {
   useStore.setState({ gitChoice: { key, title: `Juntar ${dragged.name} e ${target.name}`, options } });
 }
 
-/** Leva a branch atual a outro commit, perguntando o que fazer com o conteúdo. */
-export function askReset(key: string, commit: GitCommit): void {
+/** Leva a branch atual a outro commit, perguntando o que fazer com o conteúdo. `back`: quantos commits antes do atual ele está, se foi pedido assim. */
+export function askReset(key: string, commit: GitCommit, back?: number): void {
   const status = snapshotOf(key)?.status;
   if (!status?.branch || !status.head) return;
   const { branch, head } = status;
@@ -93,7 +93,7 @@ export function askReset(key: string, commit: GitCommit): void {
   useStore.setState({
     gitChoice: {
       key,
-      title: `Levar ${branch} até este commit`,
+      title: back ? `Voltar ${branch} ${plural(back, 'commit', 'commits')}` : `Levar ${branch} até este commit`,
       options: [
         option('mixed', 'Manter as mudanças nos arquivos', 'O conteúdo continua nos arquivos, como não preparado.'),
         option('soft', 'Manter as mudanças preparadas', 'O conteúdo fica preparado para um novo commit.'),

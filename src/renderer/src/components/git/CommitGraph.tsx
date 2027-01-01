@@ -1,5 +1,6 @@
 import { Check, Tag } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
+import { firstParents } from '@shared/git/ancestors';
 import { graphWidth, layoutGraph, LOCAL_COLOR, LOCAL_ROW, type GraphLine, type GraphRow } from '@shared/git/graph';
 import { withStashes } from '@shared/git/log';
 import type { GitCommit, GitRef } from '@shared/git/types';
@@ -149,6 +150,8 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
   const compare = (from: string, to: string): void => useStore.getState().updateGit(tabKey, { view: { kind: 'compare', from: { ref: null, hash: from }, to: { ref: null, hash: to } } });
   const menuStash = menu && stashOf.get(menu.commit.hash);
   const currentRef = refs.find((r) => r.kind === 'branch' && r.name === status.branch);
+  /** `HEAD~1`: para onde a branch volta ao desfazer o último commit. */
+  const previous = useMemo(() => firstParents(snapshot.commits, status.head)[0], [snapshot.commits, status.head]);
   const { bisect } = snapshot;
   const suspects = useMemo(() => (bisect && bisect.count > 0 && bisect.count === bisect.remaining.length ? new Set(bisect.remaining) : null), [bisect]);
   const markOf = (hash: string): [string, string] | null =>
@@ -242,6 +245,7 @@ export function CommitGraph({ tabKey }: { tabKey: string }): JSX.Element {
           {item('Criar branch aqui…', () => useStore.getState().updateGit(tabKey, { form: { kind: 'branch', start: menu.commit.hash } }), busy, 'branch')}
           {item('Criar tag aqui…', () => useStore.getState().updateGit(tabKey, { form: { kind: 'tag', start: menu.commit.hash } }), busy, 'tag')}
           {currentRef && menu.commit.hash !== status.head && item(`Levar ${currentRef.name} até aqui…`, () => askReset(tabKey, menu.commit), blocked, 'reset')}
+          {currentRef && menu.commit.hash === status.head && previous && item('Desfazer este commit…', () => askReset(tabKey, previous, 1), blocked, 'reset HEAD~1')}
           {currentRef && item(`Reorganizar daqui até ${currentRef.name}…`, () => void askRewrite(tabKey, menu.commit.hash), blocked, 'rebase -i')}
           {bisect ? (
             <>

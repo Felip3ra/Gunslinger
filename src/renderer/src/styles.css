@@ -1575,7 +1575,7 @@ button.danger {
 .broadcast-badge {
   position: absolute;
   top: 4px;
-  right: 20px;
+  right: 48px;
   /* Acima das camadas de canvas do xterm. */
   z-index: 9;
   padding: 1px 8px;
@@ -1584,6 +1584,26 @@ button.danger {
   background: var(--bg-elevated);
   color: var(--warning, #d29922);
   font-size: 11px;
+}
+.pane-close {
+  position: absolute;
+  top: 3px;
+  right: 18px;
+  /* Acima das camadas de canvas do xterm, como o selo da transmissão. */
+  z-index: 9;
+}
+button.icon.pane-close {
+  background: color-mix(in srgb, var(--terminal-bg) 85%, transparent);
+}
+button.icon.pane-close:hover {
+  background: var(--bg-elevated);
+}
+/* Fica à direita também quando a barra quebra em duas linhas. */
+.git-toolbar > [data-testid='pane-close'] {
+  margin-left: auto;
+}
+.git-form input[type='number'] {
+  width: 64px;
 }
 .broadcast-badge.excluded {
   border-color: var(--border);

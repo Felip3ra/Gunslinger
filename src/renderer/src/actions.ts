@@ -194,7 +194,7 @@ export function unavailableReason(id: ActionId, kind: Tab['kind'] | undefined, c
   if (id === 'pane.broadcastToggle' && !canBroadcast) return 'Divida a aba em dois ou mais terminais';
   if (id === 'git.openPanel' && kind !== 'local') return 'Só em terminais locais';
   if (id === 'release.new' && kind !== 'local' && kind !== 'git') return 'Só em terminais locais e no painel Git';
-  return id.startsWith('terminal.') && (kind === 'sftp' || kind === 'git') ? 'Só em painéis de terminal' : null;
+  return id.startsWith('terminal.') && (kind === 'sftp' || kind === 'git' || kind === 'merge') ? 'Só em painéis de terminal' : null;
 }
 
 /** Ação associada ao atalho do evento, segundo os keybindings atuais. */

@@ -21,7 +21,9 @@ export async function launchApp(
   env['GUNSLINGER_USER_DATA'] = userData;
   Object.assign(env, options.env);
 
-  const app = await electron.launch({ args: ['out/main/index.js', ...(options.args ?? [])], env });
+  // No CI não há ninguém usando a tela.
+  const quiet = !process.env['CI'] && !process.env['GS_SHOW'] ? ['-r', './tests/e2e/quiet-window.cjs'] : [];
+  const app = await electron.launch({ args: [...quiet, 'out/main/index.js', ...(options.args ?? [])], env });
   const page = await app.firstWindow();
   await page.waitForSelector('[data-testid="app-root"]');
   // GS_WINDOW=1024x768 repete o tamanho de tela do CI.

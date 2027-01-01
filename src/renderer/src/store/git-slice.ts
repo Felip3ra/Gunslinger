@@ -20,6 +20,8 @@ export type GitForm =
   | { kind: 'remote'; name: string | null }
   | { kind: 'renameRemote'; from: string }
   | { kind: 'stash' }
+  /** Voltar a branch N commits; a confirmação é a mesma de levar a branch a um commit. */
+  | { kind: 'goBack' }
   /** `branch` null: cria uma branch nova na worktree. */
   | { kind: 'worktree'; branch: string | null }
   | { kind: 'bisect'; good: string | null; bad: string | null };
@@ -43,7 +45,7 @@ export interface GitChoiceOption {
   };
 }
 /** O que aparece no lugar do grafo. */
-export type GitView = GitInquiryView | { kind: 'merge'; path: string } | GitCompareView | GitPullsView;
+export type GitView = GitInquiryView | GitCompareView | GitPullsView;
 /** `create`: a branch de um pull request novo. */
 export interface GitPullsView {
   kind: 'pulls';
